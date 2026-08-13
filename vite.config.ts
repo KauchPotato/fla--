@@ -7,9 +7,17 @@ import devtools from 'solid-devtools/vite';
 
 export default defineConfig({
   plugins: [devtools(), solidPlugin()],
-  server: {
-    port: 3000,
+ server: {
+  port: 3001,
+
+  proxy: {
+    "/api": {
+      target: "http://localhost:3002",
+      changeOrigin: true,
+      secure: false,
+    },
   },
+},
   test: {
     environment: 'jsdom',
     globals: false,
