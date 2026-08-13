@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "serve": "vite preview",
-    "test": "vitest"
+    "test": "vitest",
+    "dev:server": "tsx server/server.ts",
+"dev:all": "concurrently \"npm run dev:server\" \"npm run dev\""
   },
   "license": "MIT",
   "devDependencies": {
