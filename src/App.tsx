@@ -21,6 +21,8 @@ interface Transition {
 interface MachineSnapshot {
   states: StateNode[];
   transitions: Transition[];
+  tape: string[];
+  headIndex: number;
 }
 
 interface TransitionGroup {
@@ -30,30 +32,29 @@ interface TransitionGroup {
   hasOpposing: boolean;
 }
 
+const DEFAULT_BLANK = '_';
+
 const STUB_MACHINE_JSON = {
   initialState: 'Q1',
-  tape: ['...', '0', '1', '1', '1', '0', '1', '0', '1', '1', '...'],
+  tape: ['_', '_', '1', '0', '1', '1', '_', '_'],
   states: [
     { id: '1', name: 'Q1', x: 80, y: 120, isHalt: false },
     { id: '2', name: 'Q2', x: 220, y: 120, isHalt: false },
     { id: '3', name: 'Q3', x: 360, y: 120, isHalt: true },
-    { id: '4', name: 'Q4', x: 290, y: 240, isHalt: false },
   ],
   transitions: [
     { id: 't1', fromState: 'Q1', readSymbol: '1', writeSymbol: '0', moveDirection: 'R', toState: 'Q2' },
-    { id: 't2', fromState: 'Q2', readSymbol: '1', writeSymbol: '0', moveDirection: 'R', toState: 'Q3' },
-    { id: 't3', fromState: 'Q2', readSymbol: '0', writeSymbol: '0', moveDirection: 'R', toState: 'Q4' },
-    { id: 't4', fromState: 'Q4', readSymbol: '0', writeSymbol: '0', moveDirection: 'R', toState: 'Q3' },
-    { id: 't5', fromState: 'Q3', readSymbol: '0', writeSymbol: '0', moveDirection: 'R', toState: 'Q4' }, // Opposing transition Q3 -> Q4
+    { id: 't2', fromState: 'Q2', readSymbol: '0', writeSymbol: '_', moveDirection: 'R', toState: 'Q3' },
   ],
 };
 
 export function App() {
   // Machine Execution Signals
   const [tape, setTape] = createSignal<string[]>([...STUB_MACHINE_JSON.tape]);
-  const [headIndex, setHeadIndex] = createSignal<number>(3);
+  const [headIndex, setHeadIndex] = createSignal<number>(2);
   const [currentState, setCurrentState] = createSignal<string>(STUB_MACHINE_JSON.initialState);
   const [isRunning, setIsRunning] = createSignal<boolean>(false);
+  const [inputTestString, setInputTestString] = createSignal<string>('1011');
 
   const [status, setStatus] = createSignal<{ text: string; type: 'error' | 'info' | 'neutral' }>({
     text: 'System Ready',
@@ -77,12 +78,11 @@ export function App() {
   const [formDir, setFormDir] = createSignal<'L' | 'R'>('R');
   const [formTo, setFormTo] = createSignal('Q2');
 
-  // Dragging & Interaction Signals
+  // Interaction Signals
   const [draggedNodeId, setDraggedNodeId] = createSignal<string | null>(null);
   const [dragOffset, setDragOffset] = createSignal<{ x: number; y: number }>({ x: 0, y: 0 });
   const [dragStartNode, setDragStartNode] = createSignal<StateNode | null>(null);
   const [mousePos, setMousePos] = createSignal<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [highlightedRuleId, setHighlightedRuleId] = createSignal<string | null>(null);
 
   let svgRef: SVGSVGElement | undefined;
   let timer: number | undefined;
@@ -92,6 +92,8 @@ export function App() {
     const snapshot: MachineSnapshot = {
       states: JSON.parse(JSON.stringify(stateNodes())),
       transitions: JSON.parse(JSON.stringify(transitions())),
+      tape: [...tape()],
+      headIndex: headIndex(),
     };
     setUndoStack([...undoStack(), snapshot]);
     setRedoStack([]);
@@ -103,11 +105,15 @@ export function App() {
     const currentSnapshot: MachineSnapshot = {
       states: JSON.parse(JSON.stringify(stateNodes())),
       transitions: JSON.parse(JSON.stringify(transitions())),
+      tape: [...tape()],
+      headIndex: headIndex(),
     };
     setRedoStack([...redoStack(), currentSnapshot]);
     const prevState = stack[stack.length - 1];
     setStateNodes(prevState.states);
     setTransitions(prevState.transitions);
+    setTape(prevState.tape);
+    setHeadIndex(prevState.headIndex);
     setUndoStack(stack.slice(0, -1));
     setStatus({ text: 'Action Undone', type: 'neutral' });
   };
@@ -118,11 +124,15 @@ export function App() {
     const currentSnapshot: MachineSnapshot = {
       states: JSON.parse(JSON.stringify(stateNodes())),
       transitions: JSON.parse(JSON.stringify(transitions())),
+      tape: [...tape()],
+      headIndex: headIndex(),
     };
     setUndoStack([...undoStack(), currentSnapshot]);
     const nextState = stack[stack.length - 1];
     setStateNodes(nextState.states);
     setTransitions(nextState.transitions);
+    setTape(nextState.tape);
+    setHeadIndex(nextState.headIndex);
     setRedoStack(stack.slice(0, -1));
     setStatus({ text: 'Action Redone', type: 'neutral' });
   };
@@ -135,23 +145,34 @@ export function App() {
     setStatus({ text: 'Diagram Cleared!', type: 'info' });
   };
 
-  // --- REAL-TIME DRAGGING MECHANICS ---
+  // --- INPUT TEST STRING LOADER ---
+  const loadInputTape = (e?: Event) => {
+    if (e) e.preventDefault();
+    stop();
+    saveHistory();
+
+    const inputChars = inputTestString().split('').map((c) => (c === ' ' ? DEFAULT_BLANK : c));
+    const newTape = [DEFAULT_BLANK, DEFAULT_BLANK, ...(inputChars.length > 0 ? inputChars : [DEFAULT_BLANK]), DEFAULT_BLANK, DEFAULT_BLANK];
+    
+    setTape(newTape);
+    setHeadIndex(2);
+    setCurrentState(stateNodes().length > 0 ? stateNodes()[0].name : STUB_MACHINE_JSON.initialState);
+    setStatus({ text: `Loaded Test Input: "${inputTestString()}"`, type: 'neutral' });
+  };
+
+  // --- DRAGGING & CANVAS LOGIC ---
   const handleNodeMouseDown = (e: MouseEvent, node: StateNode) => {
-    if (e.button !== 0) return; // Left click only
+    if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
 
     if (!svgRef) return;
     const rect = svgRef.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
     saveHistory();
     setDraggedNodeId(node.id);
-    setDragOffset({ x: mouseX - node.x, y: mouseY - node.y });
+    setDragOffset({ x: e.clientX - rect.left - node.x, y: e.clientY - rect.top - node.y });
   };
 
-  // Global mouse event listeners guarantee smooth live dragging
   onMount(() => {
     const onMouseMove = (e: MouseEvent) => {
       if (!svgRef) return;
@@ -159,25 +180,17 @@ export function App() {
       const mouseX = Math.round(e.clientX - rect.left);
       const mouseY = Math.round(e.clientY - rect.top);
 
-      if (dragStartNode()) {
-        setMousePos({ x: mouseX, y: mouseY });
-      }
+      if (dragStartNode()) setMousePos({ x: mouseX, y: mouseY });
 
       const activeId = draggedNodeId();
       if (activeId) {
-        const newX = mouseX - dragOffset().x;
-        const newY = mouseY - dragOffset().y;
         setStateNodes(
-          stateNodes().map((n) => (n.id === activeId ? { ...n, x: newX, y: newY } : n))
+          stateNodes().map((n) => (n.id === activeId ? { ...n, x: mouseX - dragOffset().x, y: mouseY - dragOffset().y } : n))
         );
       }
     };
 
-    const onMouseUp = () => {
-      if (draggedNodeId()) {
-        setDraggedNodeId(null);
-      }
-    };
+    const onMouseUp = () => setDraggedNodeId(null);
 
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
@@ -188,55 +201,34 @@ export function App() {
     });
   });
 
-  // --- GROUPED TRANSITIONS MEMO ---
-  // Groups transitions by (fromState, toState) and checks for opposing paths
+  // --- GROUPED TRANSITIONS FOR CURVED ARROWS ---
   const groupedTransitions = createMemo(() => {
-    const nodes = stateNodes();
-    const rules = transitions();
-
     const groups: TransitionGroup[] = [];
-
-    rules.forEach((rule) => {
-      let existing = groups.find(
-        (g) => g.fromState === rule.fromState && g.toState === rule.toState
-      );
+    transitions().forEach((rule) => {
+      let existing = groups.find((g) => g.fromState === rule.fromState && g.toState === rule.toState);
       if (existing) {
         existing.rules.push(rule);
       } else {
-        groups.push({
-          fromState: rule.fromState,
-          toState: rule.toState,
-          rules: [rule],
-          hasOpposing: false,
-        });
+        groups.push({ fromState: rule.fromState, toState: rule.toState, rules: [rule], hasOpposing: false });
       }
     });
 
-    // Mark opposing pairs so curves bow away from each other
     groups.forEach((g) => {
       if (g.fromState !== g.toState) {
-        const opposing = groups.some(
-          (other) => other.fromState === g.toState && other.toState === g.fromState
-        );
-        if (opposing) {
-          g.hasOpposing = true;
-        }
+        g.hasOpposing = groups.some((other) => other.fromState === g.toState && other.toState === g.fromState);
       }
     });
 
     return groups;
   });
 
-  // Calculates curve geometry and text position offset
   const getEdgeGeometry = (group: TransitionGroup) => {
     const fromNode = stateNodes().find((n) => n.name === group.fromState);
     const toNode = stateNodes().find((n) => n.name === group.toState);
-
     if (!fromNode || !toNode) return null;
 
-    const R = 25; // Circle radius offset
+    const R = 25;
 
-    // 1. Self Loop
     if (fromNode.id === toNode.id) {
       return {
         path: `M ${fromNode.x - 12} ${fromNode.y - 20} A 20 20 0 1 1 ${fromNode.x + 12} ${fromNode.y - 20}`,
@@ -248,18 +240,13 @@ export function App() {
     const dx = toNode.x - fromNode.x;
     const dy = toNode.y - fromNode.y;
     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-
     const uX = dx / dist;
     const uY = dy / dist;
-
-    // Normal vector pointing perpendicular to line
     const nX = -uY;
     const nY = uX;
 
     if (group.hasOpposing) {
-      // Curve offset
       const curveHeight = 32;
-
       const midX = (fromNode.x + toNode.x) / 2;
       const midY = (fromNode.y + toNode.y) / 2;
       const cX = midX + nX * curveHeight;
@@ -278,33 +265,20 @@ export function App() {
       const endY = toNode.y - (v2Y / len2) * R;
 
       const path = `M ${startX} ${startY} Q ${cX} ${cY} ${endX} ${endY}`;
-
-      // Calculate midpoint on curve (t = 0.5)
       const curveMidX = 0.25 * startX + 0.5 * cX + 0.25 * endX;
       const curveMidY = 0.25 * startY + 0.5 * cY + 0.25 * endY;
 
-      // Position text offset slightly outside the curve
-      const textX = curveMidX + nX * 14;
-      const textY = curveMidY + nY * 14;
-
-      return { path, textX, textY };
+      return { path, textX: curveMidX + nX * 14, textY: curveMidY + nY * 14 };
     } else {
-      // Straight line for single directional transitions
       const startX = fromNode.x + uX * R;
       const startY = fromNode.y + uY * R;
       const endX = toNode.x - uX * R;
       const endY = toNode.y - uY * R;
-
       const path = `M ${startX} ${startY} L ${endX} ${endY}`;
-
       const midX = (startX + endX) / 2;
       const midY = (startY + endY) / 2;
 
-      // Position text slightly offset from straight line
-      const textX = midX + nX * 12;
-      const textY = midY + nY * 12;
-
-      return { path, textX, textY };
+      return { path, textX: midX + nX * 12, textY: midY + nY * 12 };
     }
   };
 
@@ -312,9 +286,7 @@ export function App() {
   const toggleHaltState = (e: MouseEvent, nodeId: string) => {
     e.preventDefault();
     saveHistory();
-    setStateNodes(
-      stateNodes().map((n) => (n.id === nodeId ? { ...n, isHalt: !n.isHalt } : n))
-    );
+    setStateNodes(stateNodes().map((n) => (n.id === nodeId ? { ...n, isHalt: !n.isHalt } : n)));
     setStatus({ text: 'Toggled Halt State', type: 'neutral' });
   };
 
@@ -326,10 +298,7 @@ export function App() {
       const nextNumber = stateNodes().length + 1;
       const x = 70 + (nextNumber % 4) * 70;
       const y = 70 + Math.floor(nextNumber / 4) * 70;
-      setStateNodes([
-        ...stateNodes(),
-        { id: Date.now().toString(), name, x, y, isHalt: isNewHalt() },
-      ]);
+      setStateNodes([...stateNodes(), { id: Date.now().toString(), name, x, y, isHalt: isNewHalt() }]);
       setNewStateName('');
       setIsNewHalt(false);
       setStatus({ text: `Added State: ${name}`, type: 'neutral' });
@@ -339,11 +308,13 @@ export function App() {
   const addTransition = (e: Event) => {
     e.preventDefault();
     saveHistory();
+    const read = formRead().trim() || DEFAULT_BLANK;
+    const write = formWrite().trim() || DEFAULT_BLANK;
     const newRule: Transition = {
       id: Date.now().toString(),
       fromState: formFrom(),
-      readSymbol: formRead().trim() || '0',
-      writeSymbol: formWrite().trim() || '0',
+      readSymbol: read,
+      writeSymbol: write,
       moveDirection: formDir(),
       toState: formTo(),
     };
@@ -380,15 +351,17 @@ export function App() {
     const sourceNode = dragStartNode();
     if (sourceNode) {
       saveHistory();
-      const newTransition: Transition = {
-        id: Date.now().toString(),
-        fromState: sourceNode.name,
-        readSymbol: '1',
-        writeSymbol: '0',
-        moveDirection: 'R',
-        toState: targetNode.name,
-      };
-      setTransitions([...transitions(), newTransition]);
+      setTransitions([
+        ...transitions(),
+        {
+          id: Date.now().toString(),
+          fromState: sourceNode.name,
+          readSymbol: '1',
+          writeSymbol: '0',
+          moveDirection: 'R',
+          toState: targetNode.name,
+        },
+      ]);
       setDragStartNode(null);
       setStatus({ text: `Connected ${sourceNode.name} ➔ ${targetNode.name}`, type: 'neutral' });
     }
@@ -401,16 +374,14 @@ export function App() {
 
   const updateTransition = (id: string, field: keyof Transition, value: string) => {
     saveHistory();
-    setTransitions(
-      transitions().map((rule) => (rule.id === id ? { ...rule, [field]: value } : rule))
-    );
+    setTransitions(transitions().map((rule) => (rule.id === id ? { ...rule, [field]: value } : rule)));
   };
 
-  // --- EXECUTION ENGINE ---
+  // --- DYNAMIC INFINITE TAPE EXECUTION ENGINE ---
   const step = () => {
-    const currentTape = [...tape()];
-    const index = headIndex();
-    const symbol = currentTape[index];
+    let currentTape = [...tape()];
+    let index = headIndex();
+    const symbol = currentTape[index] || DEFAULT_BLANK;
     const stateName = currentState();
 
     const node = stateNodes().find((n) => n.name === stateName);
@@ -421,9 +392,7 @@ export function App() {
       return;
     }
 
-    const rule = transitions().find(
-      (t) => t.fromState === stateName && t.readSymbol === symbol
-    );
+    const rule = transitions().find((t) => t.fromState === stateName && t.readSymbol === symbol);
 
     if (!rule) {
       stop();
@@ -432,8 +401,17 @@ export function App() {
     }
 
     currentTape[index] = rule.writeSymbol;
+    let nextIndex = rule.moveDirection === 'R' ? index + 1 : index - 1;
+
+    if (nextIndex < 0) {
+      currentTape.unshift(DEFAULT_BLANK);
+      nextIndex = 0;
+    } else if (nextIndex >= currentTape.length) {
+      currentTape.push(DEFAULT_BLANK);
+    }
+
     setTape(currentTape);
-    setHeadIndex(rule.moveDirection === 'R' ? index + 1 : index - 1);
+    setHeadIndex(nextIndex);
     setCurrentState(rule.toState);
     setStatus({ text: `Executing ${rule.fromState} ➔ ${rule.toState}`, type: 'neutral' });
   };
@@ -452,9 +430,7 @@ export function App() {
 
   const resetMachine = () => {
     stop();
-    setTape([...STUB_MACHINE_JSON.tape]);
-    setHeadIndex(3);
-    setCurrentState(stateNodes().length > 0 ? stateNodes()[0].name : STUB_MACHINE_JSON.initialState);
+    loadInputTape();
     setStatus({ text: 'Machine Reset', type: 'neutral' });
   };
 
@@ -470,26 +446,13 @@ export function App() {
             💡 Drag state to MOVE | Dbl-click state to CONNECT | Right-click state for HALT
           </div>
           <div class="diagram-canvas">
-            <svg
-              ref={svgRef}
-              class="diagram-svg"
-              onClick={handleCanvasClick}
-            >
+            <svg ref={svgRef} class="diagram-svg" onClick={handleCanvasClick}>
               <defs>
-                <marker
-                  id="arrow"
-                  viewBox="0 0 10 10"
-                  refX="6"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
+                <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 0 L 10 5 L 0 10 z" fill="#4A3018" />
                 </marker>
               </defs>
 
-              {/* Render Transition Lines with Dynamic Curves & Clear Text Offsets */}
               <For each={groupedTransitions()}>
                 {(group) => {
                   const geom = getEdgeGeometry(group);
@@ -497,22 +460,8 @@ export function App() {
 
                   return (
                     <g>
-                      <path
-                        d={geom.path}
-                        fill="none"
-                        stroke="#4A3018"
-                        stroke-width="3"
-                        marker-end="url(#arrow)"
-                      />
-                      <text
-                        x={geom.textX}
-                        y={geom.textY}
-                        font-family="'Press Start 2P'"
-                        font-size="7"
-                        fill="#4A3018"
-                        text-anchor="middle"
-                        dominant-baseline="middle"
-                      >
+                      <path d={geom.path} fill="none" stroke="#4A3018" stroke-width="3" marker-end="url(#arrow)" />
+                      <text x={geom.textX} y={geom.textY} font-family="'Press Start 2P'" font-size="7" fill="#4A3018" text-anchor="middle" dominant-baseline="middle">
                         <For each={group.rules}>
                           {(rule, idx) => (
                             <tspan x={geom.textX} dy={idx() === 0 ? 0 : 10}>
@@ -526,20 +475,10 @@ export function App() {
                 }}
               </For>
 
-              {/* Locked Drag-Line Preview */}
               {dragStartNode() && (
-                <line
-                  x1={dragStartNode()!.x}
-                  y1={dragStartNode()!.y}
-                  x2={mousePos().x}
-                  y2={mousePos().y}
-                  stroke="#C84630"
-                  stroke-width="3"
-                  stroke-dasharray="4"
-                />
+                <line x1={dragStartNode()!.x} y1={dragStartNode()!.y} x2={mousePos().x} y2={mousePos().y} stroke="#C84630" stroke-width="3" stroke-dasharray="4" />
               )}
 
-              {/* Render Movable State Nodes */}
               <For each={stateNodes()}>
                 {(node) => {
                   const isCurrent = node.name === currentState();
@@ -554,32 +493,9 @@ export function App() {
                       onClick={(e) => handleNodeClick(e, node)}
                       onContextMenu={(e) => toggleHaltState(e, node.id)}
                     >
-                      {node.isHalt && (
-                        <circle
-                          cx={node.x}
-                          cy={node.y}
-                          r="27"
-                          fill="none"
-                          stroke="#4A3018"
-                          stroke-width="2"
-                        />
-                      )}
-                      <circle
-                        cx={node.x}
-                        cy={node.y}
-                        r="22"
-                        fill={isCurrent ? '#C84630' : isLocked ? '#FFDE59' : '#EBD1A2'}
-                        stroke={isLocked ? '#C84630' : '#4A3018'}
-                        stroke-width={isLocked ? '4' : '3'}
-                      />
-                      <text
-                        x={node.x}
-                        y={node.y + 4}
-                        text-anchor="middle"
-                        font-family="'Press Start 2P'"
-                        font-size="8"
-                        fill={isCurrent ? '#FFFFFF' : '#4A3018'}
-                      >
+                      {node.isHalt && <circle cx={node.x} cy={node.y} r="27" fill="none" stroke="#4A3018" stroke-width="2" />}
+                      <circle cx={node.x} cy={node.y} r="22" fill={isCurrent ? '#C84630' : isLocked ? '#FFDE59' : '#EBD1A2'} stroke={isLocked ? '#C84630' : '#4A3018'} stroke-width={isLocked ? '4' : '3'} />
+                      <text x={node.x} y={node.y + 4} text-anchor="middle" font-family="'Press Start 2P'" font-size="8" fill={isCurrent ? '#FFFFFF' : '#4A3018'}>
                         {node.name}
                       </text>
                     </g>
@@ -587,6 +503,30 @@ export function App() {
                 }}
               </For>
             </svg>
+          </div>
+
+          {/* Test Input String Loader */}
+          <div style={{ 'margin-top': '12px', padding: '8px', background: '#E3C896', border: '2px solid #4A3018' }}>
+            <div style={{ 'font-size': '8px', 'margin-bottom': '6px', 'font-weight': 'bold', color: '#4A3018' }}>
+              Test Input String:
+            </div>
+            <form onSubmit={loadInputTape} style={{ display: 'flex', gap: '8px', 'align-items': 'center', width: '100%' }}>
+              <input
+                type="text"
+                class="retro-input"
+                style={{ flex: '1 1 auto', 'min-width': '0', width: '100%' }}
+                placeholder="e.g. 1011 (use _ or space for blank)"
+                value={inputTestString()}
+                onInput={(e) => setInputTestString(e.currentTarget.value)}
+              />
+              <button
+                type="submit"
+                class="pixel-btn btn-add"
+                style={{ width: 'auto', flex: '0 0 auto', 'white-space': 'nowrap', padding: '8px 16px', 'margin-top': '0' }}
+              >
+                LOAD TAPE
+              </button>
+            </form>
           </div>
         </div>
 
@@ -597,36 +537,16 @@ export function App() {
             <div class="instructions-scroll">
               <For each={transitions()}>
                 {(rule) => (
-                  <div class={`rule-row ${highlightedRuleId() === rule.id ? 'highlighted' : ''}`}>
+                  <div class="rule-row">
                     <span class="rule-from-label">{rule.fromState}:</span>
-                    <input
-                      type="text"
-                      class="retro-input-mini"
-                      maxLength={1}
-                      value={rule.readSymbol}
-                      onInput={(e) => updateTransition(rule.id, 'readSymbol', e.currentTarget.value)}
-                    />
+                    <input type="text" class="retro-input-mini" maxLength={1} value={rule.readSymbol} onInput={(e) => updateTransition(rule.id, 'readSymbol', e.currentTarget.value)} />
                     <span>➔</span>
-                    <input
-                      type="text"
-                      class="retro-input-mini"
-                      maxLength={1}
-                      value={rule.writeSymbol}
-                      onInput={(e) => updateTransition(rule.id, 'writeSymbol', e.currentTarget.value)}
-                    />
-                    <select
-                      class="retro-select-mini"
-                      value={rule.moveDirection}
-                      onChange={(e) => updateTransition(rule.id, 'moveDirection', e.currentTarget.value as 'L' | 'R')}
-                    >
+                    <input type="text" class="retro-input-mini" maxLength={1} value={rule.writeSymbol} onInput={(e) => updateTransition(rule.id, 'writeSymbol', e.currentTarget.value)} />
+                    <select class="retro-select-mini" value={rule.moveDirection} onChange={(e) => updateTransition(rule.id, 'moveDirection', e.currentTarget.value as 'L' | 'R')}>
                       <option value="R">R</option>
                       <option value="L">L</option>
                     </select>
-                    <select
-                      class="retro-select-mini"
-                      value={rule.toState}
-                      onChange={(e) => updateTransition(rule.id, 'toState', e.currentTarget.value)}
-                    >
+                    <select class="retro-select-mini" value={rule.toState} onChange={(e) => updateTransition(rule.id, 'toState', e.currentTarget.value)}>
                       <For each={stateNodes()}>{(s) => <option value={s.name}>{s.name}</option>}</For>
                     </select>
                     <button class="pixel-btn btn-del" onClick={() => removeTransition(rule.id)}>X</button>
@@ -647,22 +567,8 @@ export function App() {
             </div>
 
             <div style={{ display: 'flex', gap: '8px', 'margin-bottom': '16px' }}>
-              <button
-                class="pixel-btn"
-                style={{ flex: '1', 'background-color': '#D9C398' }}
-                onClick={handleUndo}
-                disabled={undoStack().length === 0}
-              >
-                ↶ UNDO
-              </button>
-              <button
-                class="pixel-btn"
-                style={{ flex: '1', 'background-color': '#D9C398' }}
-                onClick={handleRedo}
-                disabled={redoStack().length === 0}
-              >
-                REDO ↷
-              </button>
+              <button class="pixel-btn" style={{ flex: '1', 'background-color': '#D9C398' }} onClick={handleUndo} disabled={undoStack().length === 0}>↶ UNDO</button>
+              <button class="pixel-btn" style={{ flex: '1', 'background-color': '#D9C398' }} onClick={handleRedo} disabled={redoStack().length === 0}>REDO ↷</button>
               <button class="pixel-btn btn-del" style={{ flex: '1' }} onClick={clearDiagram}>CLEAR</button>
             </div>
 
@@ -682,19 +588,9 @@ export function App() {
           <div class="panel-title">Add State</div>
           <form onSubmit={addState}>
             <div class="form-group" style={{ display: 'flex', gap: '8px', 'align-items': 'center' }}>
-              <input
-                type="text"
-                class="retro-input"
-                placeholder="State Name"
-                value={newStateName()}
-                onInput={(e) => setNewStateName(e.currentTarget.value)}
-              />
+              <input type="text" class="retro-input" placeholder="State Name" value={newStateName()} onInput={(e) => setNewStateName(e.currentTarget.value)} />
               <label style={{ 'font-size': '8px', display: 'flex', gap: '4px', 'align-items': 'center' }}>
-                <input
-                  type="checkbox"
-                  checked={isNewHalt()}
-                  onChange={(e) => setIsNewHalt(e.currentTarget.checked)}
-                />
+                <input type="checkbox" checked={isNewHalt()} onChange={(e) => setIsNewHalt(e.currentTarget.checked)} />
                 Halt?
               </label>
             </div>
@@ -709,8 +605,8 @@ export function App() {
               <select class="retro-select" value={formFrom()} onChange={(e) => setFormFrom(e.currentTarget.value)}>
                 <For each={stateNodes()}>{(s) => <option value={s.name}>From: {s.name}</option>}</For>
               </select>
-              <input type="text" class="retro-input" placeholder="Read" maxLength={1} value={formRead()} onInput={(e) => setFormRead(e.currentTarget.value)} />
-              <input type="text" class="retro-input" placeholder="Write" maxLength={1} value={formWrite()} onInput={(e) => setFormWrite(e.currentTarget.value)} />
+              <input type="text" class="retro-input" placeholder="Read (use _ for blank)" maxLength={1} value={formRead()} onInput={(e) => setFormRead(e.currentTarget.value)} />
+              <input type="text" class="retro-input" placeholder="Write (use _ for blank)" maxLength={1} value={formWrite()} onInput={(e) => setFormWrite(e.currentTarget.value)} />
               <select class="retro-select" value={formDir()} onChange={(e) => setFormDir(e.currentTarget.value as 'L' | 'R')}>
                 <option value="R">Move R</option>
                 <option value="L">Move L</option>
