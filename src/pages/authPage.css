@@ -67,3 +67,15 @@
   font-family: var(--font-display);
   font-size: 10px;
 }
+.auth__oauth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.auth__oauth-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
