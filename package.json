@@ -20,6 +20,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.2.0",
     "@types/pg": "^8.21.0",
+    "concurrently": "^10.0.5",
     "jsdom": "^25.0.1",
     "solid-devtools": "^0.34.3",
     "tsx": "^4.23.12",
