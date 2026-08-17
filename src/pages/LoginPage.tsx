@@ -2,7 +2,7 @@ import { createSignal, onMount, Show } from "solid-js";
 import type { Component } from "solid-js";
 import { signInWithGithub, signInWithGoogle } from "../authStore";
 import { authClient } from "../lib/auth-client";
-import "./AuthPage.css";
+import "./authPage.css";
 
 const LoginPage: Component = () => {
   const [error, setError] = createSignal("");
