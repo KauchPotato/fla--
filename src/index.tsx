@@ -1,14 +1,44 @@
-import { render } from 'solid-js/web';
-import 'solid-devtools';
+import { render } from "solid-js/web";
+import { Router, Route, Navigate } from "@solidjs/router";
+import { Show, type Component } from "solid-js";
+import { createSignal, onMount } from "solid-js";
+import "./index.css";
+import LoginPage from "./pages/LoginPage";
+import { App } from "./App";
+import { authClient } from "./lib/auth-client";
 
-import { TodoList } from './todo-list';
+const [isLoading, setIsLoading] = createSignal(true);
+const [isAuthenticated, setIsAuthenticated] = createSignal(false);
 
-const root = document.getElementById('root');
-
-if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
-  throw new Error(
-    'Root element not found. Did you forget to add it to your index.html? Or maybe the id attribute got misspelled?',
-  );
+async function initAuth() {
+  const { data } = await authClient.getSession();
+  setIsAuthenticated(!!data?.user);
+  setIsLoading(false);
 }
+initAuth();
 
-render(() => <TodoList />, root!);
+const AuthGuard: Component<{ children: any }> = (props) => {
+  return (
+    <Show when={!isLoading()} fallback={<div class="auth-loading">Loading...</div>}>
+      <Show when={isAuthenticated()} fallback={<Navigate href="/login" />}>
+        {props.children}
+      </Show>
+    </Show>
+  );
+};
+
+const ProtectedApp: Component = () => (
+  <AuthGuard>
+    <App />
+  </AuthGuard>
+);
+
+render(
+  () => (
+    <Router>
+      <Route path="/login" component={LoginPage} />
+      <Route path="/" component={ProtectedApp} />
+    </Router>
+  ),
+  document.getElementById("root")!
+);
