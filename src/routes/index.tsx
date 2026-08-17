@@ -6,6 +6,9 @@ export default function Home() {
     <main>
       <Title>Hello World</Title>
       <h1>Hello world!</h1>
+      <a href="/editor" class="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+        Open Editor
+      </a>
       <Counter />
       <p>
         Visit{" "}
