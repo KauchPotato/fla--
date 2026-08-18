@@ -644,7 +644,7 @@ export default function DiagramView(props: {
   };
 
   return (
-    <div class="relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container}>
+    <div class="diagram-container relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container}>
       <canvas
         ref={canvas}
         class="block cursor-crosshair touch-none"
