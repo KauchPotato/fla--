@@ -1,7 +1,7 @@
 import "./tmParser.css";
 import turingParser from "../engine/parser";
 
-import { createSignal, onMount, onCleanup } from "solid-js";
+import { createEffect, createSignal, onMount, onCleanup } from "solid-js";
 import { indentWithTab } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import {
@@ -34,7 +34,12 @@ import {
 } from "@codemirror/autocomplete";
 import { lintKeymap } from "@codemirror/lint";
 
-export const Parser = () => {
+type ParserProps = {
+  value: string;
+  onChange: (value: string) => void;
+};
+
+export const Parser = (props: ParserProps) => {
   let editorElement!: HTMLElement;
   let editorView: EditorView;
 
@@ -94,15 +99,7 @@ export const Parser = () => {
 
     editorView = new EditorView({
       state: EditorState.create({
-        doc: `setAlpha(0,1);
-setBlank(_);
-
-makeStates(q0,q1,q2);
-makeInit(q0);
-makeAccept(q1);
-makeReject(q2);
-
-makeTransitions(q0/0->q1/1/R,q0/1->q2/1/R);`,
+        doc: props.value,
         extensions: [
           editorTheme,
 
@@ -134,10 +131,42 @@ makeTransitions(q0/0->q1/1/R,q0/1->q2/1/R);`,
             ...completionKeymap,
             ...lintKeymap,
           ]),
+
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              const value = update.state.doc.toString();
+              props.onChange(value);
+            }
+          }),
         ],
       }),
+
       parent: editorElement,
     });
+  });
+
+  /*
+   * Update CodeMirror if the source changes externally.
+   *
+   * For example, if the diagram changes the source in the store,
+   * the editor should reflect that change.
+   */
+  createEffect(() => {
+    const value = props.value;
+
+    if (!editorView) return;
+
+    const currentValue = editorView.state.doc.toString();
+
+    if (value !== currentValue) {
+      editorView.dispatch({
+        changes: {
+          from: 0,
+          to: currentValue.length,
+          insert: value,
+        },
+      });
+    }
   });
 
   onCleanup(() => {
@@ -154,10 +183,11 @@ makeTransitions(q0/0->q1/1/R,q0/1->q2/1/R);`,
   };
 
   return (
-    <main class="parser">
-      <section ref={editorElement} class="codeEditor">
-        <button onClick={parse}>Parse</button>
-      </section>
+    <main class="parser h-full flex flex-col">
+      <section ref={editorElement} class="codeEditor flex-1 min-h-0" />
+
+      <button onClick={parse}>Parse</button>
+
       {error() && <p>{error()}</p>}
     </main>
   );
