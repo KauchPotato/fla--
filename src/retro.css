@@ -1,0 +1,150 @@
+:root {
+  --bg-color: #D3BF96;
+  --frame-bg: #E3D3B5;
+  --panel-bg: #F5E8C9;
+  --dark-border: #4A3018;
+  --active-red: #C84630;
+  --btn-green: #4D9A38;
+  --btn-red: #D23C2A;
+  --btn-yellow: #DF9B22;
+  --btn-blue: #376EC0;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background-color: var(--bg-color);
+  font-family: 'Press Start 2P', monospace;
+  color: var(--dark-border);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.retro-window {
+  background-color: var(--frame-bg);
+  border: 6px solid var(--dark-border);
+  box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.3);
+  padding: 16px;
+  max-width: 850px;
+  width: 100%;
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.pixel-panel {
+  background-color: var(--panel-bg);
+  border: 4px solid var(--dark-border);
+  position: relative;
+  padding: 12px;
+}
+
+.panel-title {
+  display: inline-block;
+  background-color: var(--dark-border);
+  color: #F5E8C9;
+  padding: 6px 12px;
+  font-size: 11px;
+  margin-bottom: 12px;
+}
+
+/* Diagram Placeholder */
+.diagram-canvas {
+  height: 220px;
+  background-color: #EED2A1;
+  background-image: 
+    linear-gradient(to right, rgba(74, 48, 24, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(74, 48, 24, 0.1) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 2px dashed var(--dark-border);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Instructions */
+.instructions-list {
+  font-size: 10px;
+  line-height: 1.8;
+  padding-left: 16px;
+  margin: 0;
+}
+
+/* Control Panel */
+.button-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pixel-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  color: white;
+  padding: 10px 4px;
+  border: 3px solid var(--dark-border);
+  box-shadow: 0px 4px 0px var(--dark-border);
+  cursor: pointer;
+  text-shadow: 1px 1px 0px #000;
+  transition: transform 0.05s;
+}
+
+.pixel-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0px 0px 0px var(--dark-border);
+}
+
+.btn-start { background-color: var(--btn-green); }
+.btn-stop  { background-color: var(--btn-red); }
+.btn-step  { background-color: var(--btn-yellow); }
+.btn-reset { background-color: var(--btn-blue); }
+
+.status-box {
+  border-top: 3px solid var(--dark-border);
+  padding-top: 8px;
+  font-size: 11px;
+}
+
+/* Tape Component */
+.tape-strip {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 24px 8px 12px 8px;
+  background-color: #3B2412;
+  border: 3px solid var(--dark-border);
+}
+
+.tape-cell {
+  position: relative;
+  min-width: 46px;
+  height: 48px;
+  background-color: #F8EAD0;
+  border: 3px solid var(--dark-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.tape-cell.active {
+  background-color: var(--active-red);
+  color: white;
+}
+
+.head-pointer {
+  position: absolute;
+  top: -22px;
+  color: #FFD700;
+  font-size: 14px;
+  text-shadow: 1px 1px 0 #000;
+}
