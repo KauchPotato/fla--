@@ -12,14 +12,11 @@
     "@solidjs/router": "^1.0.0",
     "@solidjs/start": "^2.0.0",
     "@tailwindcss/vite": "^4.3.3",
-<<<<<<< HEAD
     "better-auth": "^1.7.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-=======
     "codemirror": "^6.0.2",
->>>>>>> origin/refact/project-structure
     "nitro": "^3.0.260610-beta",
     "pg": "^8.23.0",
     "solid-js": "^1.9.14",
