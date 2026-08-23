@@ -1,8 +1,7 @@
 import { createSignal, onMount, Show } from "solid-js";
 import type { Component } from "solid-js";
-import { signInWithGithub, signInWithGoogle } from "../authStore";
-import { authClient } from "../lib/auth-client";
-import "./authPage.css";
+import { authClient } from "~/lib/auth-client";
+import "~/pages/authPage.css";
 
 const LoginPage: Component = () => {
   const [error, setError] = createSignal("");
@@ -19,7 +18,10 @@ const LoginPage: Component = () => {
     setProcessing(true);
     setError("");
     try {
-      await signInWithGithub();
+      await authClient.signIn.social({
+        provider: "github",
+        callbackURL: "http://localhost:3000/",
+      });
     } catch (err: any) {
       setError(err.message || "Failed to authenticate with GitHub");
       setProcessing(false);
@@ -30,7 +32,10 @@ const LoginPage: Component = () => {
     setProcessing(true);
     setError("");
     try {
-      await signInWithGoogle();
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "http://localhost:3000/",
+      });
     } catch (err: any) {
       setError(err.message || "Failed to authenticate with Google");
       setProcessing(false);

@@ -1,0 +1,741 @@
+import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
+import { machine, addState, updateState, removeState, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
+import type { State, Transition } from "../engine/types";
+
+
+const STATE_RADIUS = 30;
+const ARROW_HIT_TOLERANCE = 8;
+
+// Geometry helpers
+function dist(x1: number, y1: number, x2: number, y2: number): number {
+  return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+}
+
+function circleEdgePoint(cx: number, cy: number, tx: number, ty: number, r: number) {
+  const d = dist(cx, cy, tx, ty);
+  if (d === 0) return { x: cx + r, y: cy };
+  return { x: cx + ((tx - cx) / d) * r, y: cy + ((ty - cy) / d) * r };
+}
+
+function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return dist(px, py, x1, y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return dist(px, py, x1 + t * dx, y1 + t * dy);
+}
+
+function getArrowGroupIndex(states: State[], transitions: Transition[], trans: Transition) {
+  const pairTrans = transitions.filter(
+    (t) =>
+      (t.curr_state === trans.curr_state && t.next_state === trans.next_state) ||
+      (t.curr_state === trans.next_state && t.next_state === trans.curr_state)
+  );
+  const idx = pairTrans.findIndex((t) => t.id === trans.id);
+  return { index: idx, total: pairTrans.length };
+}
+
+function drawArrowhead(ctx: CanvasRenderingContext2D, toX: number, toY: number, angle: number, size: number) {
+  ctx.save();
+  ctx.translate(toX, toY);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-size, -size / 2);
+  ctx.lineTo(-size, size / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function hitTestState(states: State[], x: number, y: number): State | null {
+  for (const s of states) {
+    if (dist(x, y, s.x, s.y) <= STATE_RADIUS) return s;
+  }
+  return null;
+}
+
+function hitTestArrow(states: State[], transitions: Transition[], x: number, y: number): Transition | null {
+  for (const t of transitions) {
+    const from = states.find((s) => s.id === t.curr_state);
+    const to = states.find((s) => s.id === t.next_state);
+    if (!from || !to) continue;
+
+    if (from.id === to.id) {
+      const loopR = STATE_RADIUS * 0.8;
+      const loopCX = from.x;
+      const loopCY = from.y - STATE_RADIUS - loopR;
+      if (Math.abs(dist(x, y, loopCX, loopCY) - loopR) < ARROW_HIT_TOLERANCE) return t;
+    } else {
+      const { index, total } = getArrowGroupIndex(states, transitions, t);
+      let offset = 0;
+      if (total > 1) offset = (index - (total - 1) / 2) * 25;
+      const d = distToSegment(x, y, from.x, from.y, to.x, to.y);
+      if (d < ARROW_HIT_TOLERANCE + Math.abs(offset)) return t;
+    }
+  }
+  return null;
+}
+
+export default function DiagramView(props: {
+  currentStateId?: string;
+  activeTransitionId?: string;
+  dynamicMode?: boolean;
+}) {
+  let canvas: HTMLCanvasElement | undefined;
+  let container: HTMLDivElement | undefined;
+
+  const [contextMenu, setContextMenu] = createSignal<{
+    x: number;
+    y: number;
+    type: "state" | "arrow";
+    targetId: string;
+  } | null>(null);
+
+  const [editDialog, setEditDialog] = createSignal<{
+    transitionId: string;
+    input: string;
+    output: string;
+    direction: "L" | "R";
+  } | null>(null);
+
+  const [renameDialog, setRenameDialog] = createSignal<{
+    stateId: string;
+    label: string;
+  } | null>(null);
+
+  let interactionMode: "idle" | "creatingArrow" | "movingState" | "draggingState" | "pendingArrow" = "idle";
+  let movingStateId: string | null = null;
+  let draggingStateId: string | null = null;
+  let arrowSourceStateId: string | null = null;
+  let pointerStartX = 0;
+  let pointerStartY = 0;
+  let pointerMoved = false;
+  let tempArrowEnd = { x: 0, y: 0 };
+  let longPressTimer: number | null = null;
+  let longPressTriggered = false;
+  let animFrameId: number | null = null;
+  let pulsingStateId: string | null = null;
+  let lastTapTime = 0;
+  let lastTapStateId: string | null = null;
+
+  // --- Camera state (for cinematic dynamic mode) ---
+  let camZoom = 1;
+  let camOffsetX = 0;
+  let camOffsetY = 0;
+  let camTargetZoom = 1;
+  let camTargetOffsetX = 0;
+  let camTargetOffsetY = 0;
+
+  const getCanvasCoords = (e: PointerEvent | MouseEvent) => {
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  // Convert screen (CSS) coords to world coords, accounting for camera transform
+  const screenToWorld = (sx: number, sy: number) => ({
+    x: (sx - camOffsetX) / camZoom,
+    y: (sy - camOffsetY) / camZoom,
+  });
+
+  const handlePointerDown = (e: PointerEvent) => {
+    const screen = getCanvasCoords(e);
+    const { x, y } = screenToWorld(screen.x, screen.y);
+    pointerStartX = screen.x;
+    pointerStartY = screen.y;
+    pointerMoved = false;
+    longPressTriggered = false;
+
+    const store = machine;
+    const hitState = hitTestState(store.states, x, y);
+    const isTouch = e.pointerType === "touch";
+
+    if (e.button === 0 && hitState) {
+      // Check for double-tap on touch
+      const now = Date.now();
+      if (isTouch && lastTapStateId === hitState.id && now - lastTapTime < 300) {
+        // Double-tap: start arrow creation
+        interactionMode = "creatingArrow";
+        arrowSourceStateId = hitState.id;
+        tempArrowEnd = { x, y };
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        lastTapTime = 0;
+        lastTapStateId = null;
+        return;
+      }
+      lastTapTime = now;
+      lastTapStateId = hitState.id;
+
+      if (isTouch) {
+        // Touch: start drag immediately, long press for context menu
+        interactionMode = "draggingState";
+        draggingStateId = hitState.id;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      } else {
+        // Mouse: start drag, long press will switch to arrow mode
+        interactionMode = "draggingState";
+        draggingStateId = hitState.id;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      }
+    } else if (e.button === 0 && !hitState) {
+      // Clicking on empty canvas
+      const hitArrow = hitTestArrow(store.states, store.transitions, x, y);
+      if (hitArrow && !isTouch) {
+        // Mouse: click on arrow starts arrow creation from that state
+        interactionMode = "creatingArrow";
+        arrowSourceStateId = hitArrow.curr_state;
+        tempArrowEnd = { x, y };
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      }
+    }
+
+    // Long press timer
+    longPressTimer = window.setTimeout(() => {
+      if (!pointerMoved) {
+        longPressTriggered = true;
+        const store = machine;
+        const worldStart = screenToWorld(pointerStartX, pointerStartY);
+        const hitState = hitTestState(store.states, worldStart.x, worldStart.y);
+        
+        if (isTouch) {
+          // Touch: long press shows context menu
+          if (hitState) {
+            setContextMenu({ x: pointerStartX, y: pointerStartY, type: "state", targetId: hitState.id });
+          } else {
+            const hitArrow = hitTestArrow(store.states, store.transitions, worldStart.x, worldStart.y);
+            if (hitArrow) {
+              setContextMenu({ x: pointerStartX, y: pointerStartY, type: "arrow", targetId: hitArrow.id });
+            }
+          }
+        } else if (hitState) {
+          // Mouse: long press on state starts arrow creation with pulse
+          interactionMode = "pendingArrow";
+          arrowSourceStateId = hitState.id;
+          pulsingStateId = hitState.id;
+          tempArrowEnd = { x: pointerStartX, y: pointerStartY };
+        }
+      }
+    }, 500);
+  };
+
+  const handlePointerMove = (e: PointerEvent) => {
+    const screen = getCanvasCoords(e);
+    const { x, y } = screenToWorld(screen.x, screen.y);
+    if (dist(screen.x, screen.y, pointerStartX, pointerStartY) > 5) {
+      pointerMoved = true;
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      
+      // If we were in pendingArrow mode and started moving, switch to creatingArrow
+      if (interactionMode === "pendingArrow") {
+        interactionMode = "creatingArrow";
+        pulsingStateId = null;
+      }
+    }
+
+    if (interactionMode === "draggingState" && draggingStateId) {
+      updateState(draggingStateId, { x, y });
+    } else if (interactionMode === "creatingArrow" || interactionMode === "pendingArrow") {
+      tempArrowEnd = { x, y };
+    }
+  };
+
+  const handlePointerUp = (e: PointerEvent) => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+
+    const screen = getCanvasCoords(e);
+    const { x, y } = screenToWorld(screen.x, screen.y);
+    const store = machine;
+    const isTouch = e.pointerType === "touch";
+
+    if (!pointerMoved && !longPressTriggered) {
+      if (e.button === 2 && !isTouch) {
+        // Right click (mouse only) — use screen coords for menu positioning
+        const hitState = hitTestState(store.states, x, y);
+        if (hitState) {
+          setContextMenu({ x: screen.x, y: screen.y, type: "state", targetId: hitState.id });
+        } else {
+          const hitArrow = hitTestArrow(store.states, store.transitions, x, y);
+          if (hitArrow) {
+            setContextMenu({ x: screen.x, y: screen.y, type: "arrow", targetId: hitArrow.id });
+          }
+        }
+      } else if (e.button === 0) {
+        // Left click
+        if (interactionMode === "movingState" && movingStateId) {
+          // Move the state to the clicked position
+          updateState(movingStateId, { x, y });
+          interactionMode = "idle";
+          movingStateId = null;
+          
+        } else if (interactionMode !== "draggingState") {
+          const hitState = hitTestState(store.states, x, y);
+          if (!hitState) {
+            const hitArrow = hitTestArrow(store.states, store.transitions, x, y);
+            if (!hitArrow) {
+              // Create new state
+              const newState: State = {
+                id: generateId(),
+                label: `q${store.states.length}`,
+                x,
+                y,
+                isStart: store.states.length === 0,
+                isAccept: false,
+                isReject: false,
+              };
+              addState(newState);
+              
+            }
+          }
+        }
+      }
+    } else if ((interactionMode === "creatingArrow" || interactionMode === "pendingArrow") && arrowSourceStateId) {
+      const hitState = hitTestState(store.states, x, y);
+      if (hitState && hitState.id !== arrowSourceStateId) {
+        const newTrans: Transition = {
+          id: generateId(),
+          curr_state: arrowSourceStateId,
+          input: "_",
+          next_state: hitState.id,
+          output: "_",
+          direction: "R",
+        };
+        addTransition(newTrans);
+        
+      }
+    }
+
+    interactionMode = "idle";
+    movingStateId = null;
+    draggingStateId = null;
+    arrowSourceStateId = null;
+    pulsingStateId = null;
+    longPressTriggered = false;
+  };
+
+  const handleContextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+  };
+
+  // Rendering
+  const render = () => {
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const store = machine;
+    const dpr = window.devicePixelRatio || 1;
+
+    // --- Camera interpolation for cinematic mode ---
+    if (props.dynamicMode && props.currentStateId) {
+      const activeState = store.states.find(s => s.id === props.currentStateId);
+      if (activeState && canvas) {
+        const cw = canvas.width / dpr;
+        const ch = canvas.height / dpr;
+        const targetZoom = 1.8;
+        camTargetZoom = targetZoom;
+        camTargetOffsetX = cw / 2 - activeState.x * targetZoom;
+        camTargetOffsetY = ch / 2 - activeState.y * targetZoom;
+      }
+    } else {
+      camTargetZoom = 1;
+      camTargetOffsetX = 0;
+      camTargetOffsetY = 0;
+    }
+    // Smooth lerp toward targets
+    const lerpRate = 0.06;
+    camZoom += (camTargetZoom - camZoom) * lerpRate;
+    camOffsetX += (camTargetOffsetX - camOffsetX) * lerpRate;
+    camOffsetY += (camTargetOffsetY - camOffsetY) * lerpRate;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+
+    // Apply camera transform
+    ctx.translate(camOffsetX, camOffsetY);
+    ctx.scale(camZoom, camZoom);
+
+    // Draw start state arrow
+    const startState = store.states.find(s => s.isStart);
+    if (startState) {
+      const arrowLen = 40;
+      const startX = startState.x - STATE_RADIUS - arrowLen;
+      const startY = startState.y;
+      const endX = startState.x - STATE_RADIUS - 2;
+      const endY = startState.y;
+      ctx.strokeStyle = "#333";
+      ctx.fillStyle = "#333";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+      drawArrowhead(ctx, endX, endY, 0, 10);
+    }
+
+    // Draw transitions
+    for (const trans of store.transitions) {
+      const from = store.states.find((s) => s.id === trans.curr_state);
+      const to = store.states.find((s) => s.id === trans.next_state);
+      if (!from || !to) continue;
+
+      const isActive = trans.id === props.activeTransitionId;
+      ctx.strokeStyle = isActive ? "#e67700" : "#333";
+      ctx.fillStyle = isActive ? "#e67700" : "#333";
+      ctx.lineWidth = isActive ? 3.5 : 2;
+
+      if (from.id === to.id) {
+        // Self-loop
+        const loopR = STATE_RADIUS * 0.8;
+        const loopCX = from.x;
+        const loopCY = from.y - STATE_RADIUS - loopR;
+        ctx.beginPath();
+        ctx.arc(loopCX, loopCY, loopR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const arrowAngle = Math.PI / 2 + 0.3;
+        const arrowX = loopCX + loopR * Math.cos(arrowAngle);
+        const arrowY = loopCY + loopR * Math.sin(arrowAngle);
+        drawArrowhead(ctx, arrowX, arrowY, arrowAngle + Math.PI / 2, 10);
+
+        ctx.font = "12px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, loopCX, loopCY - loopR - 5);
+      } else {
+        const { index, total } = getArrowGroupIndex(store.states, store.transitions, trans);
+        let offset = 0;
+        if (total > 1) offset = (index - (total - 1) / 2) * 25;
+
+        const angle = Math.atan2(to.y - from.y, to.x - from.x);
+        const start = circleEdgePoint(from.x, from.y, to.x, to.y, STATE_RADIUS);
+        const end = circleEdgePoint(to.x, to.y, from.x, from.y, STATE_RADIUS + 10);
+
+        const midX = (start.x + end.x) / 2;
+        const midY = (start.y + end.y) / 2;
+        const perpX = -Math.sin(angle);
+        const perpY = Math.cos(angle);
+        const ctrlX = midX + perpX * offset;
+        const ctrlY = midY + perpY * offset;
+
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, end.x, end.y);
+        ctx.stroke();
+
+        const arrowAngle = Math.atan2(end.y - ctrlY, end.x - ctrlX);
+        drawArrowhead(ctx, end.x, end.y, arrowAngle, 10);
+
+        ctx.font = "12px Arial";
+        ctx.textAlign = "center";
+        const labelX = ctrlX + perpX * 15;
+        const labelY = ctrlY + perpY * 15;
+        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, labelX, labelY);
+      }
+    }
+
+    // Draw states
+    for (const state of store.states) {
+      ctx.strokeStyle = state.isAccept ? "#2a9d2a" : state.isReject ? "#d32f2f" : "#333";
+      ctx.fillStyle = "#fff";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.arc(state.x, state.y, STATE_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (state.isAccept) {
+        ctx.beginPath();
+        ctx.arc(state.x, state.y, STATE_RADIUS - 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (state.isReject) {
+        ctx.strokeStyle = "#d32f2f";
+        ctx.lineWidth = 3;
+        const s = STATE_RADIUS * 0.5;
+        ctx.strokeRect(state.x - s, state.y - s, s * 2, s * 2);
+      }
+
+      // Pulsing effect for pending arrow
+      if (pulsingStateId === state.id) {
+        const pulse = Math.sin(Date.now() / 200) * 0.3 + 0.7;
+        ctx.strokeStyle = `rgba(0, 123, 255, ${pulse})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(state.x, state.y, STATE_RADIUS + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#333";
+      ctx.font = "14px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.label, state.x, state.y);
+
+      // Active state highlight (simulation)
+      if (state.id === props.currentStateId) {
+        ctx.save();
+        ctx.strokeStyle = "#e67700";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "#e67700";
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(state.x, state.y, STATE_RADIUS + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Draw temp arrow
+    if ((interactionMode === "creatingArrow" || interactionMode === "pendingArrow") && arrowSourceStateId) {
+      const source = store.states.find((s) => s.id === arrowSourceStateId);
+      if (source) {
+        ctx.strokeStyle = "#666";
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(source.x, source.y);
+        ctx.lineTo(tempArrowEnd.x, tempArrowEnd.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    ctx.restore();
+  };
+
+  onMount(() => {
+    if (!canvas || !container) return;
+
+    const resizeCanvas = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = container!.getBoundingClientRect();
+      canvas!.width = rect.width * dpr;
+      canvas!.height = rect.height * dpr;
+      canvas!.style.width = rect.width + "px";
+      canvas!.style.height = rect.height + "px";
+    };
+
+    resizeCanvas();
+    const resizeObserver = new ResizeObserver(resizeCanvas);
+    resizeObserver.observe(container);
+
+    const loop = () => {
+      render();
+      animFrameId = requestAnimationFrame(loop);
+    };
+    loop();
+
+    onCleanup(() => {
+      resizeObserver.disconnect();
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+    });
+  });
+
+  createEffect(() => {
+    const store = machine;
+    void store.states;
+    void store.transitions;
+  });
+
+  const handleSetAccept = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "state") {
+      updateState(menu.targetId, { isAccept: true, isReject: false });
+      
+    }
+    setContextMenu(null);
+  };
+
+  const handleSetReject = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "state") {
+      updateState(menu.targetId, { isReject: true, isAccept: false });
+      
+    }
+    setContextMenu(null);
+  };
+
+  const handleRename = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "state") {
+      const store = machine;
+      const state = store.states.find((s) => s.id === menu.targetId);
+      if (state) {
+        setRenameDialog({ stateId: state.id, label: state.label });
+      }
+    }
+    setContextMenu(null);
+  };
+
+  const handleDeleteState = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "state") {
+      removeState(menu.targetId);
+      
+    }
+    setContextMenu(null);
+  };
+
+  const handleMoveState = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "state") {
+      movingStateId = menu.targetId;
+      interactionMode = "movingState";
+    }
+    setContextMenu(null);
+  };
+
+  const handleEditTransition = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "arrow") {
+      const store = machine;
+      const trans = store.transitions.find((t) => t.id === menu.targetId);
+      if (trans) {
+        setEditDialog({
+          transitionId: trans.id,
+          input: trans.input,
+          output: trans.output,
+          direction: trans.direction,
+        });
+      }
+    }
+    setContextMenu(null);
+  };
+
+  const handleDeleteArrow = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "arrow") {
+      removeTransition(menu.targetId);
+      
+    }
+    setContextMenu(null);
+  };
+
+  const handleSaveRename = () => {
+    const dialog = renameDialog();
+    if (dialog) {
+      updateState(dialog.stateId, { label: dialog.label });
+      
+    }
+    setRenameDialog(null);
+  };
+
+  const handleSaveTransition = () => {
+    const dialog = editDialog();
+    if (dialog) {
+      updateTransition(dialog.transitionId, {
+        input: dialog.input,
+        output: dialog.output,
+        direction: dialog.direction,
+      });
+      
+    }
+    setEditDialog(null);
+  };
+
+  return (
+    <div class="diagram-container relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container}>
+      <canvas
+        ref={canvas}
+        class="block cursor-crosshair touch-none"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onContextMenu={handleContextMenu}
+      />
+
+      {contextMenu() && (
+        <div
+          class="absolute bg-white border border-[#ccc] rounded shadow-md z-[100] min-w-[160px] py-1"
+          style={{ left: contextMenu()!.x + "px", top: contextMenu()!.y + "px" }}
+        >
+          {contextMenu()!.type === "state" ? (
+            <>
+              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleSetAccept}>Set as Accept State</div>
+              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleSetReject}>Set as Reject State</div>
+              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleRename}>Rename State</div>
+              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleMoveState}>Move State</div>
+              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleDeleteState}>Delete State</div>
+            </>
+          ) : (
+            <>
+              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleEditTransition}>Edit Transition</div>
+              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleDeleteArrow}>Delete Arrow</div>
+            </>
+          )}
+        </div>
+      )}
+
+      {renameDialog() && (
+        <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-[200]" onClick={() => setRenameDialog(null)}>
+          <div class="bg-white rounded-lg p-6 min-w-[300px] shadow-lg" onClick={(e) => e.stopPropagation()}>
+            <h3 class="m-0 mb-4 text-lg">Rename State</h3>
+            <input
+              type="text"
+              class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
+              value={renameDialog()!.label}
+              onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
+            />
+            <div class="flex gap-2 justify-end mt-4">
+              <button class="px-4 py-2 border border-[#007bff] rounded cursor-pointer text-sm bg-[#007bff] text-white hover:bg-[#0069d9]" onClick={handleSaveRename}>Save</button>
+              <button class="px-4 py-2 border border-[#ccc] rounded cursor-pointer text-sm bg-white hover:bg-[#f1f3f5]" onClick={() => setRenameDialog(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editDialog() && (
+        <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-[200]" onClick={() => setEditDialog(null)}>
+          <div class="bg-white rounded-lg p-6 min-w-[300px] shadow-lg" onClick={(e) => e.stopPropagation()}>
+            <h3 class="m-0 mb-4 text-lg">Edit Transition</h3>
+            <label class="block mb-3 text-sm">
+              Read:
+              <input
+                type="text"
+                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
+                value={editDialog()!.input}
+                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
+              />
+            </label>
+            <label class="block mb-3 text-sm">
+              Write:
+              <input
+                type="text"
+                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
+                value={editDialog()!.output}
+                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
+              />
+            </label>
+            <label class="block mb-3 text-sm">
+              Direction:
+              <select
+                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
+                value={editDialog()!.direction}
+                onChange={(e) =>
+                  setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
+                }
+              >
+                <option value="R">R</option>
+                <option value="L">L</option>
+              </select>
+            </label>
+            <div class="flex gap-2 justify-end mt-4">
+              <button class="px-4 py-2 border border-[#007bff] rounded cursor-pointer text-sm bg-[#007bff] text-white hover:bg-[#0069d9]" onClick={handleSaveTransition}>Save</button>
+              <button class="px-4 py-2 border border-[#ccc] rounded cursor-pointer text-sm bg-white hover:bg-[#f1f3f5]" onClick={() => setEditDialog(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
