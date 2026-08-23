@@ -8,5 +8,8 @@ export default defineConfig({
     tailwindcss(),
     solidStart(),
     nitro()
-  ]
+  ],
+  nitro: {
+    preset: "vercel"
+  }
 });

@@ -19,7 +19,7 @@ export async function signInWithGithub() {
   try {
     const result = await authClient.signIn.social({
       provider: "github",
-      callbackURL: "http://localhost:3001/",
+      callbackURL: "/editor",
     });
 
     console.log("GitHub login result:", result);
@@ -32,7 +32,7 @@ export async function signInWithGithub() {
 export async function signInWithGoogle() {
   await authClient.signIn.social({
     provider: "google",
-    callbackURL: "http://localhost:3001/",
+    callbackURL: "/editor",
   });
 }
 
