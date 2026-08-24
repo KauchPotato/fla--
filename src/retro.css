@@ -25,6 +25,8 @@ html,
 body {
   height: 100%;
   width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 body {
@@ -36,13 +38,6 @@ body {
 
   background-color: var(--bg-color);
   color: var(--dark-border);
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  padding: 20px;
-  min-height: 100vh;
 }
 
 /* Main Window */
@@ -53,6 +48,7 @@ body {
   padding: 16px;
   max-width: 850px;
   width: 100%;
+  margin: 0 auto;
 }
 
 /* Main Layout */
