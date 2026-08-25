@@ -54,6 +54,7 @@ jobs:
           docker run -d \
             --name solidstart-app \
             --restart unless-stopped \
+            --add-host=host.docker.internal:host-gateway \
             -p 192.168.1.110:3000:3000 \
             --env-file deploy.env \
             solidstart-app:latest
