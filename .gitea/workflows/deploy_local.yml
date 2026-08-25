@@ -8,11 +8,13 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     container:
-      image: docker:24-cli
+      image: node:24-bookworm-slim
     steps:
       - name: Install git and docker CLI
-        run: apk add --no-cache git docker-cli
-
+        run: | 
+          apt-get update
+          apt-get install -y --no-install-recommends git docker.io
+          rm -rf /var/lib/apt/lists/*
       - name: Checkout
         uses: actions/checkout@v4
 
