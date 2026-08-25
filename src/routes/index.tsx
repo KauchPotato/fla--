@@ -158,7 +158,7 @@ export default function Home() {
           >
             Start a new document
           </h2>
-          <div class="flex gap-4 justify-center flex-wrap" style={{ "justify-content": "center", "width": "100%" }}>
+          <div class="flex gap-4 justify-center" style={{ "justify-content": "center", "width": "100%" }}>
             {/* Blank Document - Primary */}
             <button
               onClick={handleNewDocument}
@@ -429,7 +429,7 @@ export default function Home() {
                 class="pixel-btn btn-start"
                 style={{ "font-size": "10px", padding: "12px 24px" }}
               >
-                SIGN IN WITH GOOGLE
+                SIGN IN
               </button>
             </div>
           </div>
