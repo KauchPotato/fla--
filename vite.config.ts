@@ -10,6 +10,6 @@ export default defineConfig({
     nitro()
   ],
   nitro: {
-    preset: "vercel"
+    preset: "node_server"
   }
 });
