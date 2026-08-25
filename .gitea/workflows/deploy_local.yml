@@ -10,6 +10,9 @@ jobs:
     container:
       image: docker:24-cli
     steps:
+      - name: Install git and docker CLI
+        run: apk add --no-cache git docker-cli
+
       - name: Checkout
         uses: actions/checkout@v4
 
