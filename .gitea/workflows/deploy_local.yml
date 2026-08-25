@@ -1,0 +1,59 @@
+name: Deploy SolidStart App
+
+on:
+  push:
+    branches: [test/local_deploy]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container:
+      image: docker:24-cli
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t solidstart-app:${{ gitea.sha }} -t solidstart-app:latest .
+
+      - name: Stop old container
+        run: |
+          docker stop solidstart-app || true
+          docker rm solidstart-app || true
+
+      - name: Run new container
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          FILE_SERVER_URL: ${{ secrets.FILE_SERVER_URL }
+          INTERNAL_SECRET: ${{ secrets.INTERNAL_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GITHUB_CLIENT_ID: ${{ secrets.GITHUB_CLIENT_ID }}
+          GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
+        run: |
+          cat <<EOF > deploy.env
+          
+          DATABASE_URL=$DATABASE_URL
+          BETTER_AUTH_URL= $BETTER_AUTH_URL
+          BETTER_AUTH_SECRET= $BETTER_AUTH_SECRET
+          FILE_SERVER_URL= $FILE_SERVER_URL
+          INTERNAL_SECRET= $INTERNAL_SECRET
+          GOOGLE_CLIENT_ID= $GOOGLE_CLIENT_ID
+          GOOGLE_CLIENT_SECRET= $GOOGLE_CLIENT_SECRET
+          GITHUB_CLIENT_ID= $GITHUB_CLIENT_ID
+          GITHUB_CLIENT_SECRET= $GITHUB_CLIENT_SECRET
+          EOF
+
+          docker run -d \
+            --name solidstart-app \
+            --restart unless-stopped \
+            -p 192.168.1.110:3000:3000 \
+            --env-file deploy.env \
+            solidstart-app:latest
+
+          rm deploy.env
+
+      - name: Prune old images
+        run: docker image prune -f
