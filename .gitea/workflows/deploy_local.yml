@@ -8,12 +8,12 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     container:
-      image: node:24-bookworm-slim
+      image: catthehacker/ubuntu:act-latest
     steps:
-      - name: Install git and docker CLI
+      - name: Install docker CLI
         run: | 
           apt-get update
-          apt-get install -y --no-install-recommends git docker.io
+          apt-get install -y --no-install-recommends docker.io
           rm -rf /var/lib/apt/lists/*
       - name: Checkout
         uses: actions/checkout@v4
