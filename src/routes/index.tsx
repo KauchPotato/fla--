@@ -1,292 +1,440 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { useNavigate } from '@solidjs/router';
-import { authClient } from '~/lib/auth-client';
+import { createResource, createSignal, For, Show } from "solid-js";
+import { authClient } from "~/lib/auth-client";
 
-const INITIAL_TAPE = ['...', '0', '1', '1', '1', '0', '1', '0', '1', '1', '...'];
-const INITIAL_HEAD = 3;
+type FileRow = {
+  id: string;
+  filename: string;
+  created_at: string;
+  updated_at: string;
+  version_number: number;
+  mime_type: string;
+  size_bytes: number;
+};
+
+function formatRelativeTime(iso: string) {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  if (days < 30) return `${Math.floor(days / 7)}w ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+async function fetchFiles(loggedIn: boolean): Promise<FileRow[]> {
+  if (!loggedIn) return [];
+  const res = await fetch("/api/files");
+  if (!res.ok) return [];
+  return res.json();
+}
 
 export default function Home() {
-  const navigate = useNavigate();
-  const [checking, setChecking] = createSignal(true);
+  const session = authClient.useSession();
+  const [files, { refetch }] = createResource(
+    () => session().data?.user?.id ?? null,
+    (userId) => fetchFiles(!!userId)
+  );
 
-  onMount(async () => {
-    const { data } = await authClient.getSession();
-    if (!data?.user) {
-      navigate('/login');
-      return;
-    }
-    setChecking(false);
-  });
+  const isLoggedIn = () => !!session().data?.user;
+  const userInitial = () =>
+    session().data?.user?.name?.[0]?.toUpperCase() ||
+    session().data?.user?.email?.[0]?.toUpperCase() || "U";
 
-  const [tape, setTape] = createSignal<string[]>([...INITIAL_TAPE]);
-  const [headIndex, setHeadIndex] = createSignal<number>(INITIAL_HEAD);
-  const [currentState, setCurrentState] = createSignal<string>('Q1');
-  const [isRunning, setIsRunning] = createSignal<boolean>(false);
-
-  let timer: number | undefined;
-
-  // Logout
-  const logout = async () => {
-    await authClient.signOut();
-    navigate('/login');
-  };
-
-  // Turing Machine Step Execution Logic
-  const step = () => {
-    const currentTape = [...tape()];
-    const index = headIndex();
-    const symbol = currentTape[index];
-    const state = currentState();
-
-    if (state === 'Q1') {
-      if (symbol === '1') {
-        currentTape[index] = '0';
-        setTape(currentTape);
-        setHeadIndex(index + 1);
-        setCurrentState('Q2');
-      } else if (symbol === '0') {
-        currentTape[index] = '1';
-        setTape(currentTape);
-        setHeadIndex(index - 1);
-        setCurrentState('Q2');
-      }
-    } else if (state === 'Q2') {
-      if (symbol === '1') {
-        currentTape[index] = '0';
-        setTape(currentTape);
-        setHeadIndex(index + 1);
-      } else if (symbol === '0') {
-        currentTape[index] = '1';
-        setTape(currentTape);
-        setHeadIndex(index - 1);
-        setCurrentState('Q1');
-      }
-    }
-  };
-
-  const start = () => {
-    if (isRunning()) return;
-
-    setIsRunning(true);
-
-    timer = window.setInterval(() => {
-      step();
-    }, 600);
-  };
-
-  const stop = () => {
-    setIsRunning(false);
-
-    if (timer) {
-      clearInterval(timer);
-      timer = undefined;
-    }
-  };
-
-  const reset = () => {
-    stop();
-    setTape([...INITIAL_TAPE]);
-    setHeadIndex(INITIAL_HEAD);
-    setCurrentState('Q1');
-  };
-
-  onCleanup(() => stop());
+  async function handleNewDocument() {
+    window.location.href = "/editor";
+  }
 
   return (
-    <Show when={!checking()} fallback={<div class="auth-loading">Loading...</div>}>
-      <div class="retro-window">
-
-        {/* Top Section */}
-        <div class="layout-grid">
-
-          {/* State Diagram Box */}
-          <div class="pixel-panel">
-            <div class="panel-title">Diagram Area</div>
-
-            <div class="diagram-canvas">
-              <svg width="220" height="120" viewBox="0 0 220 120">
-
-                {/* Q1 Node */}
-                <circle
-                  cx="50"
-                  cy="60"
-                  r="22"
-                  fill="#EBD1A2"
-                  stroke="#4A3018"
-                  stroke-width="3"
-                />
-
-                <text
-                  x="50"
-                  y="65"
-                  text-anchor="middle"
-                  font-family="'Press Start 2P'"
-                  font-size="10"
-                  fill="#4A3018"
-                >
-                  Q1
-                </text>
-
-                {/* Q2 Node */}
-                <circle
-                  cx="170"
-                  cy="60"
-                  r="22"
-                  fill="#EBD1A2"
-                  stroke="#4A3018"
-                  stroke-width="3"
-                />
-
-                <text
-                  x="170"
-                  y="65"
-                  text-anchor="middle"
-                  font-family="'Press Start 2P'"
-                  font-size="10"
-                  fill="#4A3018"
-                >
-                  Q2
-                </text>
-
-                {/* Transition Arrows */}
-                <path
-                  d="M 72 50 L 148 50"
-                  stroke="#4A3018"
-                  stroke-width="3"
-                  marker-end="url(#arrow)"
-                />
-
-                <text
-                  x="110"
-                  y="42"
-                  text-anchor="middle"
-                  font-family="'Press Start 2P'"
-                  font-size="7"
-                  fill="#4A3018"
-                >
-                  1→0,R
-                </text>
-
-                <path
-                  d="M 148 70 L 72 70"
-                  stroke="#4A3018"
-                  stroke-width="3"
-                />
-
-                <text
-                  x="110"
-                  y="85"
-                  text-anchor="middle"
-                  font-family="'Press Start 2P'"
-                  font-size="7"
-                  fill="#4A3018"
-                >
-                  0→1,L
-                </text>
-
-              </svg>
-            </div>
-          </div>
-
-          {/* Right Side Stack */}
-          <div style={{
-            display: 'flex',
-            'flex-direction': 'column',
-            gap: '16px'
-          }}>
-
-            {/* Instructions */}
-            <div class="pixel-panel">
-              <div class="panel-title">Instructions</div>
-
-              <ol class="instructions-list">
-                <li>Start in Q1</li>
-                <li>If 1, write 0, move R</li>
-                <li>If 0, write 1, move L</li>
-              </ol>
-            </div>
-
-            {/* Control Panel */}
-            <div class="pixel-panel">
-              <div class="panel-title">Control Panel</div>
-
-              <div class="button-grid">
-                <button
-                  class="pixel-btn btn-start"
-                  onClick={start}
-                >
-                  START
-                </button>
-
-                <button
-                  class="pixel-btn btn-stop"
-                  onClick={stop}
-                >
-                  STOP
-                </button>
-
-                <button
-                  class="pixel-btn btn-step"
-                  onClick={step}
-                >
-                  STEP ▶
-                </button>
-
-                <button
-                  class="pixel-btn btn-reset"
-                  onClick={reset}
-                >
-                  RESET
-                </button>
-              </div>
-
-              <div class="status-box">
-                <p>State: {currentState()}</p>
-                <p>Head: ▶</p>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* Bottom Tape Panel */}
-        <div class="pixel-panel">
-          <div class="panel-title">Tape</div>
-
-          <div class="tape-strip">
-            <For each={tape()}>
-              {(symbol, index) => (
-                <div
-                  class={`tape-cell ${
-                    index() === headIndex() ? 'active' : ''
-                  }`}
-                >
-                  {index() === headIndex() && (
-                    <div class="head-pointer">▼</div>
-                  )}
-
-                  {symbol}
-                </div>
-              )}
-            </For>
-          </div>
-        </div>
-
-        {/* Logout */}
-        <div style={{
-          display: 'flex',
-          'justify-content': 'flex-end',
-          'margin-top': '16px'
-        }}>
-          <button
-            class="pixel-btn btn-stop"
-            onClick={logout}
+    <div class="min-h-screen" style={{ "background-color": "var(--bg-color)" }}>
+      {/* Top Navigation Bar - Google Docs Style */}
+      <header
+        class="flex items-center justify-between px-6 py-4 border-b-4"
+        style={{ "background-color": "var(--frame-bg)", "border-color": "var(--dark-border)" }}
+      >
+        {/* Left: Logo */}
+        <div class="flex items-center gap-3">
+          <div
+            class="w-10 h-10 border-3 flex items-center justify-center text-xl font-bold"
+            style={{
+              "background-color": "var(--btn-red)",
+              "border-color": "var(--dark-border)",
+              color: "white"
+            }}
           >
-            LOGOUT
-          </button>
+            F
+          </div>
+          <span
+            class="font-bold"
+            style={{
+              color: "var(--dark-border)",
+              "font-family": "'Press Start 2P', monospace",
+              "font-size": "14px"
+            }}
+          >
+            FLA--
+          </span>
         </div>
 
+        {/* Center: Search Bar */}
+        <div class="flex-1 max-w-md mx-8">
+          <div
+            class="flex items-center gap-2 px-4 py-2 border-2"
+            style={{
+              "background-color": "white",
+              "border-color": "var(--dark-border)",
+              "border-radius": "4px"
+            }}
+          >
+            <span style={{ color: "var(--dark-border)", opacity: 0.5 }}>🔍</span>
+            <input
+              type="text"
+              placeholder="Search"
+              class="flex-1 outline-none"
+              style={{
+                border: "none",
+                "font-family": "'Press Start 2P', monospace",
+                "font-size": "10px",
+                color: "var(--dark-border)"
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Right: User Actions */}
+        <Show
+          when={isLoggedIn()}
+          fallback={
+            <button
+              onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+              class="pixel-btn btn-start"
+              style={{ "font-size": "9px", padding: "8px 16px" }}
+            >
+              SIGN IN
+            </button>
+          }
+        >
+          <div class="flex items-center gap-4">
+            <button
+              onClick={() => authClient.signOut()}
+              class="pixel-btn"
+              style={{
+                "background-color": "var(--btn-blue)",
+                "font-size": "9px",
+                padding: "8px 16px"
+              }}
+              title={session().data?.user?.email}
+            >
+              SIGN OUT
+            </button>
+            <div
+              class="w-10 h-10 rounded-full border-3 flex items-center justify-center font-bold"
+              style={{
+                "background-color": "var(--btn-blue)",
+                "border-color": "var(--dark-border)",
+                color: "white",
+                "font-family": "'Press Start 2P', monospace",
+                "font-size": "12px"
+              }}
+            >
+              {userInitial()}
+            </div>
+          </div>
+        </Show>
+      </header>
+
+      <div style={{ "max-width": "56rem", "margin": "0 auto", "padding": "2rem 1.5rem" }}>
+        {/* Start a new document section */}
+        <div class="mb-10">
+          <h2
+            class="mb-4 text-center"
+            style={{
+              color: "var(--dark-border)",
+              "font-family": "'Press Start 2P', monospace",
+              "font-size": "11px"
+            }}
+          >
+            Start a new document
+          </h2>
+          <div class="flex gap-4 justify-center" style={{ "justify-content": "center", "width": "100%" }}>
+            {/* Blank Document - Primary */}
+            <button
+              onClick={handleNewDocument}
+              class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-4 hover:translate-y-[-2px] transition-transform"
+              style={{ "background-color": "var(--panel-bg)", cursor: "pointer" }}
+            >
+              <div
+                class="w-full h-32 border-2 flex items-center justify-center"
+                style={{
+                  "background-color": "white",
+                  "border-color": "var(--dark-border)"
+                }}
+              >
+                <span style={{ "font-size": "40px", opacity: 0.3 }}>+</span>
+              </div>
+              <span
+                class="text-center"
+                style={{
+                  color: "var(--dark-border)",
+                  "font-family": "'Press Start 2P', monospace",
+                  "font-size": "8px"
+                }}
+              >
+                BLANK
+              </span>
+            </button>
+
+            {/* Template Cards - Turing Machine Specific */}
+            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
+              <div class="text-3xl">⚙️</div>
+              <span
+                class="text-center"
+                style={{
+                  color: "var(--dark-border)",
+                  "font-family": "'Press Start 2P', monospace",
+                  "font-size": "7px"
+                }}
+              >
+                STATE DIAGRAM
+              </span>
+            </div>
+
+            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
+              <div class="text-3xl">📊</div>
+              <span
+                class="text-center"
+                style={{
+                  color: "var(--dark-border)",
+                  "font-family": "'Press Start 2P', monospace",
+                  "font-size": "7px"
+                }}
+              >
+                TRANSITION TABLE
+              </span>
+            </div>
+
+            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
+              <div class="text-3xl">🔢</div>
+              <span
+                class="text-center"
+                style={{
+                  color: "var(--dark-border)",
+                  "font-family": "'Press Start 2P', monospace",
+                  "font-size": "7px"
+                }}
+              >
+                ALGORITHM SPEC
+              </span>
+            </div>
+
+            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
+              <div class="text-3xl">📜</div>
+              <span
+                class="text-center"
+                style={{
+                  color: "var(--dark-border)",
+                  "font-family": "'Press Start 2P', monospace",
+                  "font-size": "7px"
+                }}
+              >
+                TAPE CONFIG
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Recent documents — only shown when logged in */}
+        <Show when={isLoggedIn()}>
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h2
+                style={{
+                  color: "var(--dark-border)",
+                  "font-family": "'Press Start 2P', monospace",
+                  "font-size": "11px"
+                }}
+              >
+                Recent documents
+              </h2>
+              <div class="flex items-center gap-3">
+                <span style={{ color: "var(--dark-border)", "font-size": "12px" }}>
+                  Owned by anyone
+                </span>
+                <button
+                  class="pixel-btn"
+                  style={{
+                    "background-color": "var(--frame-bg)",
+                    "font-size": "10px",
+                    padding: "6px 12px"
+                  }}
+                >
+                  📋
+                </button>
+                <button
+                  class="pixel-btn"
+                  style={{
+                    "background-color": "var(--frame-bg)",
+                    "font-size": "10px",
+                    padding: "6px 12px"
+                  }}
+                >
+                  🔤
+                </button>
+                <button
+                  class="pixel-btn"
+                  style={{
+                    "background-color": "var(--frame-bg)",
+                    "font-size": "10px",
+                    padding: "6px 12px"
+                  }}
+                >
+                  📁
+                </button>
+              </div>
+            </div>
+
+            <div class="pixel-panel">
+              <Show
+                when={!files.loading}
+                fallback={
+                  <div class="text-center py-12">
+                    <div class="text-3xl mb-4">⏳</div>
+                    <span
+                      style={{
+                        color: "var(--dark-border)",
+                        "font-family": "'Press Start 2P', monospace",
+                        "font-size": "9px"
+                      }}
+                    >
+                      LOADING...
+                    </span>
+                  </div>
+                }
+              >
+                <Show
+                  when={(files() ?? []).length > 0}
+                  fallback={
+                    <div class="text-center py-12">
+                      <div class="text-4xl mb-4">📄</div>
+                      <p
+                        class="mb-2"
+                        style={{
+                          color: "var(--dark-border)",
+                          "font-family": "'Press Start 2P', monospace",
+                          "font-size": "9px"
+                        }}
+                      >
+                        NO DOCUMENTS YET
+                      </p>
+                      <p style={{ color: "var(--dark-border)", opacity: 0.7, "font-size": "14px" }}>
+                        Create one above to get started!
+                      </p>
+                    </div>
+                  }
+                >
+                  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    <For each={files()}>
+                      {(file) => (
+                        <a
+                          href={`/documents/${file.id}`}
+                          class="block border-3 hover:translate-y-[-2px] transition-transform"
+                          style={{
+                            "border-color": "var(--dark-border)",
+                            "background-color": "var(--panel-bg)",
+                            "box-shadow": "4px 4px 0 var(--dark-border)"
+                          }}
+                        >
+                          {/* Document Preview */}
+                          <div
+                            class="h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
+                            style={{
+                              "border-color": "var(--dark-border)",
+                              "background-color": "white"
+                            }}
+                          >
+                            <p
+                              class="truncate w-full text-xs mb-1"
+                              style={{
+                                color: "var(--dark-border)",
+                                "font-weight": "bold",
+                                "font-size": "11px"
+                              }}
+                            >
+                              {file.filename}
+                            </p>
+                            <div
+                              class="w-full space-y-1 text-xs opacity-50"
+                              style={{ "font-size": "9px", color: "var(--dark-border)" }}
+                            >
+                              <div>Document content...</div>
+                              <div>Preview text here</div>
+                              <div>More content...</div>
+                            </div>
+                          </div>
+                          {/* Document Info */}
+                          <div class="p-3">
+                            <p
+                              class="truncate mb-1"
+                              style={{
+                                color: "var(--dark-border)",
+                                "font-weight": "bold",
+                                "font-size": "12px"
+                              }}
+                            >
+                              {file.filename}
+                            </p>
+                            <p
+                              style={{
+                                color: "var(--dark-border)",
+                                opacity: 0.6,
+                                "font-size": "10px"
+                              }}
+                            >
+                              Opened {formatRelativeTime(file.updated_at)}
+                            </p>
+                          </div>
+                        </a>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+              </Show>
+            </div>
+          </div>
+        </Show>
+
+        {/* Not logged in prompt */}
+        <Show when={!isLoggedIn()}>
+          <div class="retro-window">
+            <div class="panel-title">WELCOME TO FLA--</div>
+            <div class="pixel-panel text-center py-12">
+              <div class="text-5xl mb-6">📜</div>
+              <p
+                class="mb-3"
+                style={{
+                  color: "var(--dark-border)",
+                  "font-family": "'Press Start 2P', monospace",
+                  "font-size": "12px"
+                }}
+              >
+                YOUR MACHINES LIVE HERE
+              </p>
+              <p class="mb-8" style={{ color: "var(--dark-border)", opacity: 0.8, "font-size": "14px" }}>
+                Sign in to view, save, and create machines.
+              </p>
+              <button
+                onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+                class="pixel-btn btn-start"
+                style={{ "font-size": "10px", padding: "12px 24px" }}
+              >
+                SIGN IN
+              </button>
+            </div>
+          </div>
+        </Show>
       </div>
-    </Show>
+    </div>
   );
 }
