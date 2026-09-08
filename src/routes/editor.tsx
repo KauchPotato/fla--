@@ -4,9 +4,11 @@ import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
 import { machine, source, updateFromSource } from "../store/machineStore";
 import { generateCode } from "../store/codegen";
+import { normalizeTransition, normalizeVariant } from "../engine/tmUtils";
 import { authClient } from "~/lib/auth-client";
 import DiagramView from "../components/DiagramView";
 import CodeEditor from "../components/CodeEditor";
+import TapeViewer from "../components/TapeViewer";
 import Toolbar from "../components/Toolbar";
 
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
@@ -45,14 +47,24 @@ function serializeMachine(): string {
 
 function deserializeMachine(data: any) {
   if (!data || !data.states || !data.transitions) return;
-  
+
+  const variant = normalizeVariant(data.variant || "single-tape");
+  const tapeCount = data.tapeCount ?? (variant === "multi-tape" || variant === "multi-tape-multi-step" ? 2 : 1);
+
+  // Normalize legacy transitions that may have string input/output/direction fields
+  const normalizedTransitions = (data.transitions || []).map((t: any) =>
+    normalizeTransition(t, tapeCount)
+  );
+
   const code = generateCode(
     data.states,
-    data.transitions,
+    normalizedTransitions,
     data.inputAlphabet || [],
-    data.blank || "_"
+    data.blank || "_",
+    variant,
+    tapeCount
   );
-  
+
   if (code) {
     updateFromSource(code);
   }
@@ -133,12 +145,26 @@ export default function Editor() {
     setPlaying(false);
   }
 
+  function readSymbolTuple(config: Configuration): string[] {
+    return config.tapes.map((tape) => tape.content[tape.headIndex] ?? "_");
+  }
+
+  function inputTupleMatches(a: string[], b: string[]): boolean {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
   function transitionBetween(prev?: Configuration, cur?: Configuration): string | undefined {
     if (!prev || !cur) return undefined;
-    const tape = prev.tapes[0];
-    const symbol = tape.content[tape.headIndex] ?? "_";
+    const read = readSymbolTuple(prev);
     const t = machine.transitions.find(
-      (t) => t.curr_state === prev.stateId && t.input === symbol && t.next_state === cur.stateId
+      (t) =>
+        t.curr_state === prev.stateId &&
+        t.next_state === cur.stateId &&
+        inputTupleMatches(t.input, read)
     );
     return t?.id;
   }
@@ -279,12 +305,13 @@ export default function Editor() {
         onBack={handleBack}
       />
       <div class="flex flex-1 overflow-hidden">
-        <div class="overflow-hidden flex-[3] p-2">
+        <div class="overflow-hidden flex-[3] p-2 flex flex-col gap-2">
           <DiagramView
             currentStateId={config()?.stateId}
             activeTransitionId={activeTransitionId()}
             dynamicMode={dynamicMode()}
           />
+          <TapeViewer config={config()} />
         </div>
         <div class="overflow-hidden flex-[2] p-2 border-l border-[#ddd]">
           <CodeEditor />

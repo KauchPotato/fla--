@@ -1,6 +1,9 @@
 import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
 import { machine, addState, updateState, removeState, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
 import type { State, Transition } from "../engine/types";
+import { BLANK } from "../engine/types";
+import { formatTransitionLabel } from "../engine/tmUtils";
+import TransitionForm, { TransitionFormData } from "./TransitionForm";
 
 
 const STATE_RADIUS = 30;
@@ -95,9 +98,11 @@ export default function DiagramView(props: {
 
   const [editDialog, setEditDialog] = createSignal<{
     transitionId: string;
-    input: string;
-    output: string;
-    direction: "L" | "R";
+    curr_state: string;
+    next_state: string;
+    input: string[];
+    output: string[];
+    direction: string[];
   } | null>(null);
 
   const [renameDialog, setRenameDialog] = createSignal<{
@@ -299,16 +304,16 @@ export default function DiagramView(props: {
     } else if ((interactionMode === "creatingArrow" || interactionMode === "pendingArrow") && arrowSourceStateId) {
       const hitState = hitTestState(store.states, x, y);
       if (hitState && hitState.id !== arrowSourceStateId) {
+        const tapeCount = machine.tapeCount;
         const newTrans: Transition = {
           id: generateId(),
           curr_state: arrowSourceStateId,
-          input: "_",
+          input: Array(tapeCount).fill(BLANK),
           next_state: hitState.id,
-          output: "_",
-          direction: "R",
+          output: Array(tapeCount).fill(BLANK),
+          direction: Array(tapeCount).fill("R"),
         };
         addTransition(newTrans);
-        
       }
     }
 
@@ -408,7 +413,7 @@ export default function DiagramView(props: {
 
         ctx.font = "12px Arial";
         ctx.textAlign = "center";
-        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, loopCX, loopCY - loopR - 5);
+        ctx.fillText(formatTransitionLabel(trans, store.tapeCount), loopCX, loopCY - loopR - 5);
       } else {
         const { index, total } = getArrowGroupIndex(store.states, store.transitions, trans);
         let offset = 0;
@@ -437,7 +442,7 @@ export default function DiagramView(props: {
         ctx.textAlign = "center";
         const labelX = ctrlX + perpX * 15;
         const labelY = ctrlY + perpY * 15;
-        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, labelX, labelY);
+        ctx.fillText(formatTransitionLabel(trans, store.tapeCount), labelX, labelY);
       }
     }
 
@@ -603,6 +608,8 @@ export default function DiagramView(props: {
       if (trans) {
         setEditDialog({
           transitionId: trans.id,
+          curr_state: trans.curr_state,
+          next_state: trans.next_state,
           input: trans.input,
           output: trans.output,
           direction: trans.direction,
@@ -630,15 +637,16 @@ export default function DiagramView(props: {
     setRenameDialog(null);
   };
 
-  const handleSaveTransition = () => {
+  const handleSaveTransition = (data: TransitionFormData) => {
     const dialog = editDialog();
     if (dialog) {
       updateTransition(dialog.transitionId, {
-        input: dialog.input,
-        output: dialog.output,
-        direction: dialog.direction,
+        curr_state: data.curr_state,
+        input: data.input,
+        next_state: data.next_state,
+        output: data.output,
+        direction: data.direction,
       });
-      
     }
     setEditDialog(null);
   };
@@ -696,43 +704,20 @@ export default function DiagramView(props: {
 
       {editDialog() && (
         <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-[200]" onClick={() => setEditDialog(null)}>
-          <div class="bg-white rounded-lg p-6 min-w-[300px] shadow-lg" onClick={(e) => e.stopPropagation()}>
+          <div class="bg-white rounded-lg p-6 min-w-[320px] shadow-lg" onClick={(e) => e.stopPropagation()}>
             <h3 class="m-0 mb-4 text-lg">Edit Transition</h3>
-            <label class="block mb-3 text-sm">
-              Read:
-              <input
-                type="text"
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.input}
-                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
-              />
-            </label>
-            <label class="block mb-3 text-sm">
-              Write:
-              <input
-                type="text"
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.output}
-                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
-              />
-            </label>
-            <label class="block mb-3 text-sm">
-              Direction:
-              <select
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.direction}
-                onChange={(e) =>
-                  setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
-                }
-              >
-                <option value="R">R</option>
-                <option value="L">L</option>
-              </select>
-            </label>
-            <div class="flex gap-2 justify-end mt-4">
-              <button class="px-4 py-2 border border-[#007bff] rounded cursor-pointer text-sm bg-[#007bff] text-white hover:bg-[#0069d9]" onClick={handleSaveTransition}>Save</button>
-              <button class="px-4 py-2 border border-[#ccc] rounded cursor-pointer text-sm bg-white hover:bg-[#f1f3f5]" onClick={() => setEditDialog(null)}>Cancel</button>
-            </div>
+            <TransitionForm
+              tapeCount={machine.tapeCount}
+              states={machine.states}
+              initialFromId={editDialog()!.curr_state}
+              initialToId={editDialog()!.next_state}
+              initialInput={editDialog()!.input}
+              initialOutput={editDialog()!.output}
+              initialDirection={editDialog()!.direction}
+              submitLabel="Save"
+              onSubmit={handleSaveTransition}
+              onCancel={() => setEditDialog(null)}
+            />
           </div>
         </div>
       )}

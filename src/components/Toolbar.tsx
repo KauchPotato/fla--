@@ -1,5 +1,7 @@
 import { Show, createSignal } from "solid-js";
-import { machine } from "../store/machineStore";
+import { machine, setVariant, setTapeCount } from "../store/machineStore";
+import type { Variant } from "../engine/types";
+import { isMultiTapeVariant } from "../engine/tmUtils";
 
 
 export interface ToolbarProps {
@@ -162,6 +164,34 @@ export default function Toolbar(props: ToolbarProps) {
         >
           {"\uD83C\uDFA5"} {props.dynamicMode ? "\u2713" : ""}
         </button>
+
+        <label class="flex items-center gap-1 text-xs text-[#adb5bd]">
+          <span class="whitespace-nowrap">Variant</span>
+          <select
+            class="px-2 py-1 border border-[#6c757d] rounded bg-[#495057] text-white text-[13px] outline-none focus:border-[#007bff]"
+            value={machine.variant}
+            onChange={(e) => setVariant(e.currentTarget.value as Variant)}
+          >
+            <option value="single-tape">Single-tape</option>
+            <option value="multi-tape">Multi-tape</option>
+            <option value="multi-step">Multi-step</option>
+            <option value="multi-tape-multi-step">Multi-tape + Multi-step</option>
+          </select>
+        </label>
+
+        <Show when={isMultiTapeVariant(machine.variant)}>
+          <label class="flex items-center gap-1 text-xs text-[#adb5bd]">
+            <span class="whitespace-nowrap">Tapes</span>
+            <input
+              type="number"
+              min={2}
+              max={10}
+              class="w-14 px-2 py-1 border border-[#6c757d] rounded bg-[#495057] text-white text-[13px] font-mono outline-none focus:border-[#007bff]"
+              value={machine.tapeCount}
+              onInput={(e) => setTapeCount(Number(e.currentTarget.value))}
+            />
+          </label>
+        </Show>
       </div>
 
       <div class="w-px h-6 bg-[#6c757d] shrink-0" />
