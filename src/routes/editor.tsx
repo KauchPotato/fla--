@@ -5,7 +5,7 @@ import { machine } from "../store/machineStore";
 import DiagramView from "../components/DiagramView";
 import CodeEditor from "../components/CodeEditor";
 import Toolbar from "../components/Toolbar";
-
+import { TapeVisualizer } from "../components/TapeVisualizer";
 
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
 export function toEngineMachine(): TuringMachine {
@@ -131,13 +131,31 @@ export default function Editor() {
         onDynamicToggle={() => setDynamicMode((v) => !v)}
       />
       <div class="flex flex-1 overflow-hidden">
-        <div class="overflow-hidden flex-[3] p-2">
-          <DiagramView
-            currentStateId={config()?.stateId}
-            activeTransitionId={activeTransitionId()}
-            dynamicMode={dynamicMode()}
+        {/* Left Column: Diagram + Tape */}
+        <div class="overflow-hidden flex-[3] p-2 flex flex-col gap-2">
+          <div class="flex-1 min-h-0 relative">
+            <DiagramView
+              currentStateId={config()?.stateId}
+              activeTransitionId={activeTransitionId()}
+              dynamicMode={dynamicMode()}
+            />
+          </div>
+
+          {/* Slate & Blue Interactive Tape Visualizer */}
+          <TapeVisualizer
+            content={config()?.tapes[0]?.content ?? input().split("")}
+            headIndex={config()?.tapes[0]?.headIndex ?? 0}
+            currentState={
+              machine.states.find((s) => s.id === config()?.stateId)?.label ??
+              config()?.stateId ??
+              "q0"
+            }
+            stepCount={config()?.step ?? 0}
+            spaceCount={config()?.tapes[0]?.content.length ?? input().length}
           />
         </div>
+
+        {/* Right Column: Code Editor */}
         <div class="overflow-hidden flex-[2] p-2 border-l border-[#ddd]">
           <CodeEditor />
         </div>
