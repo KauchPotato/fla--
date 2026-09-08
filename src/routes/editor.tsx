@@ -8,7 +8,7 @@ import Toolbar from "../components/Toolbar";
 
 
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
-function toEngineMachine(): TuringMachine {
+export function toEngineMachine(): TuringMachine {
   return {
     states: machine.states.map((s) => ({
       ...s,
@@ -26,6 +26,7 @@ function toEngineMachine(): TuringMachine {
 }
 
 export default function Editor() {
+  const [complexity, setComplexity] = createSignal<import("../engine/simulator").ComplexityMetrics | null>(null);
   const [input, setInput] = createSignal("1011");
   const [config, setConfig] = createSignal<Configuration | undefined>(undefined);
   const [speed, setSpeed] = createSignal(6);
@@ -99,6 +100,7 @@ export default function Editor() {
     }
     const engineMachine = toEngineMachine();
     const result = run(engineMachine, input());
+    setComplexity(result.complexity);
     if (result.configurations.length <= 1) {
       // Nothing to play — just show initial config
       setConfig(result.configurations[0]);
@@ -116,6 +118,7 @@ export default function Editor() {
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
+        complexity={complexity()}
         input={input()}
         onInputChange={setInput}
         onPlay={handlePlay}

@@ -1,7 +1,10 @@
+import { ComplexityDisplay } from "./ComplexityDisplay";
+import type { ComplexityMetrics } from "../engine/simulator";
 import { machine } from "../store/machineStore";
 
 
 export interface ToolbarProps {
+  complexity?: ComplexityMetrics | null;
   input: string;
   onInputChange: (v: string) => void;
   onPlay: () => void;
@@ -110,6 +113,7 @@ export default function Toolbar(props: ToolbarProps) {
 
       <div class="w-px h-6 bg-[#6c757d] shrink-0" />
 
+      <ComplexityDisplay complexity={props.complexity} />
       <div class="flex gap-2 ml-auto">
         <button class="px-3 py-[5px] bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-[13px] transition-colors whitespace-nowrap hover:bg-[#6c757d]" onClick={handleSaveJSON}>
           Save JSON
