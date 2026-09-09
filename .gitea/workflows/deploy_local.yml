@@ -2,7 +2,7 @@ name: Deploy SolidStart App
 
 on:
   push:
-    branches: [test/local_deploy]
+    branches: [main]
 
 jobs:
   deploy:
