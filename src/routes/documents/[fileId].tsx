@@ -1,4 +1,4 @@
-import Editor from "../editor";
+import Editor from "~/components/Editor";
 
 export default function DocumentPage() {
   return <Editor />;
