@@ -10,6 +10,6 @@ export default defineConfig({
     nitro()
   ],
   nitro: {
-    preset: "node_server"
+    preset: process.env.NITRO_PRESET
   }
 });
