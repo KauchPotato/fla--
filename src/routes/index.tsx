@@ -108,7 +108,7 @@ export default function Home() {
           when={isLoggedIn()}
           fallback={
             <button
-              onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+              onClick={() => (window.location.href = "/login?redirect=/")}
               class="pixel-btn btn-start"
               style={{ "font-size": "9px", padding: "8px 16px" }}
             >
@@ -425,7 +425,7 @@ export default function Home() {
                 Sign in to view, save, and create machines.
               </p>
               <button
-                onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+                onClick={() => (window.location.href = "/login?redirect=/")}
                 class="pixel-btn btn-start"
                 style={{ "font-size": "10px", padding: "12px 24px" }}
               >

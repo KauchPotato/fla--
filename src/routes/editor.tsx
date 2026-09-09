@@ -9,6 +9,8 @@ import DiagramView from "../components/DiagramView";
 import CodeEditor from "../components/CodeEditor";
 import Toolbar from "../components/Toolbar";
 
+const PENDING_SAVE_KEY = "fla-pending-machine";
+
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
 function toEngineMachine(): TuringMachine {
   return {
@@ -81,8 +83,44 @@ export default function Editor() {
   let playConfigs: Configuration[] = [];
   let playIndex = 0;
 
+  function restorePendingSave(): boolean {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(PENDING_SAVE_KEY);
+    } catch {
+      return false;
+    }
+    if (!raw) return false;
+
+    let pending: { href?: string; filename?: string; machine?: any };
+    try {
+      pending = JSON.parse(raw);
+    } catch {
+      localStorage.removeItem(PENDING_SAVE_KEY);
+      return false;
+    }
+
+    let samePath = false;
+    try {
+      samePath =
+        new URL(pending.href ?? "", window.location.href).pathname ===
+        window.location.pathname;
+    } catch {
+      samePath = false;
+    }
+    // An entry for a different pathname belongs to that page; leave it there.
+    if (!samePath) return false;
+
+    localStorage.removeItem(PENDING_SAVE_KEY);
+    if (pending.filename) setFilename(pending.filename);
+    if (pending.machine) deserializeMachine(pending.machine);
+    return true;
+  }
+
   // Load file if fileId is present
   onMount(async () => {
+    if (restorePendingSave()) return;
+
     if (params.fileId) {
       try {
         const res = await fetch(`/api/files/${params.fileId}`, { credentials: 'include' });
@@ -199,7 +237,21 @@ export default function Editor() {
 
   async function handleSave() {
     if (!session().data?.user) {
-      await authClient.signIn.social({ provider: "google", callbackURL: window.location.href });
+      try {
+        localStorage.setItem(
+          PENDING_SAVE_KEY,
+          JSON.stringify({
+            href: window.location.href,
+            filename: filename(),
+            machine: JSON.parse(serializeMachine()),
+          })
+        );
+      } catch (err) {
+        console.error("Failed to stash machine before login:", err);
+      }
+      window.location.href = `/login?redirect=${encodeURIComponent(
+        window.location.pathname + window.location.search
+      )}`;
       return;
     }
 
