@@ -10,6 +10,6 @@ export default defineConfig({
     nitro()
   ],
   nitro: {
-    preset: "vercel"
+    preset: process.env.NITRO_PRESET
   }
 });
