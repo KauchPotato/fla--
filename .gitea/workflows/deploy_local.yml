@@ -18,6 +18,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Debug docker daemon
+        run: |
+          echo "DOCKER_HOST=${DOCKER_HOST:-<unset>}"
+          docker context ls
+          docker info --format 'daemon: {{.Name}} | {{.OperatingSystem}} | server {{.ServerVersion}}'
+          hostname -I || true
+          docker ps -a
+
       - name: Build Docker image
         run: docker build --network=host -t solidstart-app:${{ gitea.sha }} -t solidstart-app:latest .
 
