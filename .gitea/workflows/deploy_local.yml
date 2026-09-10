@@ -48,21 +48,26 @@ jobs:
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-          gzip -dc /tmp/app-image.tar.gz | ssh "root@$SSH_HOST" docker load
-          scp -q /tmp/app.env "root@$SSH_HOST:/root/solidstart-app.env"
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan.err \
+            || { echo "ERROR: could not reach $SSH_HOST port $SSH_PORT"; cat /tmp/keyscan.err; exit 1; }
 
-          ssh "root@$SSH_HOST" '
+          ssh -p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=10 "root@$SSH_HOST" 'echo SSH: connection ok'
+
+          gzip -dc /tmp/app-image.tar.gz | ssh -p "$SSH_PORT" "root@$SSH_HOST" docker load
+          scp -q -P "$SSH_PORT" /tmp/app.env "root@$SSH_HOST:/root/solidstart-app.env"
+
+          ssh -p "$SSH_PORT" "root@$SSH_HOST" '
             docker stop solidstart-app >/dev/null 2>&1 || true
             docker rm solidstart-app >/dev/null 2>&1 || true
           '
 
-          ssh "root@$SSH_HOST" "docker run -d \
+          ssh -p "$SSH_PORT" "root@$SSH_HOST" "docker run -d \
             --name solidstart-app \
             --restart unless-stopped \
             --add-host=host.docker.internal:host-gateway \
@@ -70,4 +75,4 @@ jobs:
             --env-file /root/solidstart-app.env \
             solidstart-app:${{ gitea.sha }}"
 
-          ssh "root@$SSH_HOST" 'docker image prune -f'
+          ssh -p "$SSH_PORT" "root@$SSH_HOST" 'docker image prune -f'
