@@ -6,7 +6,7 @@ on:
 
 jobs:
   deploy:
-    runs-on: [deploy-local]
+    runs-on: [ubuntu-latest]
     container:
       image: catthehacker/ubuntu:act-latest
     steps:
