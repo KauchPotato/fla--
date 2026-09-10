@@ -36,8 +36,8 @@ jobs:
           INTERNAL_SECRET: ${{ secrets.INTERNAL_SECRET }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          GITHUB_CLIENT_ID: ${{ secrets.GITHUB_CLIENT_ID }}
-          GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
+          HUB_CLIENT_ID: ${{ secrets.HUB_CLIENT_ID }}
+          HUB_CLIENT_SECRET: ${{ secrets.HUB_CLIENT_SECRET }}
           NITRO_PRESET: "node_server"
         run: |
           trim() { echo "$1" | xargs; }
@@ -49,8 +49,8 @@ jobs:
           INTERNAL_SECRET=$(trim "$INTERNAL_SECRET")
           GOOGLE_CLIENT_ID=$(trim "$GOOGLE_CLIENT_ID")
           GOOGLE_CLIENT_SECRET=$(trim "$GOOGLE_CLIENT_SECRET")
-          GITHUB_CLIENT_ID=$(trim "$GITHUB_CLIENT_ID")
-          GITHUB_CLIENT_SECRET=$(trim "$GITHUB_CLIENT_SECRET")
+          HUB_CLIENT_ID=$(trim "$HUB_CLIENT_ID")
+          HUB_CLIENT_SECRET=$(trim "$HUB_CLIENT_SECRET")
           NITRO_PRESET=node_server
           EOF
 
