@@ -39,28 +39,23 @@ jobs:
           GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
           NITRO_PRESET: "node_server"
         run: |
-          cat <<EOF > deploy.env
-          
-          DATABASE_URL=$DATABASE_URL
-          BETTER_AUTH_URL=$BETTER_AUTH_URL
-          BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET
-          FILE_SERVER_URL=$FILE_SERVER_URL
-          INTERNAL_SECRET=$INTERNAL_SECRET
-          GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
-          GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
-          GITHUB_CLIENT_ID=$GITHUB_CLIENT_ID
-          GITHUB_CLIENT_SECRET=$GITHUB_CLIENT_SECRET
-          EOF
-
           docker run -d \
             --name solidstart-app \
             --restart unless-stopped \
             --add-host=host.docker.internal:host-gateway \
             -p 192.168.1.110:3000:3000 \
-            --env-file deploy.env \
+            -e DATABASE_URL \
+            -e BETTER_AUTH_URL \
+            -e BETTER_AUTH_SECRET \
+            -e FILE_SERVER_URL \
+            -e INTERNAL_SECRET \
+            -e GOOGLE_CLIENT_ID \
+            -e GOOGLE_CLIENT_SECRET \
+            -e GITHUB_CLIENT_ID \
+            -e GITHUB_CLIENT_SECRET \
+            -e NITRO_PRESET \
             solidstart-app:latest
 
-          rm deploy.env
 
       - name: Prune old images
         run: docker image prune -f
