@@ -6,14 +6,14 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: [deploy-local]
     container:
       image: catthehacker/ubuntu:act-latest
     steps:
-      - name: Install docker CLI and SSH client
+      - name: Install docker CLI
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends docker.io openssh-client
+          apt-get install -y --no-install-recommends docker.io
           rm -rf /var/lib/apt/lists/*
 
       - name: Checkout
@@ -22,10 +22,12 @@ jobs:
       - name: Build image
         run: docker build --network=host -t solidstart-app:${{ gitea.sha }} -t solidstart-app:latest .
 
-      - name: Export image
-        run: docker save solidstart-app:${{ gitea.sha }} | gzip > /tmp/app-image.tar.gz
+      - name: Stop old container
+        run: |
+          docker stop solidstart-app || true
+          docker rm solidstart-app || true
 
-      - name: Write env file
+      - name: Run new container
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
@@ -36,43 +38,24 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GITHUB_CLIENT_ID: ${{ secrets.GITHUB_CLIENT_ID }}
           GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
+          NITRO_PRESET: "node_server"
         run: |
-          : > /tmp/app.env
-          for v in DATABASE_URL BETTER_AUTH_URL BETTER_AUTH_SECRET FILE_SERVER_URL INTERNAL_SECRET \
-                   GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET; do
-            printf '%s=%s\n' "$v" "${!v}" >> /tmp/app.env
-          done
-          printf 'NITRO_PRESET=node_server\n' >> /tmp/app.env
-
-      - name: Deploy to host over SSH
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
-          SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-
-          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan.err \
-            || { echo "ERROR: could not reach $SSH_HOST port $SSH_PORT"; cat /tmp/keyscan.err; exit 1; }
-
-          ssh -p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=10 "root@$SSH_HOST" 'echo SSH: connection ok'
-
-          gzip -dc /tmp/app-image.tar.gz | ssh -p "$SSH_PORT" "root@$SSH_HOST" docker load
-          scp -q -P "$SSH_PORT" /tmp/app.env "root@$SSH_HOST:/root/solidstart-app.env"
-
-          ssh -p "$SSH_PORT" "root@$SSH_HOST" '
-            docker stop solidstart-app >/dev/null 2>&1 || true
-            docker rm solidstart-app >/dev/null 2>&1 || true
-          '
-
-          ssh -p "$SSH_PORT" "root@$SSH_HOST" "docker run -d \
+          docker run -d \
             --name solidstart-app \
             --restart unless-stopped \
             --add-host=host.docker.internal:host-gateway \
             -p 3000:3000 \
-            --env-file /root/solidstart-app.env \
-            solidstart-app:${{ gitea.sha }}"
+            -e DATABASE_URL \
+            -e BETTER_AUTH_URL \
+            -e BETTER_AUTH_SECRET \
+            -e FILE_SERVER_URL \
+            -e INTERNAL_SECRET \
+            -e GOOGLE_CLIENT_ID \
+            -e GOOGLE_CLIENT_SECRET \
+            -e GITHUB_CLIENT_ID \
+            -e GITHUB_CLIENT_SECRET \
+            -e NITRO_PRESET \
+            solidstart-app:${{ gitea.sha }}
 
-          ssh -p "$SSH_PORT" "root@$SSH_HOST" 'docker image prune -f'
+      - name: Prune old images
+        run: docker image prune -f
