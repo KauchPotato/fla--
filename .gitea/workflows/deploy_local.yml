@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build Docker image
-        run: docker build --network=host -t solidstart-app:${{ gitea.sha }} -t solidstart-app:latest .
+        run: docker build -t solidstart-app:${{ gitea.sha }} -t solidstart-app:latest .
 
       - name: Stop old container
         run: |
