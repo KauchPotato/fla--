@@ -9,6 +9,8 @@ jobs:
     runs-on: [ubuntu-latest]
     container:
       image: catthehacker/ubuntu:act-latest
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
     steps:
       - name: Install docker CLI
         run: |
