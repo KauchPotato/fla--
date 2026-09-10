@@ -28,7 +28,6 @@ jobs:
         run: |
           docker stop solidstart-app || true
           docker rm solidstart-app || true
-
       - name: Run new container
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -42,22 +41,34 @@ jobs:
           GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
           NITRO_PRESET: "node_server"
         run: |
+          trim() { echo "$1" | xargs; }
+          cat <<EOF > deploy.env
+          DATABASE_URL=$(trim "$DATABASE_URL")
+          BETTER_AUTH_URL=$(trim "$BETTER_AUTH_URL")
+          BETTER_AUTH_SECRET=$(trim "$BETTER_AUTH_SECRET")
+          FILE_SERVER_URL=$(trim "$FILE_SERVER_URL")
+          INTERNAL_SECRET=$(trim "$INTERNAL_SECRET")
+          GOOGLE_CLIENT_ID=$(trim "$GOOGLE_CLIENT_ID")
+          GOOGLE_CLIENT_SECRET=$(trim "$GOOGLE_CLIENT_SECRET")
+          GITHUB_CLIENT_ID=$(trim "$GITHUB_CLIENT_ID")
+          GITHUB_CLIENT_SECRET=$(trim "$GITHUB_CLIENT_SECRET")
+          NITRO_PRESET=node_server
+          EOF
+
+          docker stop solidstart-app || true
+          docker rm solidstart-app || true
+
           docker run -d \
             --name solidstart-app \
             --restart unless-stopped \
             --add-host=host.docker.internal:host-gateway \
             -p 3000:3000 \
-            -e DATABASE_URL \
-            -e BETTER_AUTH_URL \
-            -e BETTER_AUTH_SECRET \
-            -e FILE_SERVER_URL \
-            -e INTERNAL_SECRET \
-            -e GOOGLE_CLIENT_ID \
-            -e GOOGLE_CLIENT_SECRET \
-            -e GITHUB_CLIENT_ID \
-            -e GITHUB_CLIENT_SECRET \
-            -e NITRO_PRESET \
+            --env-file deploy.env \
             solidstart-app:${{ gitea.sha }}
 
+          rm deploy.env
+
+      - name: Prune old images
+        run: docker image prune -f
       - name: Prune old images
         run: docker image prune -f
