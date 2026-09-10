@@ -46,7 +46,7 @@ export default function Home() {
     session().data?.user?.email?.[0]?.toUpperCase() || "U";
 
   async function handleNewDocument() {
-    window.location.href = "/editor";
+    window.location.href = "/editor/blank";
   }
 
   return (
