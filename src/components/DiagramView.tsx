@@ -105,8 +105,7 @@ export default function DiagramView(props: {
     label: string;
   } | null>(null);
 
-  let interactionMode: "idle" | "creatingArrow" | "movingState" | "draggingState" | "pendingArrow" = "idle";
-  let movingStateId: string | null = null;
+  let interactionMode: "idle" | "creatingArrow" | "draggingState" | "pendingArrow" = "idle";
   let draggingStateId: string | null = null;
   let arrowSourceStateId: string | null = null;
   let pointerStartX = 0;
@@ -119,6 +118,8 @@ export default function DiagramView(props: {
   let pulsingStateId: string | null = null;
   let lastTapTime = 0;
   let lastTapStateId: string | null = null;
+  let shiftHeld = false;
+  let dismissedMenu = false;
 
   // --- Camera state (for cinematic dynamic mode) ---
   let camZoom = 1;
@@ -141,6 +142,11 @@ export default function DiagramView(props: {
   });
 
   const handlePointerDown = (e: PointerEvent) => {
+    if (contextMenu()) {
+      setContextMenu(null);
+      dismissedMenu = true;
+      return;
+    }
     const screen = getCanvasCoords(e);
     const { x, y } = screenToWorld(screen.x, screen.y);
     pointerStartX = screen.x;
@@ -245,6 +251,10 @@ export default function DiagramView(props: {
   };
 
   const handlePointerUp = (e: PointerEvent) => {
+    if (dismissedMenu) {
+      dismissedMenu = false;
+      return;
+    }
     if (longPressTimer) {
       clearTimeout(longPressTimer);
       longPressTimer = null;
@@ -269,13 +279,7 @@ export default function DiagramView(props: {
         }
       } else if (e.button === 0) {
         // Left click
-        if (interactionMode === "movingState" && movingStateId) {
-          // Move the state to the clicked position
-          updateState(movingStateId, { x, y });
-          interactionMode = "idle";
-          movingStateId = null;
-          
-        } else if (interactionMode !== "draggingState") {
+        if (interactionMode !== "draggingState") {
           const hitState = hitTestState(store.states, x, y);
           if (!hitState) {
             const hitArrow = hitTestArrow(store.states, store.transitions, x, y);
@@ -298,7 +302,8 @@ export default function DiagramView(props: {
       }
     } else if ((interactionMode === "creatingArrow" || interactionMode === "pendingArrow") && arrowSourceStateId) {
       const hitState = hitTestState(store.states, x, y);
-      if (hitState && hitState.id !== arrowSourceStateId) {
+      const allowSelfLoop = shiftHeld || e.shiftKey || (e as PointerEvent).pointerType === "touch";
+      if (hitState && (hitState.id !== arrowSourceStateId || allowSelfLoop)) {
         const newTrans: Transition = {
           id: generateId(),
           curr_state: arrowSourceStateId,
@@ -313,7 +318,6 @@ export default function DiagramView(props: {
     }
 
     interactionMode = "idle";
-    movingStateId = null;
     draggingStateId = null;
     arrowSourceStateId = null;
     pulsingStateId = null;
@@ -535,9 +539,16 @@ export default function DiagramView(props: {
     };
     loop();
 
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Shift") shiftHeld = true; };
+    const onKeyUp = (e: KeyboardEvent) => { if (e.key === "Shift") shiftHeld = false; };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+
     onCleanup(() => {
       resizeObserver.disconnect();
       if (animFrameId) cancelAnimationFrame(animFrameId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
     });
   });
 
@@ -586,11 +597,23 @@ export default function DiagramView(props: {
     setContextMenu(null);
   };
 
-  const handleMoveState = () => {
+  const handleCreateSelfLoop = () => {
     const menu = contextMenu();
     if (menu && menu.type === "state") {
-      movingStateId = menu.targetId;
-      interactionMode = "movingState";
+      const store = machine;
+      const exists = store.transitions.some(
+        (t) => t.curr_state === menu.targetId && t.next_state === menu.targetId
+      );
+      if (!exists) {
+        addTransition({
+          id: generateId(),
+          curr_state: menu.targetId,
+          input: "_",
+          next_state: menu.targetId,
+          output: "_",
+          direction: "R",
+        });
+      }
     }
     setContextMenu(null);
   };
@@ -644,7 +667,7 @@ export default function DiagramView(props: {
   };
 
   return (
-    <div class="diagram-container relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container}>
+    <div class="diagram-container relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container} onContextMenu={handleContextMenu}>
       <canvas
         ref={canvas}
         class="block cursor-crosshair touch-none"
@@ -656,82 +679,104 @@ export default function DiagramView(props: {
 
       {contextMenu() && (
         <div
-          class="absolute bg-white border border-[#ccc] rounded shadow-md z-[100] min-w-[160px] py-1"
-          style={{ left: contextMenu()!.x + "px", top: contextMenu()!.y + "px" }}
+          class="absolute z-[100] min-w-[180px]"
+          style={{
+            left: contextMenu()!.x + "px",
+            top: contextMenu()!.y + "px",
+            "background-color": "var(--panel-bg, #f5e8c9)",
+            border: "3px solid var(--dark-border, #4a3018)",
+            "box-shadow": "4px 4px 0 rgba(0,0,0,0.3)",
+            "font-family": "'Press Start 2P', monospace",
+          }}
         >
+          <div
+            style={{
+              "background-color": "var(--dark-border, #4a3018)",
+              color: "var(--panel-bg, #f5e8c9)",
+              padding: "6px 10px",
+              "font-size": "8px",
+              "letter-spacing": "1px",
+            }}
+          >
+            {contextMenu()!.type === "state" ? "STATE" : "TRANSITION"}
+          </div>
           {contextMenu()!.type === "state" ? (
             <>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleSetAccept}>Set as Accept State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleSetReject}>Set as Reject State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleRename}>Rename State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleMoveState}>Move State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleDeleteState}>Delete State</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetAccept}>Set Accept</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetReject}>Set Reject</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleRename}>Rename</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleCreateSelfLoop}>Self-Loop</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red, #d23c2a)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteState}>Delete</div>
             </>
           ) : (
             <>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleEditTransition}>Edit Transition</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleDeleteArrow}>Delete Arrow</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleEditTransition}>Edit</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red, #d23c2a)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteArrow}>Delete</div>
             </>
           )}
         </div>
       )}
 
       {renameDialog() && (
-        <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-[200]" onClick={() => setRenameDialog(null)}>
-          <div class="bg-white rounded-lg p-6 min-w-[300px] shadow-lg" onClick={(e) => e.stopPropagation()}>
-            <h3 class="m-0 mb-4 text-lg">Rename State</h3>
-            <input
-              type="text"
-              class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-              value={renameDialog()!.label}
-              onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
-            />
-            <div class="flex gap-2 justify-end mt-4">
-              <button class="px-4 py-2 border border-[#007bff] rounded cursor-pointer text-sm bg-[#007bff] text-white hover:bg-[#0069d9]" onClick={handleSaveRename}>Save</button>
-              <button class="px-4 py-2 border border-[#ccc] rounded cursor-pointer text-sm bg-white hover:bg-[#f1f3f5]" onClick={() => setRenameDialog(null)}>Cancel</button>
+        <div class="fixed inset-0 flex items-center justify-center z-[200]" style={{ "background-color": "rgba(0,0,0,0.5)" }} onClick={() => setRenameDialog(null)}>
+          <div style={{ "background-color": "var(--panel-bg, #f5e8c9)", border: "4px solid var(--dark-border, #4a3018)", "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)", padding: "0", "min-width": "320px", "font-family": "'Press Start 2P', monospace" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ "background-color": "var(--dark-border, #4a3018)", color: "var(--panel-bg, #f5e8c9)", padding: "8px 12px", "font-size": "10px", "letter-spacing": "1px" }}>RENAME STATE</div>
+            <div style={{ padding: "16px" }}>
+              <input
+                type="text"
+                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+                value={renameDialog()!.label}
+                onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
+              />
+              <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
+                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer" }} onClick={handleSaveRename}>Save</button>
+                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
       {editDialog() && (
-        <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-[200]" onClick={() => setEditDialog(null)}>
-          <div class="bg-white rounded-lg p-6 min-w-[300px] shadow-lg" onClick={(e) => e.stopPropagation()}>
-            <h3 class="m-0 mb-4 text-lg">Edit Transition</h3>
-            <label class="block mb-3 text-sm">
-              Read:
-              <input
-                type="text"
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.input}
-                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
-              />
-            </label>
-            <label class="block mb-3 text-sm">
-              Write:
-              <input
-                type="text"
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.output}
-                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
-              />
-            </label>
-            <label class="block mb-3 text-sm">
-              Direction:
-              <select
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.direction}
-                onChange={(e) =>
-                  setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
-                }
-              >
-                <option value="R">R</option>
-                <option value="L">L</option>
-              </select>
-            </label>
-            <div class="flex gap-2 justify-end mt-4">
-              <button class="px-4 py-2 border border-[#007bff] rounded cursor-pointer text-sm bg-[#007bff] text-white hover:bg-[#0069d9]" onClick={handleSaveTransition}>Save</button>
-              <button class="px-4 py-2 border border-[#ccc] rounded cursor-pointer text-sm bg-white hover:bg-[#f1f3f5]" onClick={() => setEditDialog(null)}>Cancel</button>
+        <div class="fixed inset-0 flex items-center justify-center z-[200]" style={{ "background-color": "rgba(0,0,0,0.5)" }} onClick={() => setEditDialog(null)}>
+          <div style={{ "background-color": "var(--panel-bg, #f5e8c9)", border: "4px solid var(--dark-border, #4a3018)", "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)", padding: "0", "min-width": "340px", "font-family": "'Press Start 2P', monospace" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ "background-color": "var(--dark-border, #4a3018)", color: "var(--panel-bg, #f5e8c9)", padding: "8px 12px", "font-size": "10px", "letter-spacing": "1px" }}>EDIT TRANSITION</div>
+            <div style={{ padding: "16px" }}>
+              <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
+                Read:
+                <input
+                  type="text"
+                  style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+                  value={editDialog()!.input}
+                  onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
+                />
+              </label>
+              <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
+                Write:
+                <input
+                  type="text"
+                  style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+                  value={editDialog()!.output}
+                  onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
+                />
+              </label>
+              <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
+                Direction:
+                <select
+                  style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+                  value={editDialog()!.direction}
+                  onChange={(e) =>
+                    setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
+                  }
+                >
+                  <option value="R">R</option>
+                  <option value="L">L</option>
+                </select>
+              </label>
+              <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
+                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer", "text-shadow": "1px 1px 0 #000" }} onClick={handleSaveTransition}>Save</button>
+                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setEditDialog(null)}>Cancel</button>
+              </div>
             </div>
           </div>
         </div>

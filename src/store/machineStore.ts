@@ -284,6 +284,47 @@ function applyStatePositions(positions: Map<string, { x: number; y: number }>) {
   );
 }
 
+/** Load a complete machine snapshot directly (e.g. from a saved JSON file).
+ *  Sets the store atomically — positions, transitions, and all metadata are
+ *  preserved without going through the code-text roundtrip. */
+function loadMachine(data: {
+  states: State[];
+  transitions: Transition[];
+  inputAlphabet?: string[];
+  tapeAlphabet?: string[];
+  blank?: string;
+  variant?: string;
+  tapeCount?: number;
+}) {
+  setMachine(
+    produce((m) => {
+      m.states = data.states.map((s) => ({
+        id: s.id,
+        label: s.label,
+        x: typeof s.x === "number" ? s.x : 0,
+        y: typeof s.y === "number" ? s.y : 0,
+        isStart: s.isStart || false,
+        isAccept: s.isAccept || false,
+        isReject: s.isReject || false,
+      }));
+      m.transitions = data.transitions.map((t) => ({
+        id: t.id,
+        curr_state: t.curr_state,
+        input: t.input,
+        next_state: t.next_state,
+        output: t.output,
+        direction: t.direction,
+      }));
+      m.inputAlphabet = data.inputAlphabet || [];
+      m.tapeAlphabet = data.tapeAlphabet || ["_"];
+      m.blank = data.blank || "_";
+      m.variant = data.variant || "deterministic";
+      m.tapeCount = data.tapeCount ?? 1;
+    })
+  );
+  resync();
+}
+
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
@@ -301,5 +342,6 @@ export {
   updateTransition,
   removeTransition,
   applyStatePositions,
+  loadMachine,
   generateId,
 };

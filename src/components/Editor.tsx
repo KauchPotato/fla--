@@ -2,8 +2,7 @@ import { createSignal, onCleanup, onMount, createEffect } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
-import { machine, source, updateFromSource, applyStatePositions } from "../store/machineStore";
-import { generateCode } from "../store/codegen";
+import { machine, source, updateFromSource, loadMachine } from "../store/machineStore";
 import { authClient } from "~/lib/auth-client";
 import { examples } from "~/lib/examples";
 import DiagramView from "./DiagramView";
@@ -48,24 +47,15 @@ function serializeMachine(): string {
 
 function deserializeMachine(data: any) {
   if (!data || !data.states || !data.transitions) return;
-
-  const code = generateCode(
-    data.states,
-    data.transitions,
-    data.inputAlphabet || [],
-    data.blank || "_"
-  );
-
-  if (code) {
-    updateFromSource(code);
-    // Positions aren't carried by the code text, so re-apply them from the saved JSON
-    const positions = new Map<string, { x: number; y: number }>(
-      data.states
-        .filter((s: any) => typeof s.x === "number" && typeof s.y === "number")
-        .map((s: any) => [s.label, { x: s.x, y: s.y }])
-    );
-    applyStatePositions(positions);
-  }
+  loadMachine({
+    states: data.states,
+    transitions: data.transitions,
+    inputAlphabet: data.inputAlphabet || [],
+    tapeAlphabet: data.tapeAlphabet || ["_"],
+    blank: data.blank || "_",
+    variant: data.variant || "deterministic",
+    tapeCount: data.tapeCount ?? 1,
+  });
 }
 
 export default function Editor() {
@@ -90,6 +80,7 @@ export default function Editor() {
   let playHandle: number | undefined;
   let playConfigs: Configuration[] = [];
   let playIndex = 0;
+  let stepPhase: "arrow" | "state" = "arrow";
 
   function restorePendingSave(): boolean {
     let raw: string | null = null;
@@ -208,20 +199,30 @@ export default function Editor() {
     setActiveStateId(undefined);
     setActiveTransitionId(undefined);
     setConfig(undefined);
+    stepPhase = "arrow";
   }
 
   function handleStep() {
     stopPlaying();
     const engineMachine = toEngineMachine();
     const current = config() ?? initialConfiguration(engineMachine, input());
-    const next = step(engineMachine, current);
-    if (next) {
-      setActiveStateId(next.stateId);
-      setActiveTransitionId(transitionBetween(current, next));
-      setConfig(next);
+
+    if (stepPhase === "arrow") {
+      const next = step(engineMachine, current);
+      if (next) {
+        const transId = transitionBetween(current, next);
+        setActiveStateId(undefined);
+        setActiveTransitionId(transId);
+        setConfig(next);
+        stepPhase = "state";
+      } else {
+        setActiveTransitionId(undefined);
+        setConfig({ ...current, halted: true });
+      }
     } else {
       setActiveTransitionId(undefined);
-      setConfig({ ...current, halted: true });
+      setActiveStateId(current.stateId);
+      stepPhase = "arrow";
     }
   }
 
@@ -231,12 +232,22 @@ export default function Editor() {
       setActiveTransitionId(undefined);
       return;
     }
-    const cur = playConfigs[playIndex];
-    setActiveStateId(cur.stateId);
-    setActiveTransitionId(transitionBetween(playConfigs[playIndex - 1], cur));
-    setConfig(cur);
-    playIndex++;
-    playHandle = window.setTimeout(tick, 1000 / speed());
+    const interval = 1000 / speed();
+
+    if (stepPhase === "arrow") {
+      const cur = playConfigs[playIndex];
+      setActiveStateId(undefined);
+      setActiveTransitionId(transitionBetween(playConfigs[playIndex - 1], cur));
+      setConfig(cur);
+      stepPhase = "state";
+    } else {
+      const cur = playConfigs[playIndex];
+      setActiveTransitionId(undefined);
+      setActiveStateId(cur.stateId);
+      stepPhase = "arrow";
+      playIndex++;
+    }
+    playHandle = window.setTimeout(tick, interval);
   }
 
   function handlePlay() {
@@ -355,7 +366,7 @@ export default function Editor() {
       <div class="flex flex-1 overflow-hidden">
         <div class="overflow-hidden flex-[3] p-2">
           <DiagramView
-            currentStateId={config()?.stateId}
+            currentStateId={activeStateId()}
             activeTransitionId={activeTransitionId()}
             dynamicMode={dynamicMode()}
           />
