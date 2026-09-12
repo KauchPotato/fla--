@@ -2,11 +2,12 @@ import { createEffect, createSignal } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
+import TestPanel from "./TestPanel";
 
 export default function CodeEditor() {
   let debounceHandle: number | undefined;
   let editingLocally = false;
-  const [mode, setMode] = createSignal<"code" | "transitions">("code");
+  const [mode, setMode] = createSignal<"code" | "transitions" | "tests">("code");
 
   createEffect(() => {
     source();
@@ -51,22 +52,41 @@ export default function CodeEditor() {
         >
           Transition Panel
         </button>
+
+        <button
+          class={`flex-1 px-3 py-2 border-none bg-transparent text-[13px] font-semibold cursor-pointer transition-colors relative ${
+            mode() === "tests"
+              ? "text-[#007bff] bg-white after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#007bff]"
+              : "text-[#868e96] hover:text-[#495057] hover:bg-black/5"
+          }`}
+          onClick={() => setMode("tests")}
+        >
+          Tests
+        </button>
       </div>
 
       <div class="flex-1 overflow-hidden relative">
         <div
-          class="flex flex-col w-full h-[200%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
+          class="flex flex-col w-full h-[300%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{
             transform:
-              mode() === "transitions" ? "translateY(-50%)" : "translateY(0)",
+              mode() === "transitions"
+                ? "translateY(-33.333%)"
+                : mode() === "tests"
+                ? "translateY(-66.666%)"
+                : "translateY(0)",
           }}
         >
-          <div class="w-full h-1/2 overflow-hidden flex flex-col">
+          <div class="w-full h-1/3 overflow-hidden flex flex-col">
             <Parser value={source()} onChange={handleInput} />
           </div>
 
-          <div class="w-full h-1/2 overflow-hidden flex flex-col">
+          <div class="w-full h-1/3 overflow-hidden flex flex-col">
             <TransitionPanel />
+          </div>
+
+          <div class="w-full h-1/3 overflow-hidden flex flex-col">
+            <TestPanel />
           </div>
         </div>
       </div>
