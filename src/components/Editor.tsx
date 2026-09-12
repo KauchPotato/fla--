@@ -8,6 +8,8 @@ import { examples } from "~/lib/examples";
 import DiagramView from "./DiagramView";
 import CodeEditor from "./CodeEditor";
 import Toolbar from "./Toolbar";
+import TestModal from "./TestModal";
+import type { TestCase, TestResult } from "./TestModal";
 
 const PENDING_SAVE_KEY = "fla-pending-machine";
 
@@ -67,7 +69,19 @@ export default function Editor() {
   const [activeStateId, setActiveStateId] = createSignal<string | undefined>(undefined);
   const [activeTransitionId, setActiveTransitionId] = createSignal<string | undefined>(undefined);
   const [playing, setPlaying] = createSignal(false);
+  const [paused, setPaused] = createSignal(false);
   const [dynamicMode, setDynamicMode] = createSignal(false);
+
+  // Test mode state
+  const [testMode, setTestMode] = createSignal(false);
+  const [testCases, setTestCases] = createSignal<TestCase[]>([]);
+  const [testResults, setTestResults] = createSignal<TestResult[] | undefined>(undefined);
+  const [modalOpen, setModalOpen] = createSignal(false);
+  const [modalMode, setModalMode] = createSignal<"edit" | "results">("edit");
+  const [modalSlid, setModalSlid] = createSignal(false);
+  const [runningIndividually, setRunningIndividually] = createSignal(false);
+  const [debugging, setDebugging] = createSignal(false);
+  const [debuggingTestCaseId, setDebuggingTestCaseId] = createSignal<string | undefined>(undefined);
 
   // Save state
   const [fileId, setFileId] = createSignal<string | undefined>(params.fileId);
@@ -182,6 +196,14 @@ export default function Editor() {
     if (playHandle !== undefined) window.clearTimeout(playHandle);
     playHandle = undefined;
     setPlaying(false);
+    setPaused(false);
+  }
+
+  function handlePause() {
+    setPaused(true);
+    if (playHandle !== undefined) window.clearTimeout(playHandle);
+    playHandle = undefined;
+    setPlaying(false);
   }
 
   function transitionBetween(prev?: Configuration, cur?: Configuration): string | undefined {
@@ -200,6 +222,179 @@ export default function Editor() {
     setActiveTransitionId(undefined);
     setConfig(undefined);
     stepPhase = "arrow";
+    // Clear test LEDs when resetting
+    if (testMode()) {
+      setTestResults(undefined);
+    }
+  }
+
+  function handleRunAllTests() {
+    const cases = testCases();
+    if (cases.length === 0) return;
+    const engineMachine = toEngineMachine();
+    const results: TestResult[] = cases.map((tc) => {
+      const result = run(engineMachine, tc.input);
+      const lastConfig = result.configurations[result.configurations.length - 1];
+      const passed = tc.expected === "accept" ? !!lastConfig.accepted : !lastConfig.accepted;
+      const haltedState = machine.states.find((s) => s.id === lastConfig.stateId);
+      return {
+        testCase: tc,
+        passed,
+        haltedStateId: lastConfig.stateId,
+        haltedStateLabel: haltedState?.label ?? "?",
+      };
+    });
+    setTestResults(results);
+  }
+
+  function computeTestLeds(): Map<string, { passCount: number; failCount: number }> | undefined {
+    const results = testResults();
+    if (!results || testMode() === false) return undefined;
+    const leds = new Map<string, { passCount: number; failCount: number }>();
+    for (const r of results) {
+      if (!r.haltedStateId) continue;
+      const entry = leds.get(r.haltedStateId) || { passCount: 0, failCount: 0 };
+      if (r.passed) {
+        entry.passCount++;
+      } else {
+        entry.failCount++;
+      }
+      leds.set(r.haltedStateId, entry);
+    }
+    return leds;
+  }
+
+  function handleTestModeToggle() {
+    const newMode = !testMode();
+    setTestMode(newMode);
+    if (!newMode) {
+      // Switching back to single input: clear test results and LEDs
+      setTestResults(undefined);
+    }
+    stopPlaying();
+    setActiveStateId(undefined);
+    setActiveTransitionId(undefined);
+    setConfig(undefined);
+    stepPhase = "arrow";
+  }
+
+  function handleEditTestCases() {
+    setModalMode("edit");
+    setModalOpen(true);
+  }
+
+  function handleViewResults() {
+    if (!testResults()) return;
+    setModalMode("results");
+    setModalOpen(true);
+  }
+
+  function handleConfirmTestCases(cases: TestCase[]) {
+    setTestCases(cases);
+    setTestResults(undefined);
+    setModalOpen(false);
+  }
+
+  function handleStartDebug(tc: TestCase) {
+    stopPlaying();
+    setActiveStateId(undefined);
+    setActiveTransitionId(undefined);
+    stepPhase = "arrow";
+    setInput(tc.input);
+    // Compute all configurations so play/step can use them
+    const engineMachine = toEngineMachine();
+    const result = run(engineMachine, tc.input);
+    playConfigs = result.configurations;
+    playIndex = 0;
+    // Show initial configuration
+    const initConfig = playConfigs[0];
+    setConfig(initConfig);
+    setActiveStateId(initConfig.stateId);
+    setPaused(true);
+    setDebugging(true);
+    setDebuggingTestCaseId(tc.id);
+  }
+
+  function handleEndDebug() {
+    stopPlaying();
+    setDebugging(false);
+    setDebuggingTestCaseId(undefined);
+    setActiveStateId(undefined);
+    setActiveTransitionId(undefined);
+    setConfig(undefined);
+    stepPhase = "arrow";
+  }
+
+  function handleRunIndividually(tc: TestCase) {
+    if (runningIndividually()) return;
+    // Save batch LEDs to restore after
+    const savedLeds = computeTestLeds();
+    // Stop current playback
+    stopPlaying();
+    setActiveStateId(undefined);
+    setActiveTransitionId(undefined);
+    stepPhase = "arrow";
+    // Set input to this test case
+    setInput(tc.input);
+    // Slide modal away
+    setModalSlid(true);
+    setRunningIndividually(true);
+    // Run animation after slide
+    setTimeout(() => {
+      const engineMachine = toEngineMachine();
+      const result = run(engineMachine, tc.input);
+      if (result.configurations.length <= 1) {
+        setConfig(result.configurations[0]);
+        setActiveStateId(result.configurations[0].stateId);
+        finishIndividualRun(savedLeds);
+        return;
+      }
+      playConfigs = result.configurations;
+      playIndex = 0;
+      setPlaying(true);
+      // Override tick to stop at halt and restore
+      const origPlayConfigs = playConfigs;
+      const runAnim = () => {
+        if (playIndex >= origPlayConfigs.length) {
+          const last = origPlayConfigs[origPlayConfigs.length - 1];
+          setActiveStateId(last.stateId);
+          setConfig(last);
+          finishIndividualRun(savedLeds);
+          return;
+        }
+        const interval = 1000 / speed();
+        if (stepPhase === "arrow") {
+          const cur = origPlayConfigs[playIndex];
+          setActiveStateId(undefined);
+          setActiveTransitionId(transitionBetween(origPlayConfigs[playIndex - 1], cur));
+          setConfig(cur);
+          stepPhase = "state";
+        } else {
+          const cur = origPlayConfigs[playIndex];
+          setActiveTransitionId(undefined);
+          setActiveStateId(cur.stateId);
+          stepPhase = "arrow";
+          playIndex++;
+        }
+        playHandle = window.setTimeout(runAnim, interval);
+      };
+      runAnim();
+    }, 400);
+  }
+
+  function finishIndividualRun(savedLeds: Map<string, { passCount: number; failCount: number }> | undefined) {
+    setTimeout(() => {
+      setModalSlid(false);
+      setRunningIndividually(false);
+      setPlaying(false);
+      // Restore batch LEDs
+      if (savedLeds) {
+        // Force re-render by toggling test results
+        const current = testResults();
+        setTestResults(undefined);
+        setTimeout(() => setTestResults(current), 50);
+      }
+    }, 800);
   }
 
   function handleStep() {
@@ -251,10 +446,24 @@ export default function Editor() {
   }
 
   function handlePlay() {
+    // Resume from pause
+    if (paused()) {
+      setPaused(false);
+      setPlaying(true);
+      tick();
+      return;
+    }
     if (playing()) {
       stopPlaying();
       return;
     }
+
+    // In test mode, run all tests silently
+    if (testMode()) {
+      handleRunAllTests();
+      return;
+    }
+
     const engineMachine = toEngineMachine();
     const result = run(engineMachine, input());
     if (result.configurations.length <= 1) {
@@ -264,6 +473,7 @@ export default function Editor() {
     }
     playConfigs = result.configurations;
     playIndex = 0;
+    stepPhase = "arrow";
     setPlaying(true);
     tick();
   }
@@ -342,6 +552,36 @@ export default function Editor() {
     }
   }
 
+  // Resize handle state
+  let dividerEl: HTMLDivElement | undefined;
+  let rightPanelEl: HTMLDivElement | undefined;
+  const MIN_RIGHT = 250;
+  const MAX_RIGHT = 800;
+
+  function handleDividerMouseDown(e: MouseEvent) {
+    if (!rightPanelEl) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = rightPanelEl.getBoundingClientRect().width;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (ev: MouseEvent) => {
+      const delta = startX - ev.clientX;
+      const newW = Math.min(MAX_RIGHT, Math.max(MIN_RIGHT, startW + delta));
+      rightPanelEl!.style.width = newW + "px";
+      rightPanelEl!.style.flex = "none";
+    };
+    const onUp = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
+
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
@@ -351,10 +591,17 @@ export default function Editor() {
         onStep={handleStep}
         onReset={handleReset}
         playing={playing()}
+        paused={paused()}
+        onPause={handlePause}
         speed={speed()}
         onSpeedChange={setSpeed}
         dynamicMode={dynamicMode()}
-        onDynamicToggle={() => setDynamicMode((v) => !v)}
+        onDynamicToggle={() => setDynamicMode((v: boolean) => !v)}
+        testMode={testMode()}
+        onTestModeToggle={handleTestModeToggle}
+        onEditTestCases={handleEditTestCases}
+        onViewResults={handleViewResults}
+        hasResults={testResults() !== undefined}
         onSave={handleSave}
         saving={saving()}
         saved={saved() && !dirty()}
@@ -364,17 +611,63 @@ export default function Editor() {
         onBack={handleBack}
       />
       <div class="flex flex-1 overflow-hidden">
-        <div class="overflow-hidden flex-[3] p-2">
+        <div class="overflow-hidden flex-1 p-2">
           <DiagramView
             currentStateId={activeStateId()}
             activeTransitionId={activeTransitionId()}
             dynamicMode={dynamicMode()}
+            testResults={computeTestLeds()}
           />
         </div>
-        <div class="overflow-hidden flex-[2] p-2 border-l border-[#ddd]">
+        <div
+          ref={(el: HTMLDivElement) => (dividerEl = el)}
+          style={{
+            width: "6px",
+            "background-color": "var(--dark-border, #4a3018)",
+            cursor: "col-resize",
+            "flex-shrink": 0,
+            transition: "background-color 0.15s",
+          }}
+          onMouseDown={handleDividerMouseDown}
+          onMouseEnter={() => { if (dividerEl) dividerEl.style.backgroundColor = "var(--btn-blue, #376ec0)"; }}
+          onMouseLeave={() => { if (dividerEl) dividerEl.style.backgroundColor = "var(--dark-border, #4a3018)"; }}
+        />
+        <div
+          ref={(el: HTMLDivElement) => (rightPanelEl = el)}
+          class="overflow-hidden p-2"
+          style={{ width: "40%", "min-width": "250px", "max-width": "800px" }}
+        >
           <CodeEditor />
         </div>
       </div>
+
+      {/* Floating test modal window -- draggable */}
+      {modalOpen() && (
+        <TestModal
+          open={modalOpen()}
+          mode={modalMode()}
+          testCases={testCases()}
+          testResults={testResults()}
+          onConfirm={handleConfirmTestCases}
+          onClose={() => setModalOpen(false)}
+          onRunIndividually={handleRunIndividually}
+          runningIndividually={runningIndividually()}
+          debugging={debugging()}
+          debuggingTestCaseId={debuggingTestCaseId()}
+          onStartDebug={handleStartDebug}
+          onEndDebug={handleEndDebug}
+          onPlay={handlePlay}
+          onPause={handlePause}
+          onStep={handleStep}
+          onReset={handleReset}
+          playing={playing()}
+          paused={paused()}
+          speed={speed()}
+          onSpeedChange={setSpeed}
+          dynamicMode={dynamicMode()}
+          onDynamicToggle={() => setDynamicMode((v: boolean) => !v)}
+        />
+      )}
     </div>
   );
 }

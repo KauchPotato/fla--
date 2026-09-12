@@ -82,9 +82,39 @@ export default function DiagramView(props: {
   currentStateId?: string;
   activeTransitionId?: string;
   dynamicMode?: boolean;
+  testResults?: Map<string, { passCount: number; failCount: number }>;
 }) {
   let canvas: HTMLCanvasElement | undefined;
   let container: HTMLDivElement | undefined;
+
+  // Draggable dialog helpers
+  let renamePanelEl: HTMLDivElement | undefined;
+  let editPanelEl: HTMLDivElement | undefined;
+
+  function setupDrag(el: HTMLDivElement | undefined, e: MouseEvent) {
+    if (!el) return;
+    e.preventDefault();
+    const rect = el.getBoundingClientRect();
+    const offX = e.clientX - rect.left;
+    const offY = e.clientY - rect.top;
+    el.style.left = rect.left + "px";
+    el.style.top = rect.top + "px";
+    el.style.transform = "none";
+    el.style.userSelect = "none";
+    el.style.cursor = "grabbing";
+    const onMove = (ev: MouseEvent) => {
+      el.style.left = (ev.clientX - offX) + "px";
+      el.style.top = (ev.clientY - offY) + "px";
+    };
+    const onUp = () => {
+      el.style.userSelect = "auto";
+      el.style.cursor = "grab";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
 
   const [contextMenu, setContextMenu] = createSignal<{
     x: number;
@@ -497,6 +527,48 @@ export default function DiagramView(props: {
         ctx.stroke();
         ctx.restore();
       }
+
+      // Test result LED indicators
+      const led = props.testResults?.get(state.id);
+      if (led) {
+        const ledX = state.x + STATE_RADIUS + 12;
+        const ledY = state.y;
+        const ledR = 5;
+
+        if (led.failCount > 0) {
+          // Red LED for failed tests halted at this state
+          ctx.save();
+          ctx.fillStyle = "#d32f2f";
+          ctx.shadowColor = "#d32f2f";
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(ledX, ledY, ledR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          ctx.fillStyle = "#d32f2f";
+          ctx.font = "bold 10px Arial";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`(${led.failCount})`, ledX + ledR + 3, ledY);
+        }
+        if (led.passCount > 0) {
+          // Green LED for passed tests reaching this accept state
+          const gx = led.failCount > 0 ? ledX + 50 : ledX;
+          ctx.save();
+          ctx.fillStyle = "#2a9d2a";
+          ctx.shadowColor = "#2a9d2a";
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(gx, ledY, ledR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          ctx.fillStyle = "#2a9d2a";
+          ctx.font = "bold 10px Arial";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`(${led.passCount})`, gx + ledR + 3, ledY);
+        }
+      }
     }
 
     // Draw temp arrow
@@ -718,65 +790,133 @@ export default function DiagramView(props: {
       )}
 
       {renameDialog() && (
-        <div class="fixed inset-0 flex items-center justify-center z-[200]" style={{ "background-color": "rgba(0,0,0,0.5)" }} onClick={() => setRenameDialog(null)}>
-          <div style={{ "background-color": "var(--panel-bg, #f5e8c9)", border: "4px solid var(--dark-border, #4a3018)", "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)", padding: "0", "min-width": "320px", "font-family": "'Press Start 2P', monospace" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ "background-color": "var(--dark-border, #4a3018)", color: "var(--panel-bg, #f5e8c9)", padding: "8px 12px", "font-size": "10px", "letter-spacing": "1px" }}>RENAME STATE</div>
-            <div style={{ padding: "16px" }}>
-              <input
-                type="text"
-                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                value={renameDialog()!.label}
-                onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
-              />
-              <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
-                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer" }} onClick={handleSaveRename}>Save</button>
-                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
-              </div>
+        <div
+          ref={(el: HTMLDivElement) => (renamePanelEl = el)}
+          style={{
+            position: "fixed",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            "z-index": 1000,
+            "background-color": "var(--panel-bg, #f5e8c9)",
+            border: "4px solid var(--dark-border, #4a3018)",
+            "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)",
+            padding: "0",
+            "min-width": "320px",
+            "font-family": "'Press Start 2P', monospace",
+          }}
+        >
+          <div
+            style={{
+              "background-color": "var(--dark-border, #4a3018)",
+              color: "var(--panel-bg, #f5e8c9)",
+              padding: "8px 12px",
+              "font-size": "10px",
+              "letter-spacing": "1px",
+              cursor: "grab",
+              display: "flex",
+              "justify-content": "space-between",
+              "align-items": "center",
+            }}
+            onMouseDown={(e: MouseEvent) => setupDrag(renamePanelEl, e)}
+          >
+            <span>RENAME STATE</span>
+            <button
+              style={{ background: "none", border: "none", color: "var(--panel-bg, #f5e8c9)", "font-family": "'Press Start 2P', monospace", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              onClick={() => setRenameDialog(null)}
+            >
+              {"\u00d7"}
+            </button>
+          </div>
+          <div style={{ padding: "16px", cursor: "default" }}>
+            <input
+              type="text"
+              style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+              value={renameDialog()!.label}
+              onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
+            />
+            <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
+              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer" }} onClick={handleSaveRename}>Save</button>
+              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
             </div>
           </div>
         </div>
       )}
 
       {editDialog() && (
-        <div class="fixed inset-0 flex items-center justify-center z-[200]" style={{ "background-color": "rgba(0,0,0,0.5)" }} onClick={() => setEditDialog(null)}>
-          <div style={{ "background-color": "var(--panel-bg, #f5e8c9)", border: "4px solid var(--dark-border, #4a3018)", "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)", padding: "0", "min-width": "340px", "font-family": "'Press Start 2P', monospace" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ "background-color": "var(--dark-border, #4a3018)", color: "var(--panel-bg, #f5e8c9)", padding: "8px 12px", "font-size": "10px", "letter-spacing": "1px" }}>EDIT TRANSITION</div>
-            <div style={{ padding: "16px" }}>
-              <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
-                Read:
-                <input
-                  type="text"
-                  style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                  value={editDialog()!.input}
-                  onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
-                />
-              </label>
-              <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
-                Write:
-                <input
-                  type="text"
-                  style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                  value={editDialog()!.output}
-                  onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
-                />
-              </label>
-              <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
-                Direction:
-                <select
-                  style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                  value={editDialog()!.direction}
-                  onChange={(e) =>
-                    setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
-                  }
-                >
-                  <option value="R">R</option>
-                  <option value="L">L</option>
-                </select>
-              </label>
-              <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
-                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer", "text-shadow": "1px 1px 0 #000" }} onClick={handleSaveTransition}>Save</button>
-                <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setEditDialog(null)}>Cancel</button>
-              </div>
+        <div
+          ref={(el: HTMLDivElement) => (editPanelEl = el)}
+          style={{
+            position: "fixed",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            "z-index": 1000,
+            "background-color": "var(--panel-bg, #f5e8c9)",
+            border: "4px solid var(--dark-border, #4a3018)",
+            "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)",
+            padding: "0",
+            "min-width": "340px",
+            "font-family": "'Press Start 2P', monospace",
+          }}
+        >
+          <div
+            style={{
+              "background-color": "var(--dark-border, #4a3018)",
+              color: "var(--panel-bg, #f5e8c9)",
+              padding: "8px 12px",
+              "font-size": "10px",
+              "letter-spacing": "1px",
+              cursor: "grab",
+              display: "flex",
+              "justify-content": "space-between",
+              "align-items": "center",
+            }}
+            onMouseDown={(e: MouseEvent) => setupDrag(editPanelEl, e)}
+          >
+            <span>EDIT TRANSITION</span>
+            <button
+              style={{ background: "none", border: "none", color: "var(--panel-bg, #f5e8c9)", "font-family": "'Press Start 2P', monospace", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              onClick={() => setEditDialog(null)}
+            >
+              {"\u00d7"}
+            </button>
+          </div>
+          <div style={{ padding: "16px", cursor: "default" }}>
+            <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
+              Read:
+              <input
+                type="text"
+                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+                value={editDialog()!.input}
+                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
+              />
+            </label>
+            <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
+              Write:
+              <input
+                type="text"
+                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+                value={editDialog()!.output}
+                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
+              />
+            </label>
+            <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
+              Direction:
+              <select
+                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+                value={editDialog()!.direction}
+                onChange={(e) =>
+                  setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
+                }
+              >
+                <option value="R">R</option>
+                <option value="L">L</option>
+              </select>
+            </label>
+            <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
+              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer", "text-shadow": "1px 1px 0 #000" }} onClick={handleSaveTransition}>Save</button>
+              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setEditDialog(null)}>Cancel</button>
             </div>
           </div>
         </div>

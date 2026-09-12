@@ -27,30 +27,56 @@ export default function CodeEditor() {
     }, 200);
   }
 
+  const retroFont = "'Press Start 2P', monospace";
+  const darkBorder = "var(--dark-border, #4a3018)";
+  const panelBg = "var(--panel-bg, #f5e8c9)";
+  const frameBg = "var(--frame-bg, #e3d3b5)";
+  const btnBlue = "var(--btn-blue, #376ec0)";
+
+  const tabBase: Record<string, string> = {
+    "font-family": retroFont,
+    "font-size": "10px",
+    padding: "8px 12px",
+    border: "none",
+    "border-bottom": `3px solid ${darkBorder}`,
+    cursor: "pointer",
+    "letter-spacing": "0.5px",
+    transition: "background-color 0.15s",
+  };
+
   return (
-    <div class="flex flex-col h-full border border-[#ddd] rounded overflow-hidden">
-      <div class="flex bg-[#f1f3f5] border-b border-[#ddd]">
+    <div class="flex flex-col h-full overflow-hidden"
+      style={{ border: `3px solid ${darkBorder}`, "background-color": panelBg }}
+    >
+      <div class="flex" style={{ "background-color": frameBg, "border-bottom": `3px solid ${darkBorder}` }}>
         <button
-          class={`flex-1 px-3 py-2 border-none bg-transparent text-[13px] font-semibold cursor-pointer transition-colors relative ${
-            mode() === "code"
-              ? "text-[#007bff] bg-white after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#007bff]"
-              : "text-[#868e96] hover:text-[#495057] hover:bg-black/5"
-          }`}
+          style={{
+            ...tabBase,
+            "background-color": mode() === "code" ? panelBg : "transparent",
+            color: mode() === "code" ? darkBorder : "#868e96",
+            "border-right": `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "code" ? "none" : `3px solid ${darkBorder}`,
+            "font-weight": "bold",
+          }}
           onClick={() => setMode("code")}
         >
-          Code
+          CODE
         </button>
 
         <button
-          class={`flex-1 px-3 py-2 border-none bg-transparent text-[13px] font-semibold cursor-pointer transition-colors relative ${
-            mode() === "transitions"
-              ? "text-[#007bff] bg-white after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#007bff]"
-              : "text-[#868e96] hover:text-[#495057] hover:bg-black/5"
-          }`}
+          style={{
+            ...tabBase,
+            "background-color": mode() === "transitions" ? panelBg : "transparent",
+            color: mode() === "transitions" ? darkBorder : "#868e96",
+            "border-right": `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "transitions" ? "none" : `3px solid ${darkBorder}`,
+            "font-weight": "bold",
+          }}
           onClick={() => setMode("transitions")}
         >
-          Transition Panel
+          TRANSITIONS
         </button>
+        <div style={{ flex: 1, "border-bottom": `3px solid ${darkBorder}` }} />
       </div>
 
       <div class="flex-1 overflow-hidden relative">

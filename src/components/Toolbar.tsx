@@ -10,10 +10,17 @@ export interface ToolbarProps {
   onStep: () => void;
   onReset: () => void;
   playing: boolean;
+  paused: boolean;
+  onPause: () => void;
   speed: number;
   onSpeedChange: (v: number) => void;
   dynamicMode: boolean;
   onDynamicToggle: () => void;
+  testMode: boolean;
+  onTestModeToggle: () => void;
+  onEditTestCases: () => void;
+  onViewResults: () => void;
+  hasResults: boolean;
   onSave?: () => void;
   saving?: boolean;
   saved?: boolean;
@@ -340,54 +347,97 @@ export default function Toolbar(props: ToolbarProps) {
       </Show>
 
       <div class="flex items-center gap-2.5">
-        <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
-          <span style={{ "white-space": "nowrap" }}>INPUT</span>
-          <input
-            style={{ ...inputStyle, width: "80px", "font-family": retroFont }}
-            value={props.input}
-            onInput={(e) => props.onInputChange(e.currentTarget.value)}
-            placeholder="1011"
-            spellcheck={false}
-          />
-        </label>
+        {/* Mode toggle */}
+        <button
+          style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none", "font-size": "8px", padding: "6px 10px" }}
+          onClick={() => props.onTestModeToggle()}
+          title="Switch between Single Input and I/O Testing"
+        >
+          {props.testMode ? "I/O TESTING" : "SINGLE INPUT"} {"\u21C4"}
+        </button>
+
+        {/* Input field or Edit Test Cases button */}
+        {props.testMode ? (
+          <button
+            style={{ ...btnBase, "background-color": btnBlue, "font-size": "8px", padding: "6px 10px" }}
+            onClick={props.onEditTestCases}
+            title="Edit test cases"
+          >
+            EDIT TESTS
+          </button>
+        ) : (
+          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span style={{ "white-space": "nowrap" }}>INPUT</span>
+            <input
+              style={{ ...inputStyle, width: "80px", "font-family": retroFont }}
+              value={props.input}
+              onInput={(e) => props.onInputChange(e.currentTarget.value)}
+              placeholder="1011"
+              spellcheck={false}
+            />
+          </label>
+        )}
 
         <div class="flex gap-1">
           <button
-            style={{ ...btnBase, "background-color": props.playing ? btnRed : btnGreen, "min-width": "36px", "text-align": "center" }}
+            style={{ ...btnBase, "background-color": props.paused ? btnYellow : props.playing ? btnRed : btnGreen, "min-width": "36px", "text-align": "center" }}
             onClick={props.onPlay}
-            title={props.playing ? "Stop" : "Run"}
+            title={props.testMode ? "Run All Tests" : props.paused ? "Resume" : props.playing ? "Pause" : "Run"}
           >
-            {props.playing ? "\u25A0" : "\u25B6"}
+            {props.paused ? "\u25B6" : props.playing ? "\u25A0" : "\u25B6"}
           </button>
-          <button style={{ ...btnBase, "background-color": btnYellow }} onClick={props.onStep} title="Step">
-            {"\u25B8"}
-          </button>
-          <button style={{ ...btnBase, "background-color": btnBlue }} onClick={props.onReset} title="Reset">
-            {"\u21BA"}
-          </button>
+          {!props.testMode && (
+            <>
+              <button style={{ ...btnBase, "background-color": btnYellow }} onClick={props.onStep} title="Step">
+                {"\u25B8"}
+              </button>
+              <button style={{ ...btnBase, "background-color": btnBlue }} onClick={props.onReset} title="Reset">
+                {"\u21BA"}
+              </button>
+            </>
+          )}
         </div>
 
-        <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
-          <span style={{ "white-space": "nowrap" }}>SPD</span>
-          <input
-            class="h-1 cursor-pointer"
-            style={{ width: "60px", accent: darkBorder }}
-            type="range"
-            min={1}
-            max={20}
-            step={1}
-            value={props.speed}
-            onInput={(e) => props.onSpeedChange(Number(e.currentTarget.value))}
-          />
-          <span style={{ "min-width": "32px", "text-align": "right", "font-family": retroFont, "font-size": "8px" }}>{props.speed}/s</span>
-        </label>
+        {!props.testMode && (
+          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span style={{ "white-space": "nowrap" }}>SPD</span>
+            <input
+              class="h-1 cursor-pointer"
+              style={{ width: "60px", accent: darkBorder }}
+              type="range"
+              min={1}
+              max={20}
+              step={1}
+              value={props.speed}
+              onInput={(e) => props.onSpeedChange(Number(e.currentTarget.value))}
+            />
+            <span style={{ "min-width": "32px", "text-align": "right", "font-family": retroFont, "font-size": "8px" }}>{props.speed}/s</span>
+          </label>
+        )}
+
+        {!props.testMode && (
+          <button
+            style={{ ...btnBase, "background-color": props.dynamicMode ? btnBlue : frameBg, color: props.dynamicMode ? "white" : darkBorder, "text-shadow": props.dynamicMode ? "1px 1px 0 #000" : "none" }}
+            onClick={props.onDynamicToggle}
+            title="Dynamic camera mode"
+          >
+            CAM {props.dynamicMode ? "ON" : "OFF"}
+          </button>
+        )}
 
         <button
-          style={{ ...btnBase, "background-color": props.dynamicMode ? btnBlue : frameBg, color: props.dynamicMode ? "white" : darkBorder, "text-shadow": props.dynamicMode ? "1px 1px 0 #000" : "none" }}
-          onClick={props.onDynamicToggle}
-          title="Dynamic camera mode"
+          style={{
+            ...btnBase,
+            "background-color": props.hasResults ? btnBlue : frameBg,
+            color: props.hasResults ? "white" : darkBorder,
+            "text-shadow": props.hasResults ? "1px 1px 0 #000" : "none",
+            cursor: props.hasResults ? "pointer" : "default",
+            opacity: props.hasResults ? 1 : 0.5,
+          }}
+          onClick={props.onViewResults}
+          title="View test results"
         >
-          CAM {props.dynamicMode ? "ON" : "OFF"}
+          RESULTS
         </button>
       </div>
 
