@@ -57,22 +57,38 @@ function hitTestState(states: State[], x: number, y: number): State | null {
 }
 
 function hitTestArrow(states: State[], transitions: Transition[], x: number, y: number): Transition | null {
+  // Group transitions by (from, to) pair to match the rendering logic
+  const tested = new Set<string>();
+  
   for (const t of transitions) {
     const from = states.find((s) => s.id === t.curr_state);
     const to = states.find((s) => s.id === t.next_state);
     if (!from || !to) continue;
 
+    const key = `${from.id}->${to.id}`;
+    if (tested.has(key)) continue; // Already tested this arrow group
+    tested.add(key);
+
     if (from.id === to.id) {
+      // Self-loop hit test — single loop at centered position
       const loopR = STATE_RADIUS * 0.8;
       const loopCX = from.x;
       const loopCY = from.y - STATE_RADIUS - loopR;
-      if (Math.abs(dist(x, y, loopCX, loopCY) - loopR) < ARROW_HIT_TOLERANCE) return t;
+      if (Math.abs(dist(x, y, loopCX, loopCY) - loopR) < ARROW_HIT_TOLERANCE) {
+        // Return the first transition in this group
+        return transitions.find(
+          (st) => st.curr_state === from.id && st.next_state === to.id
+        ) || null;
+      }
     } else {
-      const { index, total } = getArrowGroupIndex(states, transitions, t);
-      let offset = 0;
-      if (total > 1) offset = (index - (total - 1) / 2) * 25;
+      // Regular transition hit test — single straight arrow
       const d = distToSegment(x, y, from.x, from.y, to.x, to.y);
-      if (d < ARROW_HIT_TOLERANCE + Math.abs(offset)) return t;
+      if (d < ARROW_HIT_TOLERANCE) {
+        // Return the first transition in this group
+        return transitions.find(
+          (st) => st.curr_state === from.id && st.next_state === to.id
+        ) || null;
+      }
     }
   }
   return null;
@@ -446,16 +462,29 @@ export default function DiagramView(props: {
       drawArrowhead(ctx, endX, endY, 0, 10);
     }
 
-    // Draw transitions
+    // Draw transitions — group by (from, to) pair and show combined labels
+    const transitionGroups = new Map<string, { from: State; to: State; transitions: Transition[] }>();
+    
     for (const trans of store.transitions) {
       const from = store.states.find((s) => s.id === trans.curr_state);
       const to = store.states.find((s) => s.id === trans.next_state);
       if (!from || !to) continue;
 
-      const isActive = trans.id === props.activeTransitionId;
-      ctx.strokeStyle = isActive ? "#e67700" : "#333";
-      ctx.fillStyle = isActive ? "#e67700" : "#333";
-      ctx.lineWidth = isActive ? 3.5 : 2;
+      const key = `${from.id}->${to.id}`;
+      if (!transitionGroups.has(key)) {
+        transitionGroups.set(key, { from, to, transitions: [] });
+      }
+      transitionGroups.get(key)!.transitions.push(trans);
+    }
+
+    for (const [key, group] of transitionGroups) {
+      const { from, to, transitions } = group;
+      
+      // Check if any transition in this group is active
+      const hasActive = transitions.some((t) => t.id === props.activeTransitionId);
+      ctx.strokeStyle = hasActive ? "#e67700" : "#333";
+      ctx.fillStyle = hasActive ? "#e67700" : "#333";
+      ctx.lineWidth = hasActive ? 3.5 : 2;
 
       if (from.id === to.id) {
         // Self-loop
@@ -471,38 +500,39 @@ export default function DiagramView(props: {
         const arrowY = loopCY + loopR * Math.sin(arrowAngle);
         drawArrowhead(ctx, arrowX, arrowY, arrowAngle + Math.PI / 2, 10);
 
+        // Combined label for all transitions in this self-loop
+        const labels = transitions.map((t) => `${t.input},${t.output},${t.direction}`);
         ctx.font = "12px Arial";
         ctx.textAlign = "center";
-        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, loopCX, loopCY - loopR - 5);
+        ctx.fillText(labels.join("; "), loopCX, loopCY - loopR - 5);
       } else {
-        const { index, total } = getArrowGroupIndex(store.states, store.transitions, trans);
-        let offset = 0;
-        if (total > 1) offset = (index - (total - 1) / 2) * 25;
-
+        // Regular transition — single arrow for the group
         const angle = Math.atan2(to.y - from.y, to.x - from.x);
         const start = circleEdgePoint(from.x, from.y, to.x, to.y, STATE_RADIUS);
         const end = circleEdgePoint(to.x, to.y, from.x, from.y, STATE_RADIUS + 10);
 
         const midX = (start.x + end.x) / 2;
         const midY = (start.y + end.y) / 2;
-        const perpX = -Math.sin(angle);
-        const perpY = Math.cos(angle);
-        const ctrlX = midX + perpX * offset;
-        const ctrlY = midY + perpY * offset;
 
         ctx.beginPath();
         ctx.moveTo(start.x, start.y);
-        ctx.quadraticCurveTo(ctrlX, ctrlY, end.x, end.y);
+        ctx.lineTo(end.x, end.y);
         ctx.stroke();
 
-        const arrowAngle = Math.atan2(end.y - ctrlY, end.x - ctrlX);
+        const arrowAngle = Math.atan2(end.y - start.y, end.x - start.x);
         drawArrowhead(ctx, end.x, end.y, arrowAngle, 10);
 
+        // Combined label for all transitions
+        const labels = transitions.map((t) => `${t.input},${t.output},${t.direction}`);
+        const combinedLabel = labels.join("; ");
+        
         ctx.font = "12px Arial";
         ctx.textAlign = "center";
-        const labelX = ctrlX + perpX * 15;
-        const labelY = ctrlY + perpY * 15;
-        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, labelX, labelY);
+        const perpX = -Math.sin(angle);
+        const perpY = Math.cos(angle);
+        const labelX = midX + perpX * 15;
+        const labelY = midY + perpY * 15;
+        ctx.fillText(combinedLabel, labelX, labelY);
       }
     }
 

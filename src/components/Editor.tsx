@@ -225,10 +225,6 @@ export default function Editor() {
     setActiveTransitionId(undefined);
     setConfig(undefined);
     stepPhase = "arrow";
-    // Clear test LEDs when resetting
-    if (testMode()) {
-      setTestResults(undefined);
-    }
   }
 
   function handleRunAllTests() {
