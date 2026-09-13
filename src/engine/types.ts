@@ -50,5 +50,5 @@ export interface IOTest {
   cutoff: number;
   input: string;
   output: string;
-  result: "accepted" | "rejected" | "halted";
+  result: "acc" | "rej" | "halt" | "cut";
 }

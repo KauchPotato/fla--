@@ -11,7 +11,7 @@ export interface TestResult {
   actualTape: string[];
   expectedResult: string;
   actualResult: string;
-  finalStateId: string;
+  finalStateName: string;
   cutoff: boolean;
   steps: number;
   maxTapeLength: number;
@@ -42,6 +42,20 @@ export function run(
     configurations.push(config);
     maxTapeLength = Math.max(maxTapeLength, config.tapes[0].content.length);
   }
+
+  // Boundary: if the budget ran out without halting, the machine may
+  // still halt on the very next step (e.g. it entered an accept state
+  // on the last allowed step). Take that step so a genuine halt isn't
+  // reported as a cutoff.
+  if (!config.halted && config.step >= maxSteps) {
+    const next = step(machine, config);
+    if (next?.halted) {
+      config = next;
+      configurations.push(config);
+      maxTapeLength = Math.max(maxTapeLength, config.tapes[0].content.length);
+    }
+  }
+
   if (!config.halted && config.step >= maxSteps) {
     cutoff = true;
   }
@@ -82,30 +96,31 @@ export function runTests(
         (s) => s.id === finalConfig.stateId,
       );
 
-      const expectedTape = parseExpected(test.output);
+      const expectedTape = trimTape(parseExpected(test.output));
       const actualTape = trimTape(finalConfig.tapes[0].content);
 
       const tapeMatches =
         expectedTape.length === actualTape.length &&
         expectedTape.every((s, i) => s === actualTape[i]);
 
-      let actualResult: "accepted" | "rejected" | "halted" | "cutoff";
+      let actualResult: "acc" | "rej" | "halt" | "cut";
       if (result.cutoff) {
-        actualResult = "cutoff";
+        actualResult = "cut";
       } else if (finalState?.isAccept) {
-        actualResult = "accepted";
+        actualResult = "acc";
       } else if (finalState?.isReject) {
-        actualResult = "rejected";
+        actualResult = "rej";
       } else {
-        actualResult = "halted";
+        actualResult = "halt";
       }
 
       const resultMatches = test.result === actualResult;
-      const passed = tapeMatches && resultMatches && !result.cutoff;
+      // for a "cut" test the tape is compared as-is at the cutoff,
+      // so the expected output must describe the mid-computation tape
+      const passed = tapeMatches && resultMatches;
 
       let reason: TestResult["reason"];
-      if (result.cutoff) reason = "cutoff";
-      else if (!tapeMatches) reason = "mismatch";
+      if (!tapeMatches) reason = "mismatch";
       else if (!resultMatches) reason = "result_mismatch";
       else reason = "ok";
 
@@ -118,7 +133,7 @@ export function runTests(
         actualTape,
         expectedResult: test.result,
         actualResult,
-        finalStateId: finalConfig.stateId,
+        finalStateName: finalState?.label ?? finalConfig.stateId,
         cutoff: result.cutoff,
         steps: result.steps,
         maxTapeLength: result.maxTapeLength,
@@ -129,11 +144,11 @@ export function runTests(
         title: test.title,
         passed: false,
         reason: "error",
-        expectedTape: parseExpected(test.output),
+        expectedTape: trimTape(parseExpected(test.output)),
         actualTape: [],
         expectedResult: test.result,
         actualResult: "error",
-        finalStateId: "",
+        finalStateName: "",
         cutoff: false,
         steps: 0,
         maxTapeLength: 0,

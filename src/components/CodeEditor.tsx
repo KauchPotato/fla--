@@ -4,7 +4,11 @@ import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
 
-export default function CodeEditor() {
+type CodeEditorProps = {
+  onPlayTest: (input: string, cutoff: number) => void;
+};
+
+export default function CodeEditor(props: CodeEditorProps) {
   let debounceHandle: number | undefined;
   let editingLocally = false;
   const [mode, setMode] = createSignal<"code" | "transitions" | "tests">("code");
@@ -86,7 +90,7 @@ export default function CodeEditor() {
           </div>
 
           <div class="w-full h-1/3 overflow-hidden flex flex-col">
-            <TestPanel />
+            <TestPanel onPlayTest={props.onPlayTest} />
           </div>
         </div>
       </div>

@@ -179,13 +179,12 @@ export default function Editor() {
     playHandle = window.setTimeout(tick, 1000 / speed());
   }
 
-  function handlePlay() {
-    if (playing()) {
-      stopPlaying();
-      return;
-    }
+  function playTest(testInput: string, cutoff: number) {
+    stopPlaying();
+    setInput(testInput);
     const engineMachine = toEngineMachine();
-    const result = run(engineMachine, input());
+    const maxSteps = cutoff > 0 ? cutoff : 10_000;
+    const result = run(engineMachine, testInput, maxSteps);
     if (result.configurations.length <= 1) {
       setConfig(result.configurations[0]);
       setActiveStateId(result.configurations[0].stateId);
@@ -195,6 +194,14 @@ export default function Editor() {
     playIndex = 0;
     setPlaying(true);
     tick();
+  }
+
+  function handlePlay() {
+    if (playing()) {
+      stopPlaying();
+      return;
+    }
+    playTest(input(), 0);
   }
 
   async function handleSave() {
@@ -287,7 +294,7 @@ export default function Editor() {
           />
         </div>
         <div class="overflow-hidden flex-[2] p-2 border-l border-[#ddd]">
-          <CodeEditor />
+          <CodeEditor onPlayTest={playTest} />
         </div>
       </div>
     </div>
