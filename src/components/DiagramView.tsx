@@ -116,6 +116,8 @@ export default function DiagramView(props: {
     document.addEventListener("mouseup", onUp);
   }
 
+  const [showGrid, setShowGrid] = createSignal(false);
+
   const [contextMenu, setContextMenu] = createSignal<{
     x: number;
     y: number;
@@ -396,6 +398,35 @@ export default function DiagramView(props: {
     // Apply camera transform
     ctx.translate(camOffsetX, camOffsetY);
     ctx.scale(camZoom, camZoom);
+
+    // Draw grid
+    if (showGrid()) {
+      const cw = canvas.width / dpr;
+      const ch = canvas.height / dpr;
+      // Compute visible world bounds
+      const worldLeft = -camOffsetX / camZoom;
+      const worldTop = -camOffsetY / camZoom;
+      const worldRight = (cw - camOffsetX) / camZoom;
+      const worldBottom = (ch - camOffsetY) / camZoom;
+      const gridSize = 50;
+      const startX = Math.floor(worldLeft / gridSize) * gridSize;
+      const startY = Math.floor(worldTop / gridSize) * gridSize;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(74, 48, 24, 0.12)";
+      ctx.lineWidth = 1 / camZoom;
+      ctx.beginPath();
+      for (let x = startX; x <= worldRight; x += gridSize) {
+        ctx.moveTo(x, worldTop);
+        ctx.lineTo(x, worldBottom);
+      }
+      for (let y = startY; y <= worldBottom; y += gridSize) {
+        ctx.moveTo(worldLeft, y);
+        ctx.lineTo(worldRight, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Draw start state arrow
     const startState = store.states.find(s => s.isStart);
@@ -739,6 +770,35 @@ export default function DiagramView(props: {
         onPointerUp={handlePointerUp}
         onContextMenu={handleContextMenu}
       />
+
+      {/* Grid toggle */}
+      <button
+        onClick={() => setShowGrid(!showGrid())}
+        title={showGrid() ? "Hide grid" : "Show grid"}
+        style={{
+          position: "absolute",
+          top: "8px",
+          left: "8px",
+          width: "28px",
+          height: "28px",
+          padding: 0,
+          border: "2px solid var(--dark-border, #4a3018)",
+          "background-color": showGrid() ? "var(--panel-bg, #f5e8c9)" : "var(--frame-bg, #e3d3b5)",
+          cursor: "pointer",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          opacity: showGrid() ? 1 : 0.5,
+          transition: "opacity 0.15s",
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="5" y1="1" x2="5" y2="15" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+          <line x1="11" y1="1" x2="11" y2="15" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+          <line x1="1" y1="5" x2="15" y2="5" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+          <line x1="1" y1="11" x2="15" y2="11" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+        </svg>
+      </button>
 
       {contextMenu() && (
         <div
