@@ -1,6 +1,5 @@
 import { BLANK } from "./types";
-import type { Configuration, Move, Tape, TuringMachine} from "./types"
-
+import type { Configuration, Move, Tape, TuringMachine } from "./types";
 
 export function initialConfiguration(machine: TuringMachine, input: string): Configuration {
   const start = machine.states.find((s) => s.isStart);
@@ -21,7 +20,7 @@ export function initialConfiguration(machine: TuringMachine, input: string): Con
   };
 }
 
-function readSymbol(tape:Tape): string {
+function readSymbol(tape: Tape): string {
   return tape.content[tape.headIndex] ?? BLANK;
 }
 
@@ -40,7 +39,7 @@ function applyMove(tape: Tape, write: string, move: Move): Tape {
     cells.unshift(BLANK);
     nextHead = 0;
   }
-  return {content: cells, headIndex: nextHead };
+  return { content: cells, headIndex: nextHead };
 }
 
 /**
@@ -88,11 +87,50 @@ export function step(machine: TuringMachine, config: Configuration): Configurati
   return next.length ? next[0] : null;
 }
 
+// --- Complexity Metrics ---------------------------------------------------
+
+export interface ComplexityMetrics {
+  timeComplexity: number;
+  spaceComplexity: number;
+  spacePerTape: number[];
+  haltedByStepLimit: boolean;
+}
+
+/**
+ * Computes time and space complexity from a sequence of configurations.
+ * Multi-tape machines sum visited unique cell indices across all tapes.
+ */
+export function computeComplexity(
+  configurations: Configuration[],
+  maxSteps = 10_000
+): ComplexityMetrics {
+  if (configurations.length === 0) {
+    return { timeComplexity: 0, spaceComplexity: 0, spacePerTape: [], haltedByStepLimit: false };
+  }
+  const tapeCount = configurations[0].tapes.length;
+  const visitedPerTape: Set<number>[] = Array.from({ length: tapeCount }, () => new Set());
+
+  for (const config of configurations) {
+    config.tapes.forEach((tape, i) => {
+      visitedPerTape[i].add(tape.headIndex);
+    });
+  }
+
+  const lastConfig = configurations[configurations.length - 1];
+  const timeComplexity = lastConfig.step;
+  const spacePerTape = visitedPerTape.map((set) => set.size);
+  const spaceComplexity = spacePerTape.reduce((sum, n) => sum + n, 0);
+  const haltedByStepLimit = timeComplexity >= maxSteps && !lastConfig.halted;
+
+  return { timeComplexity, spaceComplexity, spacePerTape, haltedByStepLimit };
+}
+
 export interface RunResult {
   configurations: Configuration[];
   accepted: boolean;
   steps: number;
   maxTapeLength: number;
+  complexity: ComplexityMetrics;
 }
 
 export function run(
@@ -112,11 +150,14 @@ export function run(
     maxTapeLength = Math.max(maxTapeLength, config.tapes[0].content.length);
   }
 
+  const complexity = computeComplexity(configurations, maxSteps);
+
   return {
     configurations,
     accepted: !!config.accepted,
     steps: config.step,
     maxTapeLength,
+    complexity,
   };
 }
 
