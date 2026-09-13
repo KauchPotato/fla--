@@ -13,7 +13,9 @@ export interface TestCase {
   id: string;
   name: string;
   input: string;
-  expected: "accept" | "reject";
+  expectedOutput: string;
+  expected: "acc" | "rej" | "halt" | "cut";
+  cutoff: number;
 }
 
 export interface TestResult {
@@ -21,6 +23,14 @@ export interface TestResult {
   passed: boolean;
   haltedStateId?: string;
   haltedStateLabel?: string;
+  acceptStateId?: string;
+  rejectStateId?: string;
+  initialStateId?: string;
+  reason: string;
+  expectedTape: string[];
+  actualTape: string[];
+  actualResult: string;
+  steps: number;
 }
 
 export interface TestModalProps {
@@ -80,7 +90,9 @@ export default function TestModal(props: TestModalProps) {
   const [prevParentLen, setPrevParentLen] = createSignal(props.testCases.length);
   const [newName, setNewName] = createSignal("");
   const [newInput, setNewInput] = createSignal("");
-  const [newExpected, setNewExpected] = createSignal<"accept" | "reject">("accept");
+  const [newExpectedOutput, setNewExpectedOutput] = createSignal("");
+  const [newExpected, setNewExpected] = createSignal<TestCase["expected"]>("acc");
+  const [newCutoff, setNewCutoff] = createSignal(0);
 
   // Draggable window state
   let panelEl: HTMLDivElement | undefined;
@@ -129,17 +141,19 @@ export default function TestModal(props: TestModalProps) {
     const name = newName().trim() || `Test ${cases().length + 1}`;
     const input = newInput().trim();
     if (!input) return;
-    setCases([...cases(), { id: generateId(), name, input, expected: newExpected() }]);
+    setCases([...cases(), { id: generateId(), name, input, expectedOutput: newExpectedOutput().trim(), expected: newExpected(), cutoff: newCutoff() }]);
     setNewName("");
     setNewInput("");
-    setNewExpected("accept");
+    setNewExpectedOutput("");
+    setNewExpected("acc");
+    setNewCutoff(0);
   }
 
   function removeCase(id: string) {
     setCases(cases().filter((c: TestCase) => c.id !== id));
   }
 
-  function updateCase(id: string, field: keyof TestCase, value: string) {
+  function updateCase(id: string, field: keyof TestCase, value: string | number) {
     setCases(cases().map((c: TestCase) => (c.id === id ? { ...c, [field]: value } : c)));
   }
 
@@ -231,16 +245,39 @@ export default function TestModal(props: TestModalProps) {
                       spellcheck={false}
                     />
                   </label>
+                  <label style={{ "font-size": "8px", color: darkBorder, display: "flex", "flex-direction": "column", gap: "4px", flex: 1 }}>
+                    <span>OUTPUT</span>
+                    <input
+                      style={{ ...inputStyle, width: "100%" }}
+                      value={newExpectedOutput()}
+                      onInput={(e) => setNewExpectedOutput(e.currentTarget.value)}
+                      placeholder="(optional)"
+                      spellcheck={false}
+                    />
+                  </label>
                   <label style={{ "font-size": "8px", color: darkBorder, display: "flex", "flex-direction": "column", gap: "4px" }}>
                     <span>EXPECT</span>
                     <select
-                      style={{ ...inputStyle, width: "100px" }}
+                      style={{ ...inputStyle, width: "80px" }}
                       value={newExpected()}
-                      onChange={(e) => setNewExpected(e.currentTarget.value as "accept" | "reject")}
+                      onChange={(e) => setNewExpected(e.currentTarget.value as TestCase["expected"])}
                     >
-                      <option value="accept">ACCEPT</option>
-                      <option value="reject">REJECT</option>
+                      <option value="acc">ACC</option>
+                      <option value="rej">REJ</option>
+                      <option value="halt">HALT</option>
+                      <option value="cut">CUT</option>
                     </select>
+                  </label>
+                  <label style={{ "font-size": "8px", color: darkBorder, display: "flex", "flex-direction": "column", gap: "4px" }}>
+                    <span>LIMIT</span>
+                    <input
+                      style={{ ...inputStyle, width: "60px" }}
+                      type="number"
+                      min={0}
+                      value={newCutoff()}
+                      onInput={(e) => setNewCutoff(Number(e.currentTarget.value) || 0)}
+                      placeholder="0"
+                    />
                   </label>
                   <button
                     style={{ ...btnBase, "background-color": btnGreen, "margin-bottom": 0 }}
@@ -277,24 +314,32 @@ export default function TestModal(props: TestModalProps) {
                         {idx() + 1}.
                       </span>
                       <input
-                        style={{ ...inputStyle, width: "80px", "font-size": "8px", padding: "4px 6px" }}
+                        style={{ ...inputStyle, width: "70px", "font-size": "8px", padding: "4px 6px" }}
                         value={tc.name}
                         onInput={(e) => updateCase(tc.id, "name", e.currentTarget.value)}
                         spellcheck={false}
                       />
                       <input
-                        style={{ ...inputStyle, width: "80px", "font-size": "8px", padding: "4px 6px" }}
+                        style={{ ...inputStyle, width: "60px", "font-size": "8px", padding: "4px 6px" }}
                         value={tc.input}
                         onInput={(e) => updateCase(tc.id, "input", e.currentTarget.value)}
                         spellcheck={false}
                       />
+                      <input
+                        style={{ ...inputStyle, width: "60px", "font-size": "8px", padding: "4px 6px" }}
+                        value={tc.expectedOutput}
+                        onInput={(e) => updateCase(tc.id, "expectedOutput", e.currentTarget.value)}
+                        spellcheck={false}
+                      />
                       <select
-                        style={{ ...inputStyle, width: "90px", "font-size": "8px", padding: "4px 6px" }}
+                        style={{ ...inputStyle, width: "65px", "font-size": "8px", padding: "4px 6px" }}
                         value={tc.expected}
                         onChange={(e) => updateCase(tc.id, "expected", e.currentTarget.value)}
                       >
-                        <option value="accept">ACCEPT</option>
-                        <option value="reject">REJECT</option>
+                        <option value="acc">ACC</option>
+                        <option value="rej">REJ</option>
+                        <option value="halt">HALT</option>
+                        <option value="cut">CUT</option>
                       </select>
                       <button
                         style={{
@@ -357,21 +402,27 @@ export default function TestModal(props: TestModalProps) {
                       {result.testCase.name}
                     </span>
                     <span style={{ "font-size": "8px", color: darkBorder, opacity: 0.7 }}>
-                      input: {result.testCase.input}
+                      in: {result.testCase.input}
                     </span>
                     <span
                       style={{
                         "font-size": "8px",
                         color: result.passed ? btnGreen : btnRed,
                         "font-weight": "bold",
-                        "min-width": "60px",
+                        "min-width": "50px",
                         "text-align": "center",
                       }}
                     >
                       {result.passed ? "PASS" : "FAIL"}
                     </span>
-                    <span style={{ "font-size": "7px", color: darkBorder, opacity: 0.6, "min-width": "80px" }}>
-                      expected: {result.testCase.expected}
+                    <span style={{ "font-size": "7px", color: darkBorder, opacity: 0.6, "min-width": "60px" }}>
+                      exp: {result.testCase.expected}
+                    </span>
+                    <span style={{ "font-size": "7px", color: darkBorder, opacity: 0.6, "min-width": "60px" }}>
+                      got: {result.actualResult || "?"}
+                    </span>
+                    <span style={{ "font-size": "7px", color: darkBorder, opacity: 0.5 }}>
+                      {result.steps} steps
                     </span>
                     <button
                       style={{

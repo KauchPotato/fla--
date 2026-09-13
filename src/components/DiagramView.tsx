@@ -82,7 +82,7 @@ export default function DiagramView(props: {
   currentStateId?: string;
   activeTransitionId?: string;
   dynamicMode?: boolean;
-  testResults?: Map<string, { passCount: number; failCount: number }>;
+  testResults?: Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }>;
 }) {
   let canvas: HTMLCanvasElement | undefined;
   let container: HTMLDivElement | undefined;
@@ -534,40 +534,31 @@ export default function DiagramView(props: {
         const ledX = state.x + STATE_RADIUS + 12;
         const ledY = state.y;
         const ledR = 5;
+        const gap = 50;
+        let col = 0;
 
-        if (led.failCount > 0) {
-          // Red LED for failed tests halted at this state
+        const drawLed = (count: number, color: string, x: number) => {
+          if (count <= 0) return;
           ctx.save();
-          ctx.fillStyle = "#d32f2f";
-          ctx.shadowColor = "#d32f2f";
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
           ctx.shadowBlur = 8;
           ctx.beginPath();
-          ctx.arc(ledX, ledY, ledR, 0, Math.PI * 2);
+          ctx.arc(x, ledY, ledR, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-          ctx.fillStyle = "#d32f2f";
+          ctx.fillStyle = color;
           ctx.font = "bold 10px Arial";
           ctx.textAlign = "left";
           ctx.textBaseline = "middle";
-          ctx.fillText(`(${led.failCount})`, ledX + ledR + 3, ledY);
-        }
-        if (led.passCount > 0) {
-          // Green LED for passed tests reaching this accept state
-          const gx = led.failCount > 0 ? ledX + 50 : ledX;
-          ctx.save();
-          ctx.fillStyle = "#2a9d2a";
-          ctx.shadowColor = "#2a9d2a";
-          ctx.shadowBlur = 8;
-          ctx.beginPath();
-          ctx.arc(gx, ledY, ledR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          ctx.fillStyle = "#2a9d2a";
-          ctx.font = "bold 10px Arial";
-          ctx.textAlign = "left";
-          ctx.textBaseline = "middle";
-          ctx.fillText(`(${led.passCount})`, gx + ledR + 3, ledY);
-        }
+          ctx.fillText(`(${count})`, x + ledR + 3, ledY);
+          col++;
+        };
+
+        drawLed(led.redCount, "#d32f2f", ledX + col * gap);
+        drawLed(led.greenCount, "#2a9d2a", ledX + col * gap);
+        drawLed(led.blueCount, "#2979ff", ledX + col * gap);
+        drawLed(led.orangeCount, "#e67700", ledX + col * gap);
       }
     }
 

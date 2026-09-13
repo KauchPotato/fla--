@@ -2,6 +2,8 @@ import { createSignal, onCleanup, onMount, createEffect } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
+import { runTests } from "../engine/marker";
+import type { MarkerTestResult } from "../engine/marker";
 import { machine, source, updateFromSource, loadMachine } from "../store/machineStore";
 import { authClient } from "~/lib/auth-client";
 import { examples } from "~/lib/examples";
@@ -76,6 +78,7 @@ export default function Editor() {
   const [testMode, setTestMode] = createSignal(false);
   const [testCases, setTestCases] = createSignal<TestCase[]>([]);
   const [testResults, setTestResults] = createSignal<TestResult[] | undefined>(undefined);
+  const [markerResults, setMarkerResults] = createSignal<MarkerTestResult[] | undefined>(undefined);
   const [modalOpen, setModalOpen] = createSignal(false);
   const [modalMode, setModalMode] = createSignal<"edit" | "results">("edit");
   const [modalSlid, setModalSlid] = createSignal(false);
@@ -232,34 +235,68 @@ export default function Editor() {
     const cases = testCases();
     if (cases.length === 0) return;
     const engineMachine = toEngineMachine();
-    const results: TestResult[] = cases.map((tc) => {
-      const result = run(engineMachine, tc.input);
-      const lastConfig = result.configurations[result.configurations.length - 1];
-      const passed = tc.expected === "accept" ? !!lastConfig.accepted : !lastConfig.accepted;
-      const haltedState = machine.states.find((s) => s.id === lastConfig.stateId);
+    const rawResults = runTests(engineMachine, cases);
+    setMarkerResults(rawResults);
+    const results: TestResult[] = rawResults.map((r) => {
+      const tc = cases.find((c) => c.id === r.testId)!;
+      const haltedState = machine.states.find((s) => s.id === r.finalStateId);
       return {
         testCase: tc,
-        passed,
-        haltedStateId: lastConfig.stateId,
-        haltedStateLabel: haltedState?.label ?? "?",
+        passed: r.passed,
+        haltedStateId: r.finalStateId,
+        haltedStateLabel: haltedState?.label ?? r.finalStateName,
+        acceptStateId: r.acceptStateId || undefined,
+        rejectStateId: r.rejectStateId || undefined,
+        initialStateId: r.initialStateId || undefined,
+        reason: r.reason,
+        expectedTape: r.expectedTape,
+        actualTape: r.actualTape,
+        actualResult: r.actualResult,
+        steps: r.steps,
       };
     });
     setTestResults(results);
   }
 
-  function computeTestLeds(): Map<string, { passCount: number; failCount: number }> | undefined {
+  function computeTestLeds(): Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }> | undefined {
     const results = testResults();
     if (!results || testMode() === false) return undefined;
-    const leds = new Map<string, { passCount: number; failCount: number }>();
+    const leds = new Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }>();
+
+    const getEntry = (stateId: string) =>
+      leds.get(stateId) || { greenCount: 0, redCount: 0, blueCount: 0, orangeCount: 0 };
+
     for (const r of results) {
-      if (!r.haltedStateId) continue;
-      const entry = leds.get(r.haltedStateId) || { passCount: 0, failCount: 0 };
       if (r.passed) {
-        entry.passCount++;
+        // Green LED for acc/rej, blue for halt, orange for cut
+        let ledStateId: string | undefined;
+        let color: "greenCount" | "blueCount" | "orangeCount" = "greenCount";
+
+        if (r.testCase.expected === "acc") {
+          ledStateId = r.acceptStateId || r.haltedStateId;
+          color = "greenCount";
+        } else if (r.testCase.expected === "rej") {
+          ledStateId = r.rejectStateId || r.haltedStateId;
+          color = "greenCount";
+        } else if (r.testCase.expected === "halt") {
+          ledStateId = r.haltedStateId;
+          color = "blueCount";
+        } else {
+          // cut: machine never stops, place orange LED at the start state
+          ledStateId = r.initialStateId || r.haltedStateId;
+          color = "orangeCount";
+        }
+        if (!ledStateId) continue;
+        const entry = getEntry(ledStateId);
+        entry[color]++;
+        leds.set(ledStateId, entry);
       } else {
-        entry.failCount++;
+        // Red LED on the state where the machine halted
+        if (!r.haltedStateId) continue;
+        const entry = getEntry(r.haltedStateId);
+        entry.redCount++;
+        leds.set(r.haltedStateId, entry);
       }
-      leds.set(r.haltedStateId, entry);
     }
     return leds;
   }
@@ -292,7 +329,14 @@ export default function Editor() {
   function handleConfirmTestCases(cases: TestCase[]) {
     setTestCases(cases);
     setTestResults(undefined);
+    setMarkerResults(undefined);
     setModalOpen(false);
+  }
+
+  function handleTestCasesChange(cases: TestCase[]) {
+    setTestCases(cases);
+    setTestResults(undefined);
+    setMarkerResults(undefined);
   }
 
   function handleStartDebug(tc: TestCase) {
@@ -382,7 +426,7 @@ export default function Editor() {
     }, 400);
   }
 
-  function finishIndividualRun(savedLeds: Map<string, { passCount: number; failCount: number }> | undefined) {
+  function finishIndividualRun(savedLeds: Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }> | undefined) {
     setTimeout(() => {
       setModalSlid(false);
       setRunningIndividually(false);
@@ -637,7 +681,13 @@ export default function Editor() {
           class="overflow-hidden p-2"
           style={{ width: "40%", "min-width": "250px", "max-width": "800px" }}
         >
-          <CodeEditor />
+          <CodeEditor
+            testCases={testCases()}
+            onTestCasesChange={handleTestCasesChange}
+            onRunTests={handleRunAllTests}
+            testResults={markerResults()}
+            hasResults={testResults() !== undefined}
+          />
         </div>
       </div>
 

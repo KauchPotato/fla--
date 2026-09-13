@@ -2,11 +2,22 @@ import { createEffect, createSignal } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
+import TestPanel from "./TestPanel";
+import type { TestCase } from "./TestModal";
+import type { MarkerTestResult } from "../engine/marker";
 
-export default function CodeEditor() {
+export interface CodeEditorProps {
+  testCases: TestCase[];
+  onTestCasesChange: (cases: TestCase[]) => void;
+  onRunTests: () => void;
+  testResults?: MarkerTestResult[];
+  hasResults: boolean;
+}
+
+export default function CodeEditor(props: CodeEditorProps) {
   let debounceHandle: number | undefined;
   let editingLocally = false;
-  const [mode, setMode] = createSignal<"code" | "transitions">("code");
+  const [mode, setMode] = createSignal<"code" | "transitions" | "tests">("code");
 
   createEffect(() => {
     source();
@@ -76,23 +87,51 @@ export default function CodeEditor() {
         >
           TRANSITIONS
         </button>
+
+        <button
+          style={{
+            ...tabBase,
+            "background-color": mode() === "tests" ? panelBg : "transparent",
+            color: mode() === "tests" ? darkBorder : "#868e96",
+            "border-right": `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "tests" ? "none" : `3px solid ${darkBorder}`,
+            "font-weight": "bold",
+          }}
+          onClick={() => setMode("tests")}
+        >
+          TESTS
+        </button>
         <div style={{ flex: 1, "border-bottom": `3px solid ${darkBorder}` }} />
       </div>
 
       <div class="flex-1 overflow-hidden relative">
         <div
-          class="flex flex-col w-full h-[200%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
+          class="flex flex-col w-full h-[300%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{
             transform:
-              mode() === "transitions" ? "translateY(-50%)" : "translateY(0)",
+              mode() === "transitions"
+                ? "translateY(-33.333%)"
+                : mode() === "tests"
+                ? "translateY(-66.666%)"
+                : "translateY(0)",
           }}
         >
-          <div class="w-full h-1/2 overflow-hidden flex flex-col">
+          <div class="w-full h-1/3 overflow-hidden flex flex-col">
             <Parser value={source()} onChange={handleInput} />
           </div>
 
-          <div class="w-full h-1/2 overflow-hidden flex flex-col">
+          <div class="w-full h-1/3 overflow-hidden flex flex-col">
             <TransitionPanel />
+          </div>
+
+          <div class="w-full h-1/3 overflow-hidden flex flex-col">
+            <TestPanel
+              testCases={props.testCases}
+              onTestCasesChange={props.onTestCasesChange}
+              onRunTests={props.onRunTests}
+              testResults={props.testResults}
+              hasResults={props.hasResults}
+            />
           </div>
         </div>
       </div>

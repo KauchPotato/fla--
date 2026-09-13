@@ -425,20 +425,22 @@ export default function Toolbar(props: ToolbarProps) {
           </button>
         )}
 
-        <button
-          style={{
-            ...btnBase,
-            "background-color": props.hasResults ? btnBlue : frameBg,
-            color: props.hasResults ? "white" : darkBorder,
-            "text-shadow": props.hasResults ? "1px 1px 0 #000" : "none",
-            cursor: props.hasResults ? "pointer" : "default",
-            opacity: props.hasResults ? 1 : 0.5,
-          }}
-          onClick={props.onViewResults}
-          title="View test results"
-        >
-          RESULTS
-        </button>
+        {props.testMode && (
+          <button
+            style={{
+              ...btnBase,
+              "background-color": props.hasResults ? btnBlue : frameBg,
+              color: props.hasResults ? "white" : darkBorder,
+              "text-shadow": props.hasResults ? "1px 1px 0 #000" : "none",
+              cursor: props.hasResults ? "pointer" : "default",
+              opacity: props.hasResults ? 1 : 0.5,
+            }}
+            onClick={props.onViewResults}
+            title="View test results"
+          >
+            RESULTS
+          </button>
+        )}
       </div>
 
       <div style={{ width: "2px", height: "24px", "background-color": darkBorder, "flex-shrink": 0 }} />
