@@ -27,17 +27,19 @@ jobs:
       - name: Render Visual Coverage Summary
         if: always()
         run: |
-          echo "## 📊 Test Coverage Summary" >> $GITHUB_STEP_SUMMARY
-          echo "| Metric | Coverage | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "| --- | --- | --- |" >> $GITHUB_STEP_SUMMARY
-          
           TOTAL_LINES=$(node -p "require('./coverage/coverage-summary.json').total.lines.pct")
           TOTAL_BRANCHES=$(node -p "require('./coverage/coverage-summary.json').total.branches.pct")
           TOTAL_FUNCS=$(node -p "require('./coverage/coverage-summary.json').total.functions.pct")
-          
-          echo "| **Lines** | ${TOTAL_LINES}% | 🟩 |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Branches** | ${TOTAL_BRANCHES}% | 🟦 |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Functions** | ${TOTAL_FUNCS}% | 🟨 |" >> $GITHUB_STEP_SUMMARY
+
+          echo ""
+          echo "========================================"
+          echo "       📊 TEST COVERAGE SUMMARY         "
+          echo "========================================"
+          echo " Lines     : ${TOTAL_LINES}%"
+          echo " Branches  : ${TOTAL_BRANCHES}%"
+          echo " Functions : ${TOTAL_FUNCS}%"
+          echo "========================================"
+          echo ""
 
       - name: Upload HTML Coverage Report
         uses: actions/upload-artifact@v3
