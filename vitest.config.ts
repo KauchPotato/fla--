@@ -1,5 +1,6 @@
-import { defineConfig } from "vitest/config";
-import solidPlugin from "vite-plugin-solid";
+import { defineConfig } from 'vitest/config';
+import solidPlugin from 'vite-plugin-solid';
+import path from 'path';
 
 export default defineConfig({
   plugins: [
@@ -8,16 +9,17 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    conditions: ["development", "browser"],
+    alias: {
+      '~': path.resolve(import.meta.dirname, './src'),
+    },
+    conditions: ['development', 'browser'],
   },
   test: {
-    environment: "jsdom",
-    globals: true,
+    environment: 'jsdom',
     coverage: {
-      provider: "v8",
-      reporter: ["text", "json", "html"],
-      include: ["src/engine/**/*.ts", "src/components/**/*.tsx"],
-      exclude: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      provider: 'v8',
+      reporter: ['text', 'html', 'json-summary', 'json'],
+      reportsDirectory: './coverage',
     },
   },
 });

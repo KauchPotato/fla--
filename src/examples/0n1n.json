@@ -1,0 +1,177 @@
+{
+  "states": [
+    {
+      "id": "0",
+      "label": "q0",
+      "x": 206,
+      "y": 400.5,
+      "isStart": true,
+      "isAccept": false,
+      "isReject": false
+    },
+    {
+      "id": "1",
+      "label": "q1",
+      "x": 206,
+      "y": 113.5,
+      "isStart": false,
+      "isAccept": false,
+      "isReject": false
+    },
+    {
+      "id": "2",
+      "label": "q2",
+      "x": 414,
+      "y": 220.5,
+      "isStart": false,
+      "isAccept": false,
+      "isReject": false
+    },
+    {
+      "id": "3",
+      "label": "q3",
+      "x": 854,
+      "y": 632.5,
+      "isStart": false,
+      "isAccept": false,
+      "isReject": false
+    },
+    {
+      "id": "4",
+      "label": "q4",
+      "x": 202,
+      "y": 640.5,
+      "isStart": false,
+      "isAccept": true,
+      "isReject": false
+    },
+    {
+      "id": "5",
+      "label": "q5",
+      "x": 849,
+      "y": 139.5,
+      "isStart": false,
+      "isAccept": false,
+      "isReject": true
+    }
+  ],
+  "transitions": [
+    {
+      "id": "0",
+      "curr_state": "0",
+      "input": "0",
+      "next_state": "1",
+      "output": "_",
+      "direction": "R"
+    },
+    {
+      "id": "1",
+      "curr_state": "1",
+      "input": "1",
+      "next_state": "2",
+      "output": "#",
+      "direction": "L"
+    },
+    {
+      "id": "2",
+      "curr_state": "2",
+      "input": "0",
+      "next_state": "2",
+      "output": "0",
+      "direction": "L"
+    },
+    {
+      "id": "3",
+      "curr_state": "0",
+      "input": "#",
+      "next_state": "3",
+      "output": "#",
+      "direction": "R"
+    },
+    {
+      "id": "4",
+      "curr_state": "0",
+      "input": "_",
+      "next_state": "4",
+      "output": "_",
+      "direction": "L"
+    },
+    {
+      "id": "5",
+      "curr_state": "3",
+      "input": "_",
+      "next_state": "4",
+      "output": "_",
+      "direction": "L"
+    },
+    {
+      "id": "6",
+      "curr_state": "2",
+      "input": "_",
+      "next_state": "0",
+      "output": "_",
+      "direction": "R"
+    },
+    {
+      "id": "7",
+      "curr_state": "1",
+      "input": "0",
+      "next_state": "1",
+      "output": "0",
+      "direction": "R"
+    },
+    {
+      "id": "8",
+      "curr_state": "1",
+      "input": "#",
+      "next_state": "1",
+      "output": "#",
+      "direction": "R"
+    },
+    {
+      "id": "9",
+      "curr_state": "2",
+      "input": "#",
+      "next_state": "2",
+      "output": "#",
+      "direction": "L"
+    },
+    {
+      "id": "10",
+      "curr_state": "3",
+      "input": "#",
+      "next_state": "3",
+      "output": "#",
+      "direction": "R"
+    },
+    {
+      "id": "11",
+      "curr_state": "3",
+      "input": "1",
+      "next_state": "5",
+      "output": "1",
+      "direction": "R"
+    },
+    {
+      "id": "12",
+      "curr_state": "1",
+      "input": "_",
+      "next_state": "5",
+      "output": "_",
+      "direction": "R"
+    },
+    {
+      "id": "13",
+      "curr_state": "0",
+      "input": "1",
+      "next_state": "5",
+      "output": "1",
+      "direction": "R"
+    }
+  ],
+  "inputAlphabet": [],
+  "tapeAlphabet": [],
+  "blank": "_",
+  "variant": "deterministic",
+  "tapeCount": 1
+}

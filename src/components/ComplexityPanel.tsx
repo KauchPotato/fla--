@@ -1,9 +1,12 @@
 import { createSignal, createMemo, For } from "solid-js";
 import { run } from "../engine/simulator";
-import { toEngineMachine } from "../routes/editor";
 import { ComplexityPlot, type TestResultData } from "./ComplexityPlot";
 
-export function ComplexityPanel() {
+interface ComplexityPanelProps {
+  toEngineMachine?: () => any;
+}
+
+export function ComplexityPanel(props: ComplexityPanelProps) {
   const [testInputs, setTestInputs] = createSignal("1\n11\n111\n1111\n11111");
 
   const results = createMemo<TestResultData[]>(() => {
@@ -12,14 +15,19 @@ export function ComplexityPanel() {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
 
-    const engineMachine = toEngineMachine();
+    const engineMachine = typeof props.toEngineMachine === "function" ? props.toEngineMachine() : null;
 
     return lines.map((input) => {
-      const res = run(engineMachine, input);
+      const res = engineMachine ? run(engineMachine as any, input) : null;
       return {
         input,
         n: input.length,
-        complexity: res.complexity,
+        complexity: res?.complexity ?? {
+          timeComplexity: 0,
+          spaceComplexity: 0,
+          spacePerTape: [],
+          haltedByStepLimit: false,
+        },
       };
     });
   });

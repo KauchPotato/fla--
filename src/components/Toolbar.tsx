@@ -1,7 +1,7 @@
+import { Show, createSignal } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
 import type { ComplexityMetrics } from "../engine/simulator";
 import { machine } from "../store/machineStore";
-
 
 export interface ToolbarProps {
   complexity?: ComplexityMetrics | null;
@@ -15,9 +15,19 @@ export interface ToolbarProps {
   onSpeedChange: (v: number) => void;
   dynamicMode: boolean;
   onDynamicToggle: () => void;
+  onSave?: () => void;
+  saving?: boolean;
+  saved?: boolean;
+  filename?: string;
+  fileId?: string;
+  onRename?: (name: string) => void;
+  onBack?: () => void;
 }
 
 export default function Toolbar(props: ToolbarProps) {
+  const [editingName, setEditingName] = createSignal(false);
+  const [nameInput, setNameInput] = createSignal(props.filename || "Untitled");
+
   const handleSaveJSON = () => {
     const data = {
       states: machine.states,
@@ -58,7 +68,52 @@ export default function Toolbar(props: ToolbarProps) {
 
   return (
     <div class="flex items-center gap-3 px-4 py-2 bg-[#343a40] text-white border-b border-[#495057] flex-wrap">
-      <div class="text-lg font-bold tracking-wide whitespace-nowrap">TM Simulator</div>
+      <Show when={props.onBack}>
+        <button
+          class="px-2 py-1 bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-[13px] hover:bg-[#6c757d] whitespace-nowrap"
+          onClick={props.onBack}
+          title="Back to home"
+        >
+          ← Home
+        </button>
+      </Show>
+
+      <Show
+        when={editingName()}
+        fallback={
+          <button
+            class="text-sm font-medium text-white hover:text-[#adb5bd] px-2 py-1 rounded hover:bg-[#495057] whitespace-nowrap"
+            onClick={() => {
+              setNameInput(props.filename || "Untitled");
+              setEditingName(true);
+            }}
+            title="Click to rename"
+          >
+            {props.filename || "Untitled"}
+          </button>
+        }
+      >
+        <div class="flex items-center gap-1">
+          <input
+            class="w-40 px-2 py-1 border border-[#6c757d] rounded bg-[#495057] text-white text-sm outline-none focus:border-[#007bff]"
+            value={nameInput()}
+            onInput={(e) => setNameInput(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                props.onRename?.(nameInput());
+                setEditingName(false);
+              } else if (e.key === "Escape") {
+                setEditingName(false);
+              }
+            }}
+            onBlur={() => {
+              props.onRename?.(nameInput());
+              setEditingName(false);
+            }}
+            autofocus
+          />
+        </div>
+      </Show>
 
       <div class="flex items-center gap-2.5">
         <label class="flex items-center gap-1 text-xs text-[#adb5bd]">
@@ -115,6 +170,21 @@ export default function Toolbar(props: ToolbarProps) {
 
       <ComplexityDisplay complexity={props.complexity} />
       <div class="flex gap-2 ml-auto">
+        <Show when={props.onSave}>
+          <button
+            class={`px-3 py-[5px] border border-[#6c757d] rounded cursor-pointer text-[13px] transition-colors whitespace-nowrap ${
+              props.saving
+                ? "bg-[#6c757d] text-white cursor-wait"
+                : props.saved
+                ? "bg-[#28a745] border-[#28a745] text-white hover:bg-[#218838]"
+                : "bg-[#007bff] border-[#007bff] text-white hover:bg-[#0069d9]"
+            }`}
+            onClick={props.onSave}
+            disabled={props.saving}
+          >
+            {props.saving ? "Saving..." : props.saved ? "✓ Saved" : "💾 Save"}
+          </button>
+        </Show>
         <button class="px-3 py-[5px] bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-[13px] transition-colors whitespace-nowrap hover:bg-[#6c757d]" onClick={handleSaveJSON}>
           Save JSON
         </button>

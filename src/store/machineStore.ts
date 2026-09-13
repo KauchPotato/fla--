@@ -269,6 +269,21 @@ function removeTransition(id: string) {
   resync();
 }
 
+/** Apply saved diagram positions by label; positions are not part of the code text, so no resync */
+function applyStatePositions(positions: Map<string, { x: number; y: number }>) {
+  setMachine(
+    produce((m) => {
+      for (const s of m.states) {
+        const p = positions.get(s.label);
+        if (p) {
+          s.x = p.x;
+          s.y = p.y;
+        }
+      }
+    })
+  );
+}
+
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
@@ -285,5 +300,6 @@ export {
   addTransition,
   updateTransition,
   removeTransition,
+  applyStatePositions,
   generateId,
 };
