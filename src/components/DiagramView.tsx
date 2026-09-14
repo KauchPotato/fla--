@@ -1,7 +1,9 @@
 import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
 import { machine, addState, updateState, removeState, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
 import type { State, Transition } from "../engine/types";
+import { BLANK } from "../engine/types";
 import { formatTransitionLabel } from "../engine/tmUtils";
+import TransitionForm, { TransitionFormData } from "./TransitionForm";
 
 
 const STATE_RADIUS = 30;
@@ -144,6 +146,8 @@ export default function DiagramView(props: {
 
   const [editDialog, setEditDialog] = createSignal<{
     transitionId: string;
+    curr_state: string;
+    next_state: string;
     input: string[];
     output: string[];
     direction: string[];
@@ -353,16 +357,16 @@ export default function DiagramView(props: {
       const hitState = hitTestState(store.states, x, y);
       const allowSelfLoop = shiftHeld || e.shiftKey || (e as PointerEvent).pointerType === "touch";
       if (hitState && (hitState.id !== arrowSourceStateId || allowSelfLoop)) {
+        const tapeCount = machine.tapeCount;
         const newTrans: Transition = {
           id: generateId(),
           curr_state: arrowSourceStateId,
-          input: "_",
+          input: Array(tapeCount).fill(BLANK),
           next_state: hitState.id,
-          output: "_",
-          direction: "R",
+          output: Array(tapeCount).fill(BLANK),
+          direction: Array(tapeCount).fill("R"),
         };
         addTransition(newTrans);
-        
       }
     }
 
@@ -387,15 +391,44 @@ export default function DiagramView(props: {
     const dpr = window.devicePixelRatio || 1;
 
     // --- Camera interpolation for cinematic mode ---
-    if (props.dynamicMode && props.currentStateId) {
-      const activeState = store.states.find(s => s.id === props.currentStateId);
-      if (activeState && canvas) {
+    if (props.dynamicMode) {
+      let targetX: number | undefined;
+      let targetY: number | undefined;
+
+      if (props.activeTransitionId) {
+        // Pan to midpoint of active arrow
+        const trans = store.transitions.find(t => t.id === props.activeTransitionId);
+        if (trans) {
+          const from = store.states.find(s => s.id === trans.curr_state);
+          const to = store.states.find(s => s.id === trans.next_state);
+          if (from && to) {
+            targetX = (from.x + to.x) / 2;
+            targetY = (from.y + to.y) / 2;
+          } else if (from) {
+            targetX = from.x;
+            targetY = from.y;
+          }
+        }
+      } else if (props.currentStateId) {
+        // Pan to active state
+        const activeState = store.states.find(s => s.id === props.currentStateId);
+        if (activeState) {
+          targetX = activeState.x;
+          targetY = activeState.y;
+        }
+      }
+
+      if (targetX !== undefined && targetY !== undefined && canvas) {
         const cw = canvas.width / dpr;
         const ch = canvas.height / dpr;
         const targetZoom = 1.8;
         camTargetZoom = targetZoom;
-        camTargetOffsetX = cw / 2 - activeState.x * targetZoom;
-        camTargetOffsetY = ch / 2 - activeState.y * targetZoom;
+        camTargetOffsetX = cw / 2 - targetX * targetZoom;
+        camTargetOffsetY = ch / 2 - targetY * targetZoom;
+      } else {
+        camTargetZoom = 1;
+        camTargetOffsetX = 0;
+        camTargetOffsetY = 0;
       }
     } else {
       camTargetZoom = 1;
@@ -501,8 +534,7 @@ export default function DiagramView(props: {
         const arrowY = loopCY + loopR * Math.sin(arrowAngle);
         drawArrowhead(ctx, arrowX, arrowY, arrowAngle + Math.PI / 2, 10);
 
-        // Combined label for all transitions in this self-loop
-        const labels = transitions.map((t) => formatTransitionLabel(t, machine.tapeCount));
+        const labels = transitions.map((t) => formatTransitionLabel(t, store.tapeCount));
         ctx.font = "12px Arial";
         ctx.textAlign = "center";
         ctx.fillText(labels.join("; "), loopCX, loopCY - loopR - 5);
@@ -523,8 +555,7 @@ export default function DiagramView(props: {
         const arrowAngle = Math.atan2(end.y - start.y, end.x - start.x);
         drawArrowhead(ctx, end.x, end.y, arrowAngle, 10);
 
-        // Combined label for all transitions
-        const labels = transitions.map((t) => formatTransitionLabel(t, machine.tapeCount));
+        const labels = transitions.map((t) => formatTransitionLabel(t, store.tapeCount));
         const combinedLabel = labels.join("; ");
         
         ctx.font = "12px Arial";
@@ -733,10 +764,10 @@ export default function DiagramView(props: {
         addTransition({
           id: generateId(),
           curr_state: menu.targetId,
-          input: "_",
+          input: Array(machine.tapeCount).fill(BLANK),
           next_state: menu.targetId,
-          output: "_",
-          direction: "R",
+          output: Array(machine.tapeCount).fill(BLANK),
+          direction: Array(machine.tapeCount).fill("R"),
         });
       }
     }
@@ -751,6 +782,8 @@ export default function DiagramView(props: {
       if (trans) {
         setEditDialog({
           transitionId: trans.id,
+          curr_state: trans.curr_state,
+          next_state: trans.next_state,
           input: trans.input,
           output: trans.output,
           direction: trans.direction,
@@ -778,15 +811,16 @@ export default function DiagramView(props: {
     setRenameDialog(null);
   };
 
-  const handleSaveTransition = () => {
+  const handleSaveTransition = (data: TransitionFormData) => {
     const dialog = editDialog();
     if (dialog) {
       updateTransition(dialog.transitionId, {
-        input: dialog.input,
-        output: dialog.output,
-        direction: dialog.direction,
+        curr_state: data.curr_state,
+        input: data.input,
+        next_state: data.next_state,
+        output: data.output,
+        direction: data.direction,
       });
-      
     }
     setEditDialog(null);
   };
@@ -965,37 +999,18 @@ export default function DiagramView(props: {
             </button>
           </div>
           <div style={{ padding: "16px", cursor: "default" }}>
-            <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
-              Read:
-              <input
-                type="text"
-                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                value={editDialog()!.input.join(",")}
-                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value.split(",").map(s => s.trim()) })}
-              />
-            </label>
-            <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
-              Write:
-              <input
-                type="text"
-                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                value={editDialog()!.output.join(",")}
-                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value.split(",").map(s => s.trim()) })}
-              />
-            </label>
-            <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
-              Direction:
-              <input
-                type="text"
-                style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                value={editDialog()!.direction.join(",")}
-                onInput={(e) => setEditDialog({ ...editDialog()!, direction: e.currentTarget.value.split(",").map(s => s.trim()) })}
-              />
-            </label>
-            <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
-              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer", "text-shadow": "1px 1px 0 #000" }} onClick={handleSaveTransition}>Save</button>
-              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setEditDialog(null)}>Cancel</button>
-            </div>
+            <TransitionForm
+              tapeCount={machine.tapeCount}
+              states={machine.states}
+              initialFromId={editDialog()!.curr_state}
+              initialToId={editDialog()!.next_state}
+              initialInput={editDialog()!.input}
+              initialOutput={editDialog()!.output}
+              initialDirection={editDialog()!.direction}
+              submitLabel="Save"
+              onSubmit={handleSaveTransition}
+              onCancel={() => setEditDialog(null)}
+            />
           </div>
         </div>
       )}

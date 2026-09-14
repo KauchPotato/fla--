@@ -87,7 +87,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
               "line-height": 1.8,
             }}
           >
-            Run the machine or define test cases to see complexity analysis.
+            Define test cases in the TESTS tab to see complexity analysis.
           </div>
         }
       >

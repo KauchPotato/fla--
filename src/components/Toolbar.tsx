@@ -1,15 +1,14 @@
 import { Show, createSignal } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
 import type { ComplexityMetrics } from "../engine/simulator";
-import { machine, setTapeCount } from "../store/machineStore";
-import type { State, Transition } from "../engine/types";
-import { formatTransitionLabel, isMultiTapeVariant } from "../engine/tmUtils";
+import { machine, setVariant, setTapeCount } from "../store/machineStore";
+import type { State, Transition, Variant } from "../engine/types";
+import { isMultiTapeVariant } from "../engine/tmUtils";
+import { formatTransitionLabel } from "../engine/tmUtils";
 
 
 export interface ToolbarProps {
   complexity?: ComplexityMetrics | null;
-  variant: string;
-  onVariantChange: (v: string) => void;
   input: string;
   onInputChange: (v: string) => void;
   onPlay: () => void;
@@ -218,7 +217,7 @@ export default function Toolbar(props: ToolbarProps) {
         ctx.fillText(`I${r + 1}`, tableX + (idxColW + cellPadX) / 2, rowY + rowH / 2);
 
         // Rule cell
-        const ruleText = `${fromLabel}, ${formatTransitionLabel(trans, machine.tapeCount)}`;
+        const ruleText = `${fromLabel}, ${trans.input} \u2192 ${toLabel}, ${trans.output}, ${trans.direction}`;
         ctx.fillStyle = "#1a1a1a";
         ctx.font = "14px 'Times New Roman', Georgia, serif";
         ctx.textAlign = "left";
@@ -270,7 +269,7 @@ export default function Toolbar(props: ToolbarProps) {
         ctx.fillText(`I${leftCount + r + 1}`, rightTableX + (idxColW + cellPadX) / 2, rowY + rowH / 2);
 
         // Rule cell
-        const ruleText = `${fromLabel}, ${formatTransitionLabel(trans, machine.tapeCount)}`;
+        const ruleText = `${fromLabel}, ${trans.input} \u2192 ${toLabel}, ${trans.output}, ${trans.direction}`;
         ctx.fillStyle = "#1a1a1a";
         ctx.font = "14px 'Times New Roman', Georgia, serif";
         ctx.textAlign = "left";
@@ -353,45 +352,6 @@ export default function Toolbar(props: ToolbarProps) {
       </Show>
 
       <div class="flex items-center gap-2.5">
-        {/* Variant selector */}
-        <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
-          <span style={{ "white-space": "nowrap" }}>MODE</span>
-          <select
-            value={props.variant}
-            onChange={(e) => props.onVariantChange(e.currentTarget.value)}
-            style={{
-              ...inputStyle,
-              width: "auto",
-              "min-width": "120px",
-              cursor: "pointer",
-            }}
-          >
-            <option value="single-tape">SINGLE TAPE</option>
-            <option value="multi-tape">MULTI TAPE</option>
-            <option value="multi-step">MULTI STEP</option>
-            <option value="multi-tape-multi-step">MULTI TAPE+STEP</option>
-          </select>
-        </label>
-
-        {/* Tape count selector - only shown for multi-tape variants */}
-        <Show when={isMultiTapeVariant(machine.variant as any)}>
-          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
-            <span style={{ "white-space": "nowrap" }}>TAPES</span>
-            <input
-              type="number"
-              min={2}
-              max={10}
-              value={machine.tapeCount}
-              onInput={(e) => setTapeCount(Number(e.currentTarget.value))}
-              style={{
-                ...inputStyle,
-                width: "50px",
-                "text-align": "center",
-              }}
-            />
-          </label>
-        </Show>
-
         {/* Mode toggle */}
         <button
           style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none", "font-size": "8px", padding: "6px 10px" }}
@@ -448,7 +408,7 @@ export default function Toolbar(props: ToolbarProps) {
             <span style={{ "white-space": "nowrap" }}>SPD</span>
             <input
               class="h-1 cursor-pointer"
-              style={{ width: "60px", accent: darkBorder }}
+              style={{ width: "60px", "accent-color": darkBorder }}
               type="range"
               min={1}
               max={20}
@@ -486,6 +446,34 @@ export default function Toolbar(props: ToolbarProps) {
             RESULTS
           </button>
         )}
+
+        <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
+          <span style={{ "font-family": retroFont, "font-size": "8px", color: darkBorder }}>MODE</span>
+          <select
+            style={{ "font-family": retroFont, "font-size": "8px", padding: "4px 6px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", cursor: "pointer" }}
+            value={machine.variant}
+            onChange={(e) => setVariant(e.currentTarget.value as Variant)}
+          >
+            <option value="single-tape">SINGLE TAPE</option>
+            <option value="multi-tape">MULTI TAPE</option>
+            <option value="multi-step">MULTI STEP</option>
+            <option value="multi-tape-multi-step">MULTI TAPE+STEP</option>
+          </select>
+        </div>
+
+        <Show when={isMultiTapeVariant(machine.variant)}>
+          <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
+            <span style={{ "font-family": retroFont, "font-size": "8px", color: darkBorder }}>TAPES</span>
+            <input
+              type="number"
+              min={2}
+              max={10}
+              style={{ "font-family": retroFont, "font-size": "8px", width: "36px", padding: "4px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", "text-align": "center" }}
+              value={machine.tapeCount}
+              onInput={(e) => setTapeCount(Number(e.currentTarget.value))}
+            />
+          </div>
+        </Show>
       </div>
 
       <div style={{ width: "2px", height: "24px", "background-color": darkBorder, "flex-shrink": 0 }} />

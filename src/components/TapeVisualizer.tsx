@@ -1,5 +1,6 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import type { Configuration } from "../engine/types";
+import { machine } from "../store/machineStore";
 
 const retroFont = "'Press Start 2P', monospace";
 const darkBorder = "var(--dark-border, #4a3018)";
@@ -19,55 +20,42 @@ type TapeVisualizerProps = {
 
 export const TapeVisualizer = (props: TapeVisualizerProps) => {
   const [height, setHeight] = createSignal(MIN_HEIGHT);
-  let scrollRef: HTMLDivElement | undefined;
-  let resizing = false;
   let startY = 0;
-  let startHeight = 0;
-
-  const tapes = createMemo(() => {
-    if (!props.config) return [];
-    return props.config.tapes;
-  });
-
-  const stateLabel = createMemo(() => {
-    return props.currentState || props.config?.stateId || "q0";
-  });
+  let startHeight = MIN_HEIGHT;
 
   function onResizeStart(e: MouseEvent) {
     e.preventDefault();
-    resizing = true;
     startY = e.clientY;
     startHeight = height();
     document.body.style.cursor = "ns-resize";
     document.body.style.userSelect = "none";
-
     const onMove = (ev: MouseEvent) => {
-      if (!resizing) return;
       const delta = ev.clientY - startY;
       const newH = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, startHeight - delta));
       setHeight(newH);
     };
-
     const onUp = () => {
-      resizing = false;
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mouseup", onUp);
     };
-
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
   }
+
+  const tapes = () => props.config?.tapes ?? [];
+  const multiTape = () => tapes().length > 1;
 
   return (
     <div
       style={{
         "background-color": frameBg,
         border: `3px solid ${darkBorder}`,
-        padding: "8px 10px",
         "font-family": retroFont,
         "flex-shrink": 0,
+        display: "flex",
+        "flex-direction": "column",
       }}
     >
       {/* Header: State badge */}
@@ -76,9 +64,10 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           display: "flex",
           "align-items": "center",
           "justify-content": "space-between",
-          "margin-bottom": "6px",
+          padding: "8px 10px",
           "font-size": "10px",
           color: darkBorder,
+          "flex-shrink": 0,
         }}
       >
         <span style={{ "font-weight": "bold", "letter-spacing": "0.5px" }}>TAPE</span>
@@ -91,93 +80,87 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
             "letter-spacing": "0.5px",
           }}
         >
-          {stateLabel()}
+          {props.currentState || "q0"}
         </span>
       </div>
 
-      {/* Resize handle - top edge */}
-      <Show when={tapes().length > 0}>
-        <div
-          onMouseDown={onResizeStart}
-          style={{
-            height: "6px",
-            "margin-bottom": "4px",
-            "background-color": darkBorder,
-            cursor: "ns-resize",
-            "border-radius": "2px",
-            opacity: 0.6,
-            transition: "opacity 0.15s",
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.opacity = "1"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.opacity = "0.6"; }}
-        />
-      </Show>
+      {/* Resize handle (top edge) */}
+      <div
+        style={{
+          height: "6px",
+          "background-color": darkBorder,
+          cursor: "ns-resize",
+          "flex-shrink": 0,
+          opacity: 0.5,
+        }}
+        onMouseDown={onResizeStart}
+      />
 
-      <Show
-        when={tapes().length > 0}
-        fallback={
-          <div
-            style={{
-              "text-align": "center",
-              padding: "12px",
-              "font-size": "9px",
-              color: darkBorder,
-              opacity: 0.5,
-            }}
-          >
-            Run the machine to see tape contents
-          </div>
-        }
+      {/* Tapes container */}
+      <div
+        style={{
+          height: `${height()}px`,
+          "overflow-y": "auto",
+          "scrollbar-width": "none",
+          padding: "4px 10px 8px 10px",
+          display: "flex",
+          "flex-direction": "column",
+          gap: "6px",
+        }}
       >
-        <div
-          ref={scrollRef}
-          style={{
-            display: "flex",
-            "flex-direction": "column",
-            gap: "8px",
-            height: `${height()}px`,
-            "overflow-y": "auto",
-            "scrollbar-width": "none",
-            "-ms-overflow-style": "none",
-          }}
+        <style>{`div::-webkit-scrollbar { display: none; }`}</style>
+        <Show
+          when={tapes().length > 0}
+          fallback={
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                "align-items": "center",
+                "justify-content": "center",
+                "font-size": "10px",
+                color: darkBorder,
+                opacity: 0.5,
+              }}
+            >
+              Run the machine to see the tape
+            </div>
+          }
         >
-          <style>{`div::-webkit-scrollbar { display: none; }`}</style>
           <For each={tapes()}>
-            {(tape, tapeIndex) => {
-              const cells = createMemo(() => {
-                const raw = tape.content && tape.content.length > 0 ? tape.content : ["_"];
+            {(tape, i) => {
+              const cells = () => {
+                const raw = tape.content.length > 0 ? tape.content : ["_"];
                 const padded = [...raw];
                 while (padded.length < Math.max(15, tape.headIndex + 5)) {
                   padded.push("_");
                 }
                 return padded;
-              });
-
+              };
               return (
                 <div>
                   {/* Tape label for multi-tape */}
-                  <Show when={tapes().length > 1}>
+                  <Show when={multiTape()}>
                     <div
                       style={{
                         "font-size": "8px",
                         color: darkBorder,
-                        "margin-bottom": "3px",
-                        "font-weight": "bold",
+                        "margin-bottom": "2px",
+                        "letter-spacing": "0.5px",
                       }}
                     >
-                      TAPE {tapeIndex() + 1}
+                      TAPE {i() + 1}
                     </div>
                   </Show>
-
                   {/* Tape strip */}
                   <div
                     style={{
                       display: "flex",
                       gap: "3px",
                       "overflow-x": "auto",
-                      padding: "16px 6px 8px 6px",
+                      padding: "12px 4px 6px 4px",
                       "background-color": tapeStripBg,
-                      border: `3px solid ${darkBorder}`,
+                      border: `2px solid ${darkBorder}`,
                     }}
                   >
                     <For each={cells()}>
@@ -192,7 +175,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                                 "margin-bottom": "2px",
                                 opacity: isHead() ? 1 : 0,
                                 color: "#ffd700",
-                                "font-size": "16px",
+                                "font-size": "14px",
                                 "text-shadow": "1px 1px 0 #000",
                                 "line-height": "1",
                               }}
@@ -203,15 +186,15 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                             {/* Tape cell */}
                             <div
                               style={{
-                                "min-width": "44px",
-                                height: "46px",
+                                "min-width": "38px",
+                                height: "40px",
                                 display: "flex",
                                 "align-items": "center",
                                 "justify-content": "center",
                                 "font-family": retroFont,
-                                "font-size": "16px",
+                                "font-size": "14px",
                                 "font-weight": "bold",
-                                border: `3px solid ${darkBorder}`,
+                                border: `2px solid ${darkBorder}`,
                                 "background-color": isHead() ? activeRed : tapeCellBg,
                                 color: isHead() ? "white" : darkBorder,
                                 "text-shadow": isHead() ? "1px 1px 0 #000" : "none",
@@ -228,8 +211,8 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                             <span
                               style={{
                                 "font-family": retroFont,
-                                "font-size": "9px",
-                                "margin-top": "2px",
+                                "font-size": "8px",
+                                "margin-top": "1px",
                                 color: isHead() ? "#ffd700" : "rgba(248,234,208,0.4)",
                                 "font-weight": isHead() ? "bold" : "normal",
                               }}
@@ -245,8 +228,8 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
               );
             }}
           </For>
-        </div>
-      </Show>
+        </Show>
+      </div>
     </div>
   );
 };

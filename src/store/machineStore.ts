@@ -50,7 +50,7 @@ function sanitizeSymbol(s: string): string {
   return s;
 }
 
-/** Serialize current machine -> code text and update source */
+/** Serialize current machine → code text and update source */
 function resync() {
   const code = generateCode(
     [...machine.states],
@@ -64,7 +64,7 @@ function resync() {
   setParseError(null);
 }
 
-/** Parse code text -> update machine. Leaves machine untouched on error. */
+/** Parse code text → update machine. Leaves machine untouched on error. */
 function updateFromSource(text: string) {
   setSource(text);
 
@@ -122,7 +122,7 @@ function updateFromSource(text: string) {
       };
     });
 
-    // Map labels -> IDs for transitions
+    // Map labels → IDs for transitions
     const labelToId = new Map<string, string>();
     for (const s of newStates) {
       labelToId.set(s.label, s.id);
@@ -209,7 +209,11 @@ function updateFromSource(text: string) {
 // --- Mutation functions (all call resync) ---
 
 function addState(state: State) {
-  setMachine(produce((m) => { m.states.push(state); }));
+  setMachine(
+    produce((m) => {
+      m.states.push(state);
+    })
+  );
   resync();
 }
 
@@ -236,7 +240,11 @@ function removeState(id: string) {
 }
 
 function addTransition(transition: Transition) {
-  setMachine(produce((m) => { m.transitions.push(transition); }));
+  setMachine(
+    produce((m) => {
+      m.transitions.push(transition);
+    })
+  );
   resync();
 }
 
@@ -254,6 +262,63 @@ function removeTransition(id: string) {
   setMachine(
     produce((m) => {
       m.transitions = m.transitions.filter((t) => t.id !== id);
+    })
+  );
+  resync();
+}
+
+/** Apply saved diagram positions by label; positions are not part of the code text, so no resync */
+function applyStatePositions(positions: Map<string, { x: number; y: number }>) {
+  setMachine(
+    produce((m) => {
+      for (const s of m.states) {
+        const p = positions.get(s.label);
+        if (p) {
+          s.x = p.x;
+          s.y = p.y;
+        }
+      }
+    })
+  );
+}
+
+/** Load a complete machine snapshot directly (e.g. from a saved JSON file).
+ *  Sets the store atomically — positions, transitions, and all metadata are
+ *  preserved without going through the code-text roundtrip. */
+function loadMachine(data: {
+  states: State[];
+  transitions: Transition[];
+  inputAlphabet?: string[];
+  tapeAlphabet?: string[];
+  blank?: string;
+  variant?: string;
+  tapeCount?: number;
+}) {
+  const variant = normalizeVariant(data.variant || "single-tape");
+  const tapeCount = effectiveTapeCount(variant, data.tapeCount ?? 1);
+
+  setMachine(
+    produce((m) => {
+      m.states = data.states.map((s) => ({
+        id: s.id,
+        label: s.label,
+        x: typeof s.x === "number" ? s.x : 0,
+        y: typeof s.y === "number" ? s.y : 0,
+        isStart: s.isStart || false,
+        isAccept: s.isAccept || false,
+        isReject: s.isReject || false,
+      }));
+      m.transitions = data.transitions.map((t: any) => {
+        const input = Array.isArray(t.input) ? t.input : [t.input];
+        const output = Array.isArray(t.output) ? t.output : [t.output];
+        const direction = Array.isArray(t.direction) ? t.direction : [t.direction];
+        return normalizeTransition({ ...t, input, output, direction }, tapeCount);
+      });
+      m.inputAlphabet = data.inputAlphabet || [];
+      m.tapeAlphabet = data.tapeAlphabet || ["_"];
+      m.blank = data.blank || "_";
+      m.variant = variant;
+      m.tapeCount = tapeCount;
     })
   );
   resync();
@@ -292,69 +357,12 @@ function setTapeCount(tapeCount: number) {
   resync();
 }
 
-/** Apply saved diagram positions by label; positions are not part of the code text, so no resync */
-function applyStatePositions(positions: Map<string, { x: number; y: number }>) {
-  setMachine(
-    produce((m) => {
-      for (const s of m.states) {
-        const p = positions.get(s.label);
-        if (p) {
-          s.x = p.x;
-          s.y = p.y;
-        }
-      }
-    })
-  );
-}
-
-/** Load a complete machine snapshot directly (e.g. from a saved JSON file).
- *  Sets the store atomically -- positions, transitions, and all metadata are
- *  preserved without going through the code-text roundtrip. */
-function loadMachine(data: {
-  states: State[];
-  transitions: Transition[];
-  inputAlphabet?: string[];
-  tapeAlphabet?: string[];
-  blank?: string;
-  variant?: string;
-  tapeCount?: number;
-}) {
-  setMachine(
-    produce((m) => {
-      m.states = data.states.map((s) => ({
-        id: s.id,
-        label: s.label,
-        x: typeof s.x === "number" ? s.x : 0,
-        y: typeof s.y === "number" ? s.y : 0,
-        isStart: s.isStart || false,
-        isAccept: s.isAccept || false,
-        isReject: s.isReject || false,
-      }));
-      m.transitions = data.transitions.map((t) => ({
-        id: t.id,
-        curr_state: t.curr_state,
-        input: Array.isArray(t.input) ? t.input : [t.input],
-        next_state: t.next_state,
-        output: Array.isArray(t.output) ? t.output : [t.output],
-        direction: Array.isArray(t.direction) ? t.direction : [t.direction],
-      }));
-      m.inputAlphabet = data.inputAlphabet || [];
-      m.tapeAlphabet = data.tapeAlphabet || ["_"];
-      m.blank = data.blank || "_";
-      m.variant = normalizeVariant(data.variant || "single-tape");
-      m.tapeCount = data.tapeCount ?? 1;
-    })
-  );
-  resync();
-}
-
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
 export {
   machine,
-  setMachine,
   source,
   parseError,
   updateFromSource,
@@ -365,9 +373,9 @@ export {
   addTransition,
   updateTransition,
   removeTransition,
-  setVariant,
-  setTapeCount,
   applyStatePositions,
   loadMachine,
+  setVariant,
+  setTapeCount,
   generateId,
 };

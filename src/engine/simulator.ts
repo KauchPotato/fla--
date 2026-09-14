@@ -47,16 +47,18 @@ function writeSymbol(tape: Tape, write: string): Tape {
 
 function moveHead(tape: Tape, move: string): Tape {
   if (move !== "L" && move !== "R") {
-    // "S" or any invalid char = stay
-    return { content: tape.content.slice(), headIndex: tape.headIndex };
+    // S or any other character means stay
+    return tape;
   }
-  const cells = tape.content.slice();
-  let headIndex = tape.headIndex + (move === "L" ? -1 : 1);
-  if (headIndex < 0) {
+  const { cells, headIndex } = growToHead(tape);
+  let nextHead = headIndex;
+  if (move === "L") nextHead -= 1;
+  if (move === "R") nextHead += 1;
+  if (nextHead < 0) {
     cells.unshift(BLANK);
-    headIndex = 0;
+    nextHead = 0;
   }
-  return { content: cells, headIndex };
+  return { content: cells, headIndex: nextHead };
 }
 
 function applyMoveSequence(tape: Tape, write: string, moves: string): Tape {
@@ -65,6 +67,18 @@ function applyMoveSequence(tape: Tape, write: string, moves: string): Tape {
     result = moveHead(result, move);
   }
   return result;
+}
+
+function tapesEqual(a: Tape[], b: Tape[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].headIndex !== b[i].headIndex) return false;
+    if (a[i].content.length !== b[i].content.length) return false;
+    for (let j = 0; j < a[i].content.length; j++) {
+      if (a[i].content[j] !== b[i].content[j]) return false;
+    }
+  }
+  return true;
 }
 
 function inputTupleMatches(a: string[], b: string[]): boolean {
@@ -77,9 +91,8 @@ function inputTupleMatches(a: string[], b: string[]): boolean {
 
 /**
  * Returns every configuration reachable in one step. For a deterministic
- * machine this array has length 0 or 1; for a nondeterministic machine it
- * may have several -- the debugger, test runner, and computation-tree
- * explorer all call this same function.
+ * machine this array has length 0 or 1; for nondeterministic machines it
+ * may have several.
  */
 export function stepAll(
   machine: TuringMachine,
@@ -116,11 +129,12 @@ export function stepAll(
       step: config.step + 1,
       halted: false,
       accepted: !!state?.isAccept,
+      lastTransitionId: t.id,
     };
   });
 }
 
-/** Deterministic convenience wrapper -- takes the first available move. */
+/** Deterministic convenience wrapper — takes the first available move. */
 export function step(
   machine: TuringMachine,
   config: Configuration
@@ -182,7 +196,9 @@ export function run(
 ): RunResult {
   let config = initialConfiguration(machine, input);
   const configurations: Configuration[] = [config];
-  let maxTapeLength = Math.max(...config.tapes.map((t) => t.content.length));
+  let maxTapeLength = Math.max(
+    ...config.tapes.map((t) => t.content.length)
+  );
 
   while (!config.halted && config.step < maxSteps) {
     const next = step(machine, config);

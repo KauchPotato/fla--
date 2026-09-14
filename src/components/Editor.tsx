@@ -4,7 +4,7 @@ import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
 import { runTests } from "../engine/marker";
 import type { MarkerTestResult } from "../engine/marker";
-import { machine, setMachine, source, updateFromSource, loadMachine, setVariant } from "../store/machineStore";
+import { machine, source, updateFromSource, loadMachine } from "../store/machineStore";
 import { authClient } from "~/lib/auth-client";
 import { examples } from "~/lib/examples";
 import DiagramView from "./DiagramView";
@@ -59,7 +59,7 @@ function deserializeMachine(data: any) {
     inputAlphabet: data.inputAlphabet || [],
     tapeAlphabet: data.tapeAlphabet || ["_"],
     blank: data.blank || "_",
-    variant: data.variant || "single-tape",
+    variant: data.variant || "deterministic",
     tapeCount: data.tapeCount ?? 1,
   });
 }
@@ -101,6 +101,16 @@ export default function Editor() {
   let playConfigs: Configuration[] = [];
   let playIndex = 0;
   let stepPhase: "arrow" | "state" = "arrow";
+
+  // Auto-load palindrome example when switching to multi-tape variant
+  createEffect(() => {
+    const v = machine.variant;
+    if (v === "multi-tape" || v === "multi-tape-multi-step") {
+      if (examples["multitape-copy"]) {
+        deserializeMachine(examples["multitape-copy"]);
+      }
+    }
+  });
 
   function restorePendingSave(): boolean {
     let raw: string | null = null;
@@ -214,7 +224,9 @@ export default function Editor() {
 
   function transitionBetween(prev?: Configuration, cur?: Configuration): string | undefined {
     if (!prev || !cur) return undefined;
-    // Read symbols from all tapes in the previous configuration
+    // Use the transition ID recorded by the simulator if available
+    if (cur.lastTransitionId) return cur.lastTransitionId;
+    // Fallback: match by state pair and input symbols
     const readSymbols = prev.tapes.map((tape) => tape.content[tape.headIndex] ?? "_");
     const t = machine.transitions.find(
       (t) =>
@@ -637,15 +649,6 @@ export default function Editor() {
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
         complexity={complexity()}
-        variant={machine.variant}
-                        onVariantChange={(v) => {
-                          const variant = v as any;
-                          setVariant(variant);
-                          // Load multi-tape example when switching to multi-tape
-                          if ((variant === "multi-tape" || variant === "multi-tape-multi-step") && examples["multitape-copy"]) {
-                            deserializeMachine(examples["multitape-copy"]);
-                          }
-                        }}
         input={input()}
         onInputChange={setInput}
         onPlay={handlePlay}
