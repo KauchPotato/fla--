@@ -1,32 +1,33 @@
-# SolidStart
 
-Everything you need to build a Solid project, powered by [`solid-start`](https://start.solidjs.com);
+# How to install fla--
 
-## Creating a project
+## Installation Requirements
+This project runs on node versions >= 24.
+
+## Cloning the repo
 
 ```bash
-# create a new project in the current directory
-npm init solid@latest
-
-# create a new project in my-app
-npm init solid@latest my-app
+git clone https://sdp.ms.wits.ac.za/sudoers-2/fla-docs--.git
+cd fla-docs--
 ```
 
-## Developing
+## Installing dependencies
+The project uses better-auth, pg(postgres pooling) and other modules.
+run
+```bash
+npm i
+```
+to install all modules needed.
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
+## Running locally
+In order to run the site on localhost:
 ```bash
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
+The site will now be hosted on localhost:3000.
 
-## Building
+## Environment Variables
+The site will not run correctly without the correct credentials being present in a .env.local file. This will be provided elsewhere.
 
-Solid apps are built with Nitro _presets_, which optimise your project for deployment to different environments.
 
-By default, `npm run build` will generate a Node app under `.output` that you can run with `npm start`. To use a different preset, set it on the `nitro()` plugin in your `vite.config.ts`.
 
-## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)

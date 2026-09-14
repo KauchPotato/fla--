@@ -41,19 +41,25 @@ async function getLatestVersion(fileId: string) {
   return result.rows[0] ?? null;
 }
 
-// GET /api/files/:fileId — download the latest version's content
+// GET /api/files/:fileId — download the latest version's content.
+// Readable by any signed-in user (shared links); all writes stay owner-only.
 export async function GET(event) {
   const session = await auth.api.getSession({ headers: event.request.headers });
   if (!session) return new Response("Unauthorized", { status: 401 });
 
-  const file = await getOwnedFile(event.params.fileId, session.user.id);
+  const fileResult = await pool.query(
+    `SELECT * FROM user_files WHERE id = $1`,
+    [event.params.fileId]
+  );
+  const file = fileResult.rows[0];
   if (!file) return new Response("Not found", { status: 404 });
 
   const version = await getLatestVersion(file.id);
   if (!version) return new Response("Not found", { status: 404 });
 
+  // Bytes live under the owner's storage folder, not the reader's
   const upstream = await fetch(
-    `${FILE_SERVER_URL}/internal/${session.user.id}/${version.storage_path}`,
+    `${FILE_SERVER_URL}/internal/${file.user_id}/${version.storage_path}`,
     { headers: { "X-Internal-Key": INTERNAL_SECRET } }
   );
 
@@ -64,6 +70,7 @@ export async function GET(event) {
       "Content-Type": version.mime_type ?? "application/octet-stream",
       "Content-Disposition": `attachment; filename="${encodeURIComponent(file.filename)}"`,
       "X-Version-Number": String(version.version_number),
+      "X-Owned": String(file.user_id === session.user.id),
     },
   });
 }

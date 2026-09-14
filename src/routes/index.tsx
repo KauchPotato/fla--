@@ -1,5 +1,7 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
+import MachineThumbnail from "~/components/MachineThumbnail";
+import { examples } from "~/lib/examples";
 
 type FileRow = {
   id: string;
@@ -44,7 +46,7 @@ export default function Home() {
     session().data?.user?.email?.[0]?.toUpperCase() || "U";
 
   async function handleNewDocument() {
-    window.location.href = "/editor";
+    window.location.href = "/editor/blank";
   }
 
   return (
@@ -108,7 +110,7 @@ export default function Home() {
           when={isLoggedIn()}
           fallback={
             <button
-              onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+              onClick={() => (window.location.href = "/login?redirect=/")}
               class="pixel-btn btn-start"
               style={{ "font-size": "9px", padding: "8px 16px" }}
             >
@@ -186,62 +188,33 @@ export default function Home() {
               </span>
             </button>
 
-            {/* Template Cards - Turing Machine Specific */}
-            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
-              <div class="text-3xl">⚙️</div>
-              <span
-                class="text-center"
-                style={{
-                  color: "var(--dark-border)",
-                  "font-family": "'Press Start 2P', monospace",
-                  "font-size": "7px"
-                }}
-              >
-                STATE DIAGRAM
-              </span>
-            </div>
-
-            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
-              <div class="text-3xl">📊</div>
-              <span
-                class="text-center"
-                style={{
-                  color: "var(--dark-border)",
-                  "font-family": "'Press Start 2P', monospace",
-                  "font-size": "7px"
-                }}
-              >
-                TRANSITION TABLE
-              </span>
-            </div>
-
-            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
-              <div class="text-3xl">🔢</div>
-              <span
-                class="text-center"
-                style={{
-                  color: "var(--dark-border)",
-                  "font-family": "'Press Start 2P', monospace",
-                  "font-size": "7px"
-                }}
-              >
-                ALGORITHM SPEC
-              </span>
-            </div>
-
-            <div class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-2 opacity-60">
-              <div class="text-3xl">📜</div>
-              <span
-                class="text-center"
-                style={{
-                  color: "var(--dark-border)",
-                  "font-family": "'Press Start 2P', monospace",
-                  "font-size": "7px"
-                }}
-              >
-                TAPE CONFIG
-              </span>
-            </div>
+            {/* Template cards — one per JSON in src/examples/ */}
+            <For each={Object.entries(examples)}>
+              {([name, json]) => (
+                <a
+                  href={`/editor/${name}`}
+                  class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-4 hover:translate-y-[-2px] transition-transform"
+                  style={{ "background-color": "var(--panel-bg)", cursor: "pointer" }}
+                >
+                  <div
+                    class="w-full h-32 border-2 overflow-hidden flex"
+                    style={{ "background-color": "white", "border-color": "var(--dark-border)" }}
+                  >
+                    <MachineThumbnail machine={json} />
+                  </div>
+                  <span
+                    class="text-center"
+                    style={{
+                      color: "var(--dark-border)",
+                      "font-family": "'Press Start 2P', monospace",
+                      "font-size": "8px"
+                    }}
+                  >
+                    {name}
+                  </span>
+                </a>
+              )}
+            </For>
           </div>
         </div>
 
@@ -362,16 +335,9 @@ export default function Home() {
                                 "font-size": "11px"
                               }}
                             >
-                              {file.filename}
+
                             </p>
-                            <div
-                              class="w-full space-y-1 text-xs opacity-50"
-                              style={{ "font-size": "9px", color: "var(--dark-border)" }}
-                            >
-                              <div>Document content...</div>
-                              <div>Preview text here</div>
-                              <div>More content...</div>
-                            </div>
+                            <MachineThumbnail fileId={file.id} />
                           </div>
                           {/* Document Info */}
                           <div class="p-3">
@@ -425,7 +391,7 @@ export default function Home() {
                 Sign in to view, save, and create machines.
               </p>
               <button
-                onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+                onClick={() => (window.location.href = "/login?redirect=/")}
                 class="pixel-btn btn-start"
                 style={{ "font-size": "10px", padding: "12px 24px" }}
               >

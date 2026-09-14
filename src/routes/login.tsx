@@ -3,6 +3,15 @@ import type { Component } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import "~/pages/authPage.css";
 
+function getRedirectTarget(): string {
+  const raw = new URLSearchParams(window.location.search).get("redirect") || "/";
+  // Reject protocol-relative URLs and self-redirects to avoid open redirects and reload loops
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/login")) {
+    return "/";
+  }
+  return raw;
+}
+
 const LoginPage: Component = () => {
   const [error, setError] = createSignal("");
   const [processing, setProcessing] = createSignal(false);
@@ -10,7 +19,7 @@ const LoginPage: Component = () => {
   onMount(async () => {
     const { data } = await authClient.getSession();
     if (data?.user) {
-      window.location.href = "/";
+      window.location.href = getRedirectTarget();
     }
   });
 
@@ -20,7 +29,7 @@ const LoginPage: Component = () => {
     try {
       await authClient.signIn.social({
         provider: "github",
-        callbackURL: "/editor",
+        callbackURL: getRedirectTarget(),
       });
     } catch (err: any) {
       setError(err.message || "Failed to authenticate with GitHub");
@@ -34,7 +43,7 @@ const LoginPage: Component = () => {
     try {
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/editor",
+        callbackURL: getRedirectTarget(),
       });
     } catch (err: any) {
       setError(err.message || "Failed to authenticate with Google");
