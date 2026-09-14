@@ -13,36 +13,23 @@ const btnBlue = "var(--btn-blue, #376ec0)";
 
 interface ComplexityPanelProps {
   testCases: TestCase[];
-  singleInput: string;
 }
 
 export function ComplexityPanel(props: ComplexityPanelProps) {
   const results = createMemo<TestResultData[]>(() => {
+    const cases = props.testCases;
+    if (cases.length === 0) return [];
+
     const engineMachine = toEngineMachine();
 
-    // If test cases exist, use them
-    if (props.testCases.length > 0) {
-      return props.testCases.map((tc) => {
-        const res = run(engineMachine, tc.input);
-        return {
-          input: tc.input,
-          n: tc.input.length,
-          complexity: res.complexity,
-        };
-      });
-    }
-
-    // Otherwise, use the single input
-    const input = props.singleInput;
-    if (!input && !engineMachine.states.length) return [];
-    const res = run(engineMachine, input || "");
-    return [
-      {
-        input: input || "\u03B5",
-        n: input.length,
+    return cases.map((tc) => {
+      const res = run(engineMachine, tc.input);
+      return {
+        input: tc.input,
+        n: tc.input.length,
         complexity: res.complexity,
-      },
-    ];
+      };
+    });
   });
 
   return (
@@ -70,7 +57,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
       </div>
 
       <Show
-        when={results().length > 0}
+        when={props.testCases.length > 0}
         fallback={
           <div
             style={{
@@ -87,7 +74,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
               "line-height": 1.8,
             }}
           >
-            Run the machine or define test cases to see complexity analysis.
+            Define test cases in the TESTS tab to see complexity analysis.
           </div>
         }
       >

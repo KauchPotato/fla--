@@ -1,15 +1,8 @@
 import { createStore, produce } from "solid-js/store";
 import { createSignal } from "solid-js";
-import type { State, Transition, Variant } from "../engine/types";
-import { BLANK } from "../engine/types";
+import type { State, Transition } from "../engine/types";
 import turingParser from "../engine/parser";
 import { generateCode } from "./codegen";
-import {
-  isValidMoveSequence,
-  normalizeTransition,
-  normalizeVariant,
-  isMultiTapeVariant,
-} from "../engine/tmUtils";
 
 export interface MachineData {
   states: State[];
@@ -17,7 +10,7 @@ export interface MachineData {
   inputAlphabet: string[];
   tapeAlphabet: string[];
   blank: string;
-  variant: Variant;
+  variant: string;
   tapeCount: number;
 }
 
@@ -27,21 +20,21 @@ const defaultMachine: MachineData = {
   inputAlphabet: [],
   tapeAlphabet: ["_", "0", "1"],
   blank: "_",
-  variant: "single-tape",
+  variant: "deterministic",
   tapeCount: 1,
 };
 
 // --- Store ---
 const [machine, setMachine] = createStore<MachineData>(defaultMachine);
 
+// Source text lives in the store (like the shared version)
 const [source, setSource] = createSignal<string>("");
 const [parseError, setParseError] = createSignal<string | null>(null);
 
 // --- Helpers ---
 
-function effectiveTapeCount(variant: Variant, tapeCount: number): number {
-  if (isMultiTapeVariant(variant)) return Math.max(2, tapeCount);
-  return 1;
+function isValidMove(v: string): v is "L" | "R" {
+  return v === "L" || v === "R";
 }
 
 function sanitizeSymbol(s: string): string {
@@ -50,21 +43,19 @@ function sanitizeSymbol(s: string): string {
   return s;
 }
 
-/** Serialize current machine -> code text and update source */
+/** Serialize current machine → code text and update source */
 function resync() {
   const code = generateCode(
     [...machine.states],
     [...machine.transitions],
     [...machine.inputAlphabet],
-    machine.blank,
-    machine.variant,
-    machine.tapeCount
+    machine.blank
   );
   setSource(code);
   setParseError(null);
 }
 
-/** Parse code text -> update machine. Leaves machine untouched on error. */
+/** Parse code text → update machine. Leaves machine untouched on error. */
 function updateFromSource(text: string) {
   setSource(text);
 
@@ -83,8 +74,35 @@ function updateFromSource(text: string) {
     const tm = result.TM;
     const errors: string[] = [];
 
-    const variant = normalizeVariant(tm.variant || "single-tape");
-    const tapeCount = effectiveTapeCount(variant, tm.tapeCount || 1);
+    // WORKAROUND: The parser overwrites transitions on each makeTransitions call.
+    // Extract ALL transition lines from the code and parse them manually.
+    const allTransitions: any[] = [];
+    const lines = text.split(";").map(l => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      const match = line.match(/makeTransitions\((.+)\)/i);
+      if (match && match[1]) {
+        // Parse each transition: e.g. "q0/0->q1/0/R"
+        const parts = match[1].split(",");
+        for (const part of parts) {
+          const trimmed = part.trim();
+          if (!trimmed.includes("->")) continue;
+          const [curr, next] = trimmed.split("->");
+          const [q0, s0] = curr.split("/");
+          const [q1, s1, dir] = next.split("/");
+          if (q0 && s0 && q1 && s1 && dir) {
+            allTransitions.push({
+              curr_state: q0.trim(),
+              input: s0.trim(),
+              next_state: q1.trim(),
+              output: s1.trim(),
+              direction: dir.trim(),
+            });
+          }
+        }
+      }
+    }
+    // Override the parser's transitions with our complete list
+    tm.transitions = allTransitions;
 
     // Preserve positions of existing states by label
     const posMap = new Map<string, { x: number; y: number }>();
@@ -122,7 +140,7 @@ function updateFromSource(text: string) {
       };
     });
 
-    // Map labels -> IDs for transitions
+    // Map labels → IDs for transitions
     const labelToId = new Map<string, string>();
     for (const s of newStates) {
       labelToId.set(s.label, s.id);
@@ -140,32 +158,23 @@ function updateFromSource(text: string) {
         continue;
       }
 
-      const normalized = normalizeTransition(t, tapeCount);
-
-      // Sanitize symbols to single characters
-      for (let i = 0; i < tapeCount; i++) {
-        normalized.input[i] = sanitizeSymbol(normalized.input[i]);
-        normalized.output[i] = sanitizeSymbol(normalized.output[i]);
-      }
-
-      // Validate move sequences
-      for (let i = 0; i < tapeCount; i++) {
-        if (!isValidMoveSequence(normalized.direction[i])) {
-          normalized.direction[i] = "S";
-        }
-      }
+      const sanitizedInput = sanitizeSymbol(t.input);
+      const sanitizedOutput = sanitizeSymbol(t.output);
+      const direction = isValidMove(t.direction) ? t.direction : "R";
 
       if (
         validIds.has(currId) &&
         validIds.has(nextId) &&
-        normalized.input.every((s) => s.length <= 1) &&
-        normalized.output.every((s) => s.length <= 1)
+        sanitizedInput.length <= 1 &&
+        sanitizedOutput.length <= 1
       ) {
         newTransitions.push({
-          ...normalized,
           id: String(newTransitions.length),
           curr_state: currId,
+          input: sanitizedInput,
           next_state: nextId,
+          output: sanitizedOutput,
+          direction,
         });
       } else {
         skipped++;
@@ -191,8 +200,8 @@ function updateFromSource(text: string) {
         m.inputAlphabet = tm.inputAlphabet || [];
         m.tapeAlphabet = tm.tapeAlphabet || ["_"];
         m.blank = (tm as any).blank || "_";
-        m.variant = variant;
-        m.tapeCount = tapeCount;
+        m.variant = "deterministic";
+        m.tapeCount = 1;
       })
     );
 
@@ -203,6 +212,7 @@ function updateFromSource(text: string) {
     }
   } catch (err) {
     setParseError("Parse error. Keep editing or fix syntax.");
+    // Machine stays untouched — last valid state preserved
   }
 }
 
@@ -259,39 +269,6 @@ function removeTransition(id: string) {
   resync();
 }
 
-function setVariant(variant: Variant) {
-  setMachine(
-    produce((m) => {
-      m.variant = variant;
-      const newTapeCount = effectiveTapeCount(variant, m.tapeCount);
-      if (newTapeCount !== m.tapeCount) {
-        m.tapeCount = newTapeCount;
-        m.transitions = m.transitions.map((t) =>
-          normalizeTransition(t, newTapeCount)
-        );
-      }
-    })
-  );
-  resync();
-}
-
-function setTapeCount(tapeCount: number) {
-  const newTapeCount = isMultiTapeVariant(machine.variant)
-    ? Math.max(2, tapeCount)
-    : 1;
-  if (newTapeCount === machine.tapeCount) return;
-
-  setMachine(
-    produce((m) => {
-      m.tapeCount = newTapeCount;
-      m.transitions = m.transitions.map((t) =>
-        normalizeTransition(t, newTapeCount)
-      );
-    })
-  );
-  resync();
-}
-
 /** Apply saved diagram positions by label; positions are not part of the code text, so no resync */
 function applyStatePositions(positions: Map<string, { x: number; y: number }>) {
   setMachine(
@@ -308,7 +285,7 @@ function applyStatePositions(positions: Map<string, { x: number; y: number }>) {
 }
 
 /** Load a complete machine snapshot directly (e.g. from a saved JSON file).
- *  Sets the store atomically -- positions, transitions, and all metadata are
+ *  Sets the store atomically — positions, transitions, and all metadata are
  *  preserved without going through the code-text roundtrip. */
 function loadMachine(data: {
   states: State[];
@@ -333,15 +310,15 @@ function loadMachine(data: {
       m.transitions = data.transitions.map((t) => ({
         id: t.id,
         curr_state: t.curr_state,
-        input: Array.isArray(t.input) ? t.input : [t.input],
+        input: t.input,
         next_state: t.next_state,
-        output: Array.isArray(t.output) ? t.output : [t.output],
-        direction: Array.isArray(t.direction) ? t.direction : [t.direction],
+        output: t.output,
+        direction: t.direction,
       }));
       m.inputAlphabet = data.inputAlphabet || [];
       m.tapeAlphabet = data.tapeAlphabet || ["_"];
       m.blank = data.blank || "_";
-      m.variant = normalizeVariant(data.variant || "single-tape");
+      m.variant = data.variant || "deterministic";
       m.tapeCount = data.tapeCount ?? 1;
     })
   );
@@ -354,7 +331,6 @@ function generateId(): string {
 
 export {
   machine,
-  setMachine,
   source,
   parseError,
   updateFromSource,
@@ -365,8 +341,6 @@ export {
   addTransition,
   updateTransition,
   removeTransition,
-  setVariant,
-  setTapeCount,
   applyStatePositions,
   loadMachine,
   generateId,
