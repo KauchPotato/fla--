@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, onMount, createEffect } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
-import { initialConfiguration, step, run } from "../engine/simulator";
+import { initialConfiguration, step, run, type ComplexityMetrics } from "../engine/simulator";
 import { machine, source, updateFromSource, applyStatePositions } from "../store/machineStore";
 import { generateCode } from "../store/codegen";
 import { authClient } from "~/lib/auth-client";
@@ -9,10 +9,11 @@ import { examples } from "~/lib/examples";
 import DiagramView from "./DiagramView";
 import CodeEditor from "./CodeEditor";
 import Toolbar from "./Toolbar";
+import { TapeVisualizer } from "./TapeVisualizer";
 
 const PENDING_SAVE_KEY = "fla-pending-machine";
 
-/** Adapt our store's MachineData to the engine's TuringMachine interface */
+/** Adapt store MachineData to engine TuringMachine interface */
 function toEngineMachine(): TuringMachine {
   return {
     states: machine.states.map((s) => ({
@@ -58,7 +59,6 @@ function deserializeMachine(data: any) {
 
   if (code) {
     updateFromSource(code);
-    // Positions aren't carried by the code text, so re-apply them from the saved JSON
     const positions = new Map<string, { x: number; y: number }>(
       data.states
         .filter((s: any) => typeof s.x === "number" && typeof s.y === "number")
@@ -71,6 +71,7 @@ function deserializeMachine(data: any) {
 export default function Editor() {
   const params = useParams<{ fileId?: string; name?: string }>();
   const session = authClient.useSession();
+  const [complexity, setComplexity] = createSignal<ComplexityMetrics | null>(null);
   const [input, setInput] = createSignal("1011");
   const [config, setConfig] = createSignal<Configuration | undefined>(undefined);
   const [speed, setSpeed] = createSignal(6);
@@ -116,7 +117,6 @@ export default function Editor() {
     } catch {
       samePath = false;
     }
-    // An entry for a different pathname belongs to that page; leave it there.
     if (!samePath) return false;
 
     localStorage.removeItem(PENDING_SAVE_KEY);
@@ -125,11 +125,9 @@ export default function Editor() {
     return true;
   }
 
-  // Load file if fileId is present
   onMount(async () => {
     if (restorePendingSave()) return;
 
-    // Example/template mode: load bundled JSON; fileId stays unset so saving forks it into the user's account
     if (params.name) {
       const data = examples[params.name];
       if (data) {
@@ -147,11 +145,9 @@ export default function Editor() {
           const name = res.headers.get("Content-Disposition")?.match(/filename="(.+)"/)?.[1];
           if (name) setFilename(decodeURIComponent(name).replace(/\.json$/, ""));
 
-          // Someone else's file: view it here, but saving forks it into this account
           const owned = res.headers.get("X-Owned") !== "false";
           if (!owned) setFileId(undefined);
 
-          // Try to parse as JSON first (our saved format)
           try {
             const data = JSON.parse(text);
             if (data.states && data.transitions) {
@@ -160,10 +156,9 @@ export default function Editor() {
               return;
             }
           } catch {
-            // Not JSON, treat as raw code
+            // Treat as raw code
           }
 
-          // Fall back to raw code text
           updateFromSource(text);
           if (owned) setSaved(true);
         }
@@ -173,9 +168,7 @@ export default function Editor() {
     }
   });
 
-  // Track when source changes (mark as dirty)
   createEffect(() => {
-    // Access source() to subscribe to changes
     const _ = source();
     if (fileId()) {
       setDirty(true);
@@ -246,6 +239,7 @@ export default function Editor() {
     }
     const engineMachine = toEngineMachine();
     const result = run(engineMachine, input());
+    setComplexity(result.complexity);
     if (result.configurations.length <= 1) {
       setConfig(result.configurations[0]);
       setActiveStateId(result.configurations[0].stateId);
@@ -334,6 +328,7 @@ export default function Editor() {
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
+        complexity={complexity()}
         input={input()}
         onInputChange={setInput}
         onPlay={handlePlay}
@@ -353,13 +348,30 @@ export default function Editor() {
         onBack={handleBack}
       />
       <div class="flex flex-1 overflow-hidden">
-        <div class="overflow-hidden flex-[3] p-2">
-          <DiagramView
-            currentStateId={config()?.stateId}
-            activeTransitionId={activeTransitionId()}
-            dynamicMode={dynamicMode()}
+        {/* Left Column: Diagram + Tape */}
+        <div class="overflow-hidden flex-[3] p-2 flex flex-col gap-2">
+          <div class="flex-1 min-h-0 relative">
+            <DiagramView
+              currentStateId={config()?.stateId}
+              activeTransitionId={activeTransitionId()}
+              dynamicMode={dynamicMode()}
+            />
+          </div>
+
+          <TapeVisualizer
+            content={config()?.tapes[0]?.content ?? input().split("")}
+            headIndex={config()?.tapes[0]?.headIndex ?? 0}
+            currentState={
+              machine.states.find((s) => s.id === config()?.stateId)?.label ??
+              config()?.stateId ??
+              "q0"
+            }
+            stepCount={config()?.step ?? 0}
+            spaceCount={config()?.tapes[0]?.content.length ?? input().length}
           />
         </div>
+
+        {/* Right Column: Code Editor */}
         <div class="overflow-hidden flex-[2] p-2 border-l border-[#ddd]">
           <CodeEditor />
         </div>

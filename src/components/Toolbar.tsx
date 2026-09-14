@@ -1,8 +1,10 @@
 import { Show, createSignal } from "solid-js";
+import { ComplexityDisplay } from "./ComplexityDisplay";
+import type { ComplexityMetrics } from "../engine/simulator";
 import { machine } from "../store/machineStore";
 
-
 export interface ToolbarProps {
+  complexity?: ComplexityMetrics | null;
   input: string;
   onInputChange: (v: string) => void;
   onPlay: () => void;
@@ -166,6 +168,7 @@ export default function Toolbar(props: ToolbarProps) {
 
       <div class="w-px h-6 bg-[#6c757d] shrink-0" />
 
+      <ComplexityDisplay complexity={props.complexity} />
       <div class="flex gap-2 ml-auto">
         <Show when={props.onSave}>
           <button

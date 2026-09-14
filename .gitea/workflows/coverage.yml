@@ -1,0 +1,48 @@
+name: Code Coverage
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run Coverage Report
+        run: npx vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=html
+
+      - name: Render Visual Coverage Summary
+        if: always()
+        run: |
+          TOTAL_LINES=$(node -p "require('./coverage/coverage-summary.json').total.lines.pct")
+          TOTAL_BRANCHES=$(node -p "require('./coverage/coverage-summary.json').total.branches.pct")
+          TOTAL_FUNCS=$(node -p "require('./coverage/coverage-summary.json').total.functions.pct")
+
+          echo ""
+          echo "========================================"
+          echo "       📊 TEST COVERAGE SUMMARY         "
+          echo "========================================"
+          echo " Lines     : ${TOTAL_LINES}%"
+          echo " Branches  : ${TOTAL_BRANCHES}%"
+          echo " Functions : ${TOTAL_FUNCS}%"
+          echo "========================================"
+          echo ""
+
+      - name: Upload HTML Coverage Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: coverage-report
+          path: coverage/
