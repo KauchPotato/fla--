@@ -1,3 +1,6 @@
+import type { Variant } from "./types";
+import { parseSymbolOrTuple } from "./tmUtils";
+
 type State = {
     id: string;
     label: string;
@@ -12,20 +15,20 @@ type State = {
 type Transition = {
     id: string;
     curr_state: string;
-    input: string;
+    input: string[];
     next_state: string;
-    output: string;
-    direction: string;
+    output: string[];
+    direction: string[];
 };
 
 export default function turingParser(rawCode: string) {
     let inputAlpha: string[] = [];
     let tapeAlpha: string[] = [];
     let tapeBlank: string = "";
-    let variant: string = "";
+    let variant: Variant = "single-tape";
     let tapecount = 1;
     let states: State[] = [];
-    let transitions:Transition[] = [];
+    let transitions: Transition[] = [];
 
     let hasAlpha = false;
     let hasBlank = false;
@@ -62,6 +65,10 @@ export default function turingParser(rawCode: string) {
                     // ensure only 1 arg
                     tapeBlank = args[0];
                     hasBlank = true;
+                } else if (func.toLowerCase() == "setvariant") {
+                    variant = args[0] as Variant;
+                } else if (func.toLowerCase() == "settapecount") {
+                    tapecount = parseInt(args[0], 10) || 1;
                 } else if (func.toLowerCase() == "makestates") {
                     states = makeStates(args);
                     hasStates = true;
@@ -81,7 +88,8 @@ export default function turingParser(rawCode: string) {
                     hasHalt = true;
                 } else if (func.toLowerCase() == "maketransitions") {
                     transitions = makeTransitions(
-                        args
+                        args,
+                        tapecount
                     );
                     hasAlpha = true;
                 }
@@ -93,7 +101,9 @@ export default function turingParser(rawCode: string) {
     inputAlpha,
     tapeAlpha,
     tapeBlank,
-    transitions
+    transitions,
+    variant,
+    tapecount
 );
 }
 
@@ -162,51 +172,66 @@ function makeStates(args: string[]) {
 }
 
 function setAccept(arg: string, states: State[]) {
-    let state = states.find(state => state.label === arg);
-    state.isAccept = true;
+    const state = states.find(state => state.label === arg);
+    if (state) state.isAccept = true;
 
     return states;
 }
 
 function setReject(arg: string, states: State[]) {
-    let state = states.find(state => state.label === arg);
-    state.isReject = true;
+    const state = states.find(state => state.label === arg);
+    if (state) state.isReject = true;
 
     return states;
 }
 
 function setInit(arg: string, states: State[]) {
-    let state = states.find(state => state.label === arg);
-    state.isStart = true;
+    const state = states.find(state => state.label === arg);
+    if (state) state.isStart = true;
 
     return states;
 }
 
 function setHalt(arg: string, states: State[]) {
-    let state = states.find(state => state.label === arg);
-    state.isHalt = true;
+    const state = states.find(state => state.label === arg);
+    if (state) state.isHalt = true;
 
     return states;
 }
 
-function makeTransitions(args: string[]): Transition[] {
+function makeTransitions(args: string[], tapeCount: number): Transition[] {
     let transitions: Transition[] = [];
-    let i=0;
+    let i = 0;
     for (const arg of args.map((a) => a.trim())) {
         const [curr, next] = arg.split("->");
 
-        const [q0, s0] = curr.split("/");
-        const [q1, s1, dir] = next.split("/");
+        // Parse curr: "q0/symbol" or "q0/(sym1,sym2)" for multi-tape
+        const slashIdx = curr.indexOf("/");
+        const q0 = curr.substring(0, slashIdx);
+        const inputStr = curr.substring(slashIdx + 1);
+        const input = parseSymbolOrTuple(inputStr);
 
-        // add validation to check if q0,q1 are valid, s0 and s1 are valid
-        
+        // Parse next: "q1/symbol/dir" or "q1/(sym1,sym2)/(dir1,dir2)"
+        const parts = next.split("/");
+        const q1 = parts[0];
+        const output = parseSymbolOrTuple(parts[1] || "_");
+        const direction = parseSymbolOrTuple(parts[2] || "S");
+
+        // Ensure arrays match tapeCount
+        while (input.length < tapeCount) input.push("_");
+        while (output.length < tapeCount) output.push("_");
+        while (direction.length < tapeCount) direction.push("S");
+        if (input.length > tapeCount) input.length = tapeCount;
+        if (output.length > tapeCount) output.length = tapeCount;
+        if (direction.length > tapeCount) direction.length = tapeCount;
+
         transitions.push({
             id: i.toString(),
             curr_state: q0,
-            input: s0,
+            input,
             next_state: q1,
-            output: s1,
-            direction: dir
+            output,
+            direction
         });
         i++;
     }
@@ -219,7 +244,9 @@ function assembleTM(
     inputAlpha: string[],
     tapeAlpha: string[],
     tapeBlank: string,
-    transitions: Transition[]
+    transitions: Transition[],
+    variant: Variant,
+    tapecount: number
 ) {
     return {
         TM: {
@@ -227,7 +254,9 @@ function assembleTM(
             transitions: transitions,
             inputAlphabet: inputAlpha,
             tapeAlphabet: tapeAlpha,
-            blank: tapeBlank
+            blank: tapeBlank,
+            variant: variant,
+            tapeCount: tapecount
         }
     };
 }

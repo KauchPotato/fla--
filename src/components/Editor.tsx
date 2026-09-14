@@ -4,7 +4,7 @@ import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
 import { runTests } from "../engine/marker";
 import type { MarkerTestResult } from "../engine/marker";
-import { machine, source, updateFromSource, loadMachine } from "../store/machineStore";
+import { machine, setMachine, source, updateFromSource, loadMachine, setVariant } from "../store/machineStore";
 import { authClient } from "~/lib/auth-client";
 import { examples } from "~/lib/examples";
 import DiagramView from "./DiagramView";
@@ -59,7 +59,7 @@ function deserializeMachine(data: any) {
     inputAlphabet: data.inputAlphabet || [],
     tapeAlphabet: data.tapeAlphabet || ["_"],
     blank: data.blank || "_",
-    variant: data.variant || "deterministic",
+    variant: data.variant || "single-tape",
     tapeCount: data.tapeCount ?? 1,
   });
 }
@@ -214,10 +214,14 @@ export default function Editor() {
 
   function transitionBetween(prev?: Configuration, cur?: Configuration): string | undefined {
     if (!prev || !cur) return undefined;
-    const tape = prev.tapes[0];
-    const symbol = tape.content[tape.headIndex] ?? "_";
+    // Read symbols from all tapes in the previous configuration
+    const readSymbols = prev.tapes.map((tape) => tape.content[tape.headIndex] ?? "_");
     const t = machine.transitions.find(
-      (t) => t.curr_state === prev.stateId && t.input === symbol && t.next_state === cur.stateId
+      (t) =>
+        t.curr_state === prev.stateId &&
+        t.next_state === cur.stateId &&
+        t.input.length === readSymbols.length &&
+        t.input.every((sym, i) => sym === readSymbols[i])
     );
     return t?.id;
   }
@@ -633,6 +637,15 @@ export default function Editor() {
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
         complexity={complexity()}
+        variant={machine.variant}
+                        onVariantChange={(v) => {
+                          const variant = v as any;
+                          setVariant(variant);
+                          // Load multi-tape example when switching to multi-tape
+                          if ((variant === "multi-tape" || variant === "multi-tape-multi-step") && examples["multitape-copy"]) {
+                            deserializeMachine(examples["multitape-copy"]);
+                          }
+                        }}
         input={input()}
         onInputChange={setInput}
         onPlay={handlePlay}
@@ -669,8 +682,7 @@ export default function Editor() {
             />
           </div>
           <TapeVisualizer
-            content={config()?.tapes[0]?.content ?? input().split("")}
-            headIndex={config()?.tapes[0]?.headIndex ?? 0}
+            config={config()}
             currentState={
               machine.states.find((s) => s.id === config()?.stateId)?.label ??
               config()?.stateId ??
@@ -702,6 +714,7 @@ export default function Editor() {
             onRunTests={handleRunAllTests}
             testResults={markerResults()}
             hasResults={testResults() !== undefined}
+            singleInput={input()}
           />
         </div>
       </div>

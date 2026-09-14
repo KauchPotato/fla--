@@ -1,6 +1,7 @@
 import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
 import { machine, addState, updateState, removeState, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
 import type { State, Transition } from "../engine/types";
+import { formatTransitionLabel } from "../engine/tmUtils";
 
 
 const STATE_RADIUS = 30;
@@ -143,9 +144,9 @@ export default function DiagramView(props: {
 
   const [editDialog, setEditDialog] = createSignal<{
     transitionId: string;
-    input: string;
-    output: string;
-    direction: "L" | "R";
+    input: string[];
+    output: string[];
+    direction: string[];
   } | null>(null);
 
   const [renameDialog, setRenameDialog] = createSignal<{
@@ -501,7 +502,7 @@ export default function DiagramView(props: {
         drawArrowhead(ctx, arrowX, arrowY, arrowAngle + Math.PI / 2, 10);
 
         // Combined label for all transitions in this self-loop
-        const labels = transitions.map((t) => `${t.input},${t.output},${t.direction}`);
+        const labels = transitions.map((t) => formatTransitionLabel(t, machine.tapeCount));
         ctx.font = "12px Arial";
         ctx.textAlign = "center";
         ctx.fillText(labels.join("; "), loopCX, loopCY - loopR - 5);
@@ -523,7 +524,7 @@ export default function DiagramView(props: {
         drawArrowhead(ctx, end.x, end.y, arrowAngle, 10);
 
         // Combined label for all transitions
-        const labels = transitions.map((t) => `${t.input},${t.output},${t.direction}`);
+        const labels = transitions.map((t) => formatTransitionLabel(t, machine.tapeCount));
         const combinedLabel = labels.join("; ");
         
         ctx.font = "12px Arial";
@@ -969,8 +970,8 @@ export default function DiagramView(props: {
               <input
                 type="text"
                 style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                value={editDialog()!.input}
-                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
+                value={editDialog()!.input.join(",")}
+                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value.split(",").map(s => s.trim()) })}
               />
             </label>
             <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
@@ -978,22 +979,18 @@ export default function DiagramView(props: {
               <input
                 type="text"
                 style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                value={editDialog()!.output}
-                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
+                value={editDialog()!.output.join(",")}
+                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value.split(",").map(s => s.trim()) })}
               />
             </label>
             <label style={{ display: "block", "margin-bottom": "12px", "font-size": "8px", color: "var(--dark-border, #4a3018)" }}>
               Direction:
-              <select
+              <input
+                type="text"
                 style={{ display: "block", width: "100%", padding: "8px", "margin-top": "6px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
-                value={editDialog()!.direction}
-                onChange={(e) =>
-                  setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
-                }
-              >
-                <option value="R">R</option>
-                <option value="L">L</option>
-              </select>
+                value={editDialog()!.direction.join(",")}
+                onInput={(e) => setEditDialog({ ...editDialog()!, direction: e.currentTarget.value.split(",").map(s => s.trim()) })}
+              />
             </label>
             <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
               <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer", "text-shadow": "1px 1px 0 #000" }} onClick={handleSaveTransition}>Save</button>

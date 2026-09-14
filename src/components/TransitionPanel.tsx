@@ -1,6 +1,6 @@
 import { For, createEffect, createSignal } from "solid-js";
 import { machine, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
-import type { Move } from "../engine/types";
+import { formatTransitionLabel } from "../engine/tmUtils";
 
 const retroFont = "'Press Start 2P', monospace";
 const darkBorder = "var(--dark-border, #4a3018)";
@@ -22,20 +22,22 @@ const inputStyle: Record<string, string> = {
   width: "100%",
 };
 
-const MOVES: { value: Move; label: string }[] = [
+const MOVES = [
   { value: "L", label: "L" },
   { value: "R", label: "R" },
+  { value: "S", label: "S" },
 ];
 
 export default function TransitionPanel() {
   const states = () => machine.states;
   const transitions = () => machine.transitions;
+  const tapeCount = () => machine.tapeCount;
 
   const [fromId, setFromId] = createSignal("");
   const [toId, setToId] = createSignal("");
   const [readSym, setReadSym] = createSignal("");
   const [writeSym, setWriteSym] = createSignal("");
-  const [moveDir, setMoveDir] = createSignal<Move>("R");
+  const [moveDir, setMoveDir] = createSignal("R");
   const [editingId, setEditingId] = createSignal<string | null>(null);
 
   createEffect(() => {
@@ -60,22 +62,33 @@ export default function TransitionPanel() {
     setEditingId(t.id);
     setFromId(t.curr_state);
     setToId(t.next_state);
-    setReadSym(t.input);
-    setWriteSym(t.output);
-    setMoveDir(t.direction);
+    // For single-tape, just use first element; for multi-tape, join with comma
+    setReadSym(t.input.join(","));
+    setWriteSym(t.output.join(","));
+    setMoveDir(t.direction.join(","));
   }
 
   function submit(e: Event) {
     e.preventDefault();
     const from = fromId();
     const to = toId();
-    const r = readSym().trim() || "_";
-    const w = writeSym().trim() || "_";
+    // Parse comma-separated values for multi-tape support
+    const r = readSym().split(",").map(s => s.trim() || "_");
+    const w = writeSym().split(",").map(s => s.trim() || "_");
+    const d = moveDir().split(",").map(s => s.trim() || "R");
     if (!from || !to) return;
+
+    // Ensure arrays match tapeCount
+    while (r.length < tapeCount()) r.push("_");
+    while (w.length < tapeCount()) w.push("_");
+    while (d.length < tapeCount()) d.push("S");
+    if (r.length > tapeCount()) r.length = tapeCount();
+    if (w.length > tapeCount()) w.length = tapeCount();
+    if (d.length > tapeCount()) d.length = tapeCount();
 
     const editing = editingId();
     if (editing) {
-      updateTransition(editing, { curr_state: from, input: r, next_state: to, output: w, direction: moveDir() });
+      updateTransition(editing, { curr_state: from, input: r, next_state: to, output: w, direction: d });
     } else {
       addTransition({
         id: generateId(),
@@ -83,7 +96,7 @@ export default function TransitionPanel() {
         input: r,
         next_state: to,
         output: w,
-        direction: moveDir(),
+        direction: d,
       });
     }
     resetForm();
@@ -134,7 +147,7 @@ export default function TransitionPanel() {
               value={readSym()}
               onInput={(e) => setReadSym(e.currentTarget.value)}
               placeholder="_"
-              maxLength={3}
+              maxLength={7}
               spellcheck={false}
               style={{ ...inputStyle, "text-align": "center" }}
             />
@@ -154,7 +167,7 @@ export default function TransitionPanel() {
               value={writeSym()}
               onInput={(e) => setWriteSym(e.currentTarget.value)}
               placeholder="_"
-              maxLength={3}
+              maxLength={7}
               spellcheck={false}
               style={{ ...inputStyle, "text-align": "center" }}
             />
@@ -164,9 +177,14 @@ export default function TransitionPanel() {
         <div class="flex gap-2 items-end">
           <label class="flex flex-col gap-1 flex-1" style={{ "font-size": "8px", color: darkBorder }}>
             <span>MOVE</span>
-            <select value={moveDir()} onInput={(e) => setMoveDir(e.currentTarget.value as Move)} style={inputStyle}>
-              <For each={MOVES}>{(m) => <option value={m.value}>{m.label}</option>}</For>
-            </select>
+            <input
+              value={moveDir()}
+              onInput={(e) => setMoveDir(e.currentTarget.value)}
+              placeholder="R"
+              maxLength={7}
+              spellcheck={false}
+              style={{ ...inputStyle, "text-align": "center" }}
+            />
           </label>
           <div class="flex gap-1 items-end">
             <button
@@ -258,7 +276,7 @@ export default function TransitionPanel() {
                     padding: "2px 6px",
                   }}
                 >
-                  {t.input}/{t.output},{t.direction}
+                  {formatTransitionLabel(t, tapeCount())}
                 </span>
               </button>
               <button

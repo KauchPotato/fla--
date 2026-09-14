@@ -1,0 +1,42 @@
+{
+  "states": [
+    { "id": "0", "label": "qcopy", "x": 100, "y": 200, "isStart": true, "isAccept": false, "isReject": false },
+    { "id": "1", "label": "qrewind", "x": 280, "y": 200, "isStart": false, "isAccept": false, "isReject": false },
+    { "id": "2", "label": "qadjust", "x": 280, "y": 100, "isStart": false, "isAccept": false, "isReject": false },
+    { "id": "3", "label": "qcompare", "x": 460, "y": 200, "isStart": false, "isAccept": false, "isReject": false },
+    { "id": "4", "label": "qaccept", "x": 640, "y": 120, "isStart": false, "isAccept": true, "isReject": false },
+    { "id": "5", "label": "qreject", "x": 640, "y": 280, "isStart": false, "isAccept": false, "isReject": true }
+  ],
+  "transitions": [
+    { "id": "0", "curr_state": "0", "input": ["0", "_"], "next_state": "0", "output": ["0", "0"], "direction": ["R", "R"] },
+    { "id": "1", "curr_state": "0", "input": ["1", "_"], "next_state": "0", "output": ["1", "1"], "direction": ["R", "R"] },
+    { "id": "2", "curr_state": "0", "input": ["_", "_"], "next_state": "1", "output": ["_", "_"], "direction": ["L", "S"] },
+
+    { "id": "3", "curr_state": "1", "input": ["0", "0"], "next_state": "1", "output": ["0", "0"], "direction": ["L", "S"] },
+    { "id": "4", "curr_state": "1", "input": ["0", "1"], "next_state": "1", "output": ["0", "1"], "direction": ["L", "S"] },
+    { "id": "5", "curr_state": "1", "input": ["0", "_"], "next_state": "1", "output": ["0", "_"], "direction": ["L", "S"] },
+    { "id": "6", "curr_state": "1", "input": ["1", "0"], "next_state": "1", "output": ["1", "0"], "direction": ["L", "S"] },
+    { "id": "7", "curr_state": "1", "input": ["1", "1"], "next_state": "1", "output": ["1", "1"], "direction": ["L", "S"] },
+    { "id": "8", "curr_state": "1", "input": ["1", "_"], "next_state": "1", "output": ["1", "_"], "direction": ["L", "S"] },
+    { "id": "9", "curr_state": "1", "input": ["_", "0"], "next_state": "2", "output": ["_", "0"], "direction": ["S", "L"] },
+    { "id": "10", "curr_state": "1", "input": ["_", "1"], "next_state": "2", "output": ["_", "1"], "direction": ["S", "L"] },
+    { "id": "11", "curr_state": "1", "input": ["_", "_"], "next_state": "2", "output": ["_", "_"], "direction": ["S", "L"] },
+
+    { "id": "12", "curr_state": "2", "input": ["_", "0"], "next_state": "3", "output": ["_", "0"], "direction": ["R", "L"] },
+    { "id": "13", "curr_state": "2", "input": ["_", "1"], "next_state": "3", "output": ["_", "1"], "direction": ["R", "L"] },
+    { "id": "14", "curr_state": "2", "input": ["_", "_"], "next_state": "3", "output": ["_", "_"], "direction": ["R", "L"] },
+
+    { "id": "15", "curr_state": "3", "input": ["0", "0"], "next_state": "3", "output": ["0", "0"], "direction": ["R", "L"] },
+    { "id": "16", "curr_state": "3", "input": ["1", "1"], "next_state": "3", "output": ["1", "1"], "direction": ["R", "L"] },
+    { "id": "17", "curr_state": "3", "input": ["0", "1"], "next_state": "5", "output": ["0", "1"], "direction": ["S", "S"] },
+    { "id": "18", "curr_state": "3", "input": ["1", "0"], "next_state": "5", "output": ["1", "0"], "direction": ["S", "S"] },
+    { "id": "19", "curr_state": "3", "input": ["_", "_"], "next_state": "4", "output": ["_", "_"], "direction": ["S", "S"] },
+    { "id": "20", "curr_state": "3", "input": ["0", "_"], "next_state": "4", "output": ["0", "_"], "direction": ["S", "S"] },
+    { "id": "21", "curr_state": "3", "input": ["1", "_"], "next_state": "4", "output": ["1", "_"], "direction": ["S", "S"] }
+  ],
+  "inputAlphabet": ["0", "1"],
+  "tapeAlphabet": ["_", "0", "1"],
+  "blank": "_",
+  "variant": "multi-tape",
+  "tapeCount": 2
+}

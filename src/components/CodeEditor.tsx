@@ -13,6 +13,7 @@ export interface CodeEditorProps {
   onRunTests: () => void;
   testResults?: MarkerTestResult[];
   hasResults: boolean;
+  singleInput: string;
 }
 
 export default function CodeEditor(props: CodeEditorProps) {
@@ -148,7 +149,7 @@ export default function CodeEditor(props: CodeEditorProps) {
           </div>
 
           <div class="w-full h-1/4 overflow-hidden flex flex-col">
-            <ComplexityPanel testCases={props.testCases} />
+            <ComplexityPanel testCases={props.testCases} singleInput={props.singleInput} />
           </div>
         </div>
       </div>
