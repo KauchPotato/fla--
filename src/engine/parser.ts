@@ -141,7 +141,7 @@ function parseSymbolOrTuple(value: string): string[] {
     return trimmed
       .slice(1, -1)
       .split(",")
-      .map((s) => s.trim());
+      .map((s) => s.trim() || BLANK);
   }
   return [trimmed];
 }
@@ -203,7 +203,7 @@ function assembleTM(
 export default function turingParser(rawCode: string) {
   let inputAlpha: string[] = [];
   let tapeAlpha: string[] = [];
-  let tapeBlank: string = "";
+  let tapeBlank: string = BLANK;
   let variant: Variant = "single-tape";
   let tapeCount = 1;
   let states: State[] = [];
@@ -239,7 +239,7 @@ export default function turingParser(rawCode: string) {
           inputAlpha = setAlpha(args);
           hasAlpha = true;
         } else if (func.toLowerCase() == "setblank") {
-          tapeBlank = args[0] ?? "";
+          tapeBlank = args[0]?.trim() || BLANK;
           hasBlank = true;
         } else if (func.toLowerCase() == "makestates") {
           states = makeStates(args);
