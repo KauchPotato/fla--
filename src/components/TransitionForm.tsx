@@ -3,6 +3,41 @@ import type { State } from "../engine/types";
 import { BLANK } from "../engine/types";
 import { isValidMoveSequence } from "../engine/tmUtils";
 
+const retroFont = "'Press Start 2P', monospace";
+const darkBorder = "var(--dark-border, #4a3018)";
+const panelBg = "var(--panel-bg, #f5e8c9)";
+const frameBg = "var(--frame-bg, #e3d3b5)";
+const btnGreen = "var(--btn-green, #4d9a38)";
+
+const inputStyle = {
+  "font-family": retroFont,
+  "font-size": "8px",
+  padding: "5px 6px",
+  border: `2px solid ${darkBorder}`,
+  "background-color": "white",
+  color: darkBorder,
+  "text-align": "center" as const,
+  outline: "none",
+  width: "100%",
+  "box-sizing": "border-box" as const,
+};
+
+const selectStyle = {
+  ...inputStyle,
+  cursor: "pointer",
+};
+
+const labelStyle = {
+  "font-family": retroFont,
+  "font-size": "7px",
+  color: darkBorder,
+  opacity: 0.7,
+  "text-transform": "uppercase" as const,
+  "letter-spacing": "0.5px",
+  "margin-bottom": "2px",
+  display: "block",
+};
+
 export interface TransitionFormData {
   curr_state: string;
   next_state: string;
@@ -35,22 +70,13 @@ export default function TransitionForm(props: TransitionFormProps) {
   function resetArrays() {
     const count = Math.max(1, props.tapeCount);
     setInput(
-      Array.from(
-        { length: count },
-        (_, i) => props.initialInput?.[i] ?? BLANK
-      )
+      Array.from({ length: count }, (_, i) => props.initialInput?.[i] ?? BLANK)
     );
     setOutput(
-      Array.from(
-        { length: count },
-        (_, i) => props.initialOutput?.[i] ?? BLANK
-      )
+      Array.from({ length: count }, (_, i) => props.initialOutput?.[i] ?? BLANK)
     );
     setDirection(
-      Array.from(
-        { length: count },
-        (_, i) => props.initialDirection?.[i] ?? "S"
-      )
+      Array.from({ length: count }, (_, i) => props.initialDirection?.[i] ?? "S")
     );
   }
 
@@ -66,7 +92,6 @@ export default function TransitionForm(props: TransitionFormProps) {
   });
 
   createEffect(() => {
-    // Reset form whenever the initial transition or tape count changes
     setFromId(props.initialFromId ?? "");
     setToId(props.initialToId ?? "");
     resetArrays();
@@ -106,9 +131,7 @@ export default function TransitionForm(props: TransitionFormProps) {
     const dir = direction();
     for (let i = 0; i < dir.length; i++) {
       if (!isValidMoveSequence(dir[i])) {
-        setError(
-          `Tape ${i + 1} move sequence must only contain L, R, or S.`
-        );
+        setError(`Tape ${i + 1} move must only contain L, R, or S.`);
         return;
       }
     }
@@ -124,102 +147,139 @@ export default function TransitionForm(props: TransitionFormProps) {
   }
 
   return (
-    <form class="flex flex-col gap-2" onSubmit={handleSubmit}>
-      <div class="flex gap-2 items-end">
-        <label class="flex flex-col gap-0.5 flex-1">
-          <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">
-            From
-          </span>
+    <form
+      onSubmit={handleSubmit}
+      style={{
+        display: "flex",
+        "flex-direction": "column",
+        gap: "6px",
+        "font-family": retroFont,
+      }}
+    >
+      {/* From / To row */}
+      <div style={{ display: "flex", gap: "6px" }}>
+        <div style={{ flex: 1 }}>
+          <label style={labelStyle}>FROM</label>
           <select
             value={fromId()}
             onInput={(e) => setFromId(e.currentTarget.value)}
-            class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]"
+            style={selectStyle}
           >
             <For each={props.states}>
               {(s) => <option value={s.id}>{s.label}</option>}
             </For>
           </select>
-        </label>
-        <label class="flex flex-col gap-0.5 flex-1">
-          <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">
-            To
-          </span>
+        </div>
+        <div style={{ flex: 1 }}>
+          <label style={labelStyle}>TO</label>
           <select
             value={toId()}
             onInput={(e) => setToId(e.currentTarget.value)}
-            class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]"
+            style={selectStyle}
           >
             <For each={props.states}>
               {(s) => <option value={s.id}>{s.label}</option>}
             </For>
           </select>
-        </label>
+        </div>
       </div>
 
+      {/* Per-tape read/write/move rows */}
       <For each={Array.from({ length: Math.max(1, props.tapeCount) })}>
         {(_, i) => (
-          <div class="flex gap-2 items-end">
-            <label class="flex flex-col gap-0.5 flex-1">
-              <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">
-                Read {props.tapeCount > 1 ? `(tape ${i() + 1})` : ""}
-              </span>
+          <div style={{ display: "flex", gap: "6px" }}>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>
+                READ {props.tapeCount > 1 ? `${i() + 1}` : ""}
+              </label>
               <input
                 value={input()[i()] ?? BLANK}
                 onInput={(e) => updateInput(i(), e.currentTarget.value)}
                 placeholder="_"
                 maxLength={3}
                 spellcheck={false}
-                class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors text-center font-mono focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]"
+                style={inputStyle}
               />
-            </label>
-            <label class="flex flex-col gap-0.5 flex-1">
-              <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">
-                Write {props.tapeCount > 1 ? `(tape ${i() + 1})` : ""}
-              </span>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>
+                WRITE {props.tapeCount > 1 ? `${i() + 1}` : ""}
+              </label>
               <input
                 value={output()[i()] ?? BLANK}
                 onInput={(e) => updateOutput(i(), e.currentTarget.value)}
                 placeholder="_"
                 maxLength={3}
                 spellcheck={false}
-                class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors text-center font-mono focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]"
+                style={inputStyle}
               />
-            </label>
-            <label class="flex flex-col gap-0.5 flex-1">
-              <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">
-                Move {props.tapeCount > 1 ? `(tape ${i() + 1})` : ""}
-              </span>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>
+                MOVE {props.tapeCount > 1 ? `${i() + 1}` : ""}
+              </label>
               <input
                 value={direction()[i()] ?? "S"}
                 onInput={(e) => updateDirection(i(), e.currentTarget.value)}
                 placeholder="L/R/S"
                 maxLength={10}
                 spellcheck={false}
-                class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors text-center font-mono focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]"
+                style={inputStyle}
               />
-            </label>
+            </div>
           </div>
         )}
       </For>
 
+      {/* Error */}
       {error() && (
-        <p class="text-[12px] text-[#d32f2f]">{error()}</p>
+        <div
+          style={{
+            "font-size": "7px",
+            color: "var(--btn-red, #d32f2f)",
+            padding: "4px 6px",
+            border: `2px solid var(--btn-red, #d32f2f)`,
+            "background-color": "rgba(211,47,47,0.08)",
+          }}
+        >
+          {error()}
+        </div>
       )}
 
-      <div class="flex gap-1.5 items-end pb-px">
+      {/* Buttons */}
+      <div style={{ display: "flex", gap: "6px", "padding-top": "2px" }}>
         <button
           type="submit"
-          class="px-3.5 py-1.5 border border-[#007bff] rounded text-[13px] cursor-pointer bg-[#007bff] text-white transition-colors whitespace-nowrap hover:bg-[#0069d9]"
+          style={{
+            "font-family": retroFont,
+            "font-size": "8px",
+            color: "white",
+            padding: "6px 12px",
+            border: `3px solid ${darkBorder}`,
+            "box-shadow": `0 3px 0 ${darkBorder}`,
+            "background-color": btnGreen,
+            cursor: "pointer",
+            "text-shadow": "1px 1px 0 #000",
+          }}
         >
           {props.submitLabel}
         </button>
         {props.onCancel && (
           <button
             type="button"
-            class="px-3.5 py-1.5 border border-[#ced4da] rounded text-[13px] cursor-pointer bg-white text-[#495057] transition-colors whitespace-nowrap hover:bg-[#e9ecef]"
+            style={{
+              "font-family": retroFont,
+              "font-size": "8px",
+              color: darkBorder,
+              padding: "6px 12px",
+              border: `3px solid ${darkBorder}`,
+              "box-shadow": `0 3px 0 ${darkBorder}`,
+              "background-color": frameBg,
+              cursor: "pointer",
+            }}
             onClick={props.onCancel}
           >
-            Cancel
+            CANCEL
           </button>
         )}
       </div>

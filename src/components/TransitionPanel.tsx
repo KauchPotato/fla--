@@ -9,6 +9,13 @@ import {
 import TransitionForm, { TransitionFormData } from "./TransitionForm";
 import { formatTransitionLabel } from "../engine/tmUtils";
 
+const retroFont = "'Press Start 2P', monospace";
+const darkBorder = "var(--dark-border, #4a3018)";
+const panelBg = "var(--panel-bg, #f5e8c9)";
+const frameBg = "var(--frame-bg, #e3d3b5)";
+const btnGreen = "var(--btn-green, #4d9a38)";
+const btnBlue = "var(--btn-blue, #376ec0)";
+
 export default function TransitionPanel() {
   const states = () => machine.states;
   const transitions = () => machine.transitions;
@@ -57,15 +64,44 @@ export default function TransitionPanel() {
     transitions().find((t) => t.id === editingId());
 
   return (
-    <div class="flex flex-col h-full overflow-hidden bg-white border border-[#ddd] rounded">
-      <div class="px-3 py-2 bg-[#f1f3f5] border-b border-[#ddd] text-sm font-semibold text-[#495057] flex justify-between items-center">
-        <span>Transitions</span>
-        <span class="font-normal text-[11px] text-[#868e96]">
-          {"from \u2192 to \u00b7 read / write / move"}
+    <div
+      style={{
+        display: "flex",
+        "flex-direction": "column",
+        height: "100%",
+        overflow: "hidden",
+        "background-color": panelBg,
+        "font-family": retroFont,
+      }}
+    >
+      {/* Title bar */}
+      <div
+        style={{
+          "background-color": darkBorder,
+          color: panelBg,
+          padding: "6px 10px",
+          "font-size": "10px",
+          "letter-spacing": "1px",
+          display: "flex",
+          "justify-content": "space-between",
+          "align-items": "center",
+          "flex-shrink": 0,
+        }}
+      >
+        <span>TRANSITIONS</span>
+        <span style={{ "font-size": "8px", opacity: 0.6 }}>
+          read / write / move
         </span>
       </div>
 
-      <div class="px-3 py-2.5 border-b border-[#eee]">
+      {/* Form area */}
+      <div
+        style={{
+          padding: "8px",
+          "border-bottom": `3px solid ${darkBorder}`,
+          "flex-shrink": 0,
+        }}
+      >
         <TransitionForm
           tapeCount={machine.tapeCount}
           states={states()}
@@ -74,57 +110,119 @@ export default function TransitionPanel() {
           initialInput={editingTransition()?.input}
           initialOutput={editingTransition()?.output}
           initialDirection={editingTransition()?.direction}
-          submitLabel={editingId() ? "Update" : "Add"}
+          submitLabel={editingId() ? "UPDATE" : "ADD"}
           onSubmit={handleSubmit}
           onCancel={editingId() ? resetForm : undefined}
         />
       </div>
 
-      <ul class="flex-1 overflow-y-auto list-none m-0 p-0">
+      {/* Transition list */}
+      <div
+        style={{
+          flex: 1,
+          "min-height": 0,
+          "overflow-y": "auto",
+          "scrollbar-width": "thin",
+          "scrollbar-color": `${darkBorder} ${frameBg}`,
+        }}
+      >
         <For
           each={transitions()}
           fallback={
-            <li class="px-4 py-6 text-center text-[#adb5bd] text-[13px] leading-relaxed">
-              {
-                "No transitions yet \u2014 add one above, or long-press a state in the diagram and drag to another."
-              }
-            </li>
+            <div
+              style={{
+                padding: "16px",
+                "text-align": "center",
+                "font-size": "8px",
+                color: darkBorder,
+                opacity: 0.5,
+                "line-height": 1.8,
+              }}
+            >
+              No transitions yet. Add one above, or drag between states in the
+              diagram.
+            </div>
           }
         >
-          {(t) => (
-            <li
-              class={`flex items-center border-b border-[#f1f3f5] transition-colors hover:bg-[#f8f9fa] ${
-                t.id === editingId()
-                  ? "bg-[#e7f1ff] border-l-[3px] border-l-[#007bff]"
-                  : ""
-              }`}
-            >
-              <button
-                class="flex-1 flex justify-between items-center px-3 py-2 border-none bg-none cursor-pointer text-left text-[13px] text-[#333]"
+          {(t) => {
+            const isEditing = () => t.id === editingId();
+            return (
+              <div
+                style={{
+                  display: "flex",
+                  "align-items": "center",
+                  padding: "6px 8px",
+                  "border-bottom": `1px solid rgba(74,48,24,0.15)`,
+                  "background-color": isEditing() ? frameBg : "transparent",
+                  "border-left": isEditing()
+                    ? `3px solid ${btnBlue}`
+                    : "3px solid transparent",
+                  cursor: "pointer",
+                  gap: "6px",
+                }}
                 onClick={() => loadForEdit(t.id)}
-                title="Click to edit"
               >
-                <span class="font-semibold text-[#495057]">
-                  {states().find((s) => s.id === t.curr_state)?.label ?? "?"}{" "}
-                  <span class="text-[#007bff] mx-0.5">{"\u2192"}</span>{" "}
+                {/* From -> To */}
+                <span
+                  style={{
+                    "font-size": "8px",
+                    "font-weight": "bold",
+                    color: darkBorder,
+                    "white-space": "nowrap",
+                  }}
+                >
+                  {states().find((s) => s.id === t.curr_state)?.label ?? "?"}
+                  <span style={{ color: btnBlue, margin: "0 3px" }}>
+                    {"\u2192"}
+                  </span>
                   {states().find((s) => s.id === t.next_state)?.label ?? "?"}
                 </span>
-                <span class="font-mono text-xs text-[#868e96] bg-[#f1f3f5] px-1.5 py-0.5 rounded-sm">
+
+                {/* Transition label */}
+                <span
+                  style={{
+                    "font-size": "7px",
+                    "font-family": "monospace",
+                    color: darkBorder,
+                    opacity: 0.7,
+                    "background-color": frameBg,
+                    padding: "2px 4px",
+                    overflow: "hidden",
+                    "text-overflow": "ellipsis",
+                    "white-space": "nowrap",
+                    flex: 1,
+                  }}
+                >
                   {formatTransitionLabel(t, machine.tapeCount)}
                 </span>
-              </button>
-              <button
-                class="px-2.5 py-1 border-none bg-none cursor-pointer text-[#adb5bd] text-lg leading-none transition-colors hover:text-[#d32f2f]"
-                onClick={() => remove(t.id)}
-                title="Delete"
-                aria-label="Delete transition"
-              >
-                {"\u00d7"}
-              </button>
-            </li>
-          )}
+
+                {/* Delete button */}
+                <button
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: darkBorder,
+                    opacity: 0.3,
+                    cursor: "pointer",
+                    "font-size": "14px",
+                    "line-height": 1,
+                    padding: "0 2px",
+                    "font-family": retroFont,
+                    "flex-shrink": 0,
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    remove(t.id);
+                  }}
+                  title="Delete"
+                >
+                  {"\u00d7"}
+                </button>
+              </div>
+            );
+          }}
         </For>
-      </ul>
+      </div>
     </div>
   );
 }
