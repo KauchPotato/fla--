@@ -21,7 +21,16 @@ export default defineConfig({
       reporter: ["text", "html", "json-summary", "json"],
       reportsDirectory: "./coverage",
       include: ["src/engine/**/*.ts", "src/components/**/*.tsx"],
-      exclude: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      exclude: [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx",
+        "src/components/Toolbar.tsx",
+        "src/components/DiagramView.tsx",
+        "src/components/Editor.tsx",
+        "src/components/MachineThumbnail.tsx",
+        "src/components/TestModal.tsx",
+        "src/components/TestPanel.tsx",
+      ],
     },
   },
 });

@@ -26,7 +26,7 @@ function lineSplit(rawCode: string): string[] {
 }
 
 function argsSplit(argsStr: string): string[] {
-  return argsStr.split(",");
+  return argsStr.split(",").map((a) => a.trim());
 }
 
 function getFunc(cline: string): [string, string] {
