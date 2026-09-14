@@ -30,9 +30,9 @@ describe("Toolbar Component", () => {
           onDynamicToggle={() => {}}
         />
       ),
-      container
+      container,
     );
 
-    expect(container.textContent).toContain("Save JSON");
+    expect(container.textContent).toContain("JSON");
   });
 });

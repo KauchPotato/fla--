@@ -182,17 +182,78 @@ export default function DiagramView(props: {
   let camTargetOffsetX = 0;
   let camTargetOffsetY = 0;
 
+  // --- User camera (manual pan/zoom, persists across dynamic mode) ---
+  let userZoom = 1;
+  let userOffsetX = 0;
+  let userOffsetY = 0;
+  let isPanning = false;
+  let panStartX = 0;
+  let panStartY = 0;
+  let panStartOffsetX = 0;
+  let panStartOffsetY = 0;
+  let spaceHeld = false;
+
+  const fitToView = () => {
+    const store = machine;
+    if (store.states.length === 0 || !canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.width / dpr;
+    const ch = canvas.height / dpr;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of store.states) {
+      if (s.x < minX) minX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.x > maxX) maxX = s.x;
+      if (s.y > maxY) maxY = s.y;
+    }
+    // Account for start-state arrow and self-loops
+    const startState = store.states.find(s => s.isStart);
+    if (startState) minX = Math.min(minX, startState.x - STATE_RADIUS - 50);
+    minY = Math.min(minY, ...store.states.filter(s => store.transitions.some(
+      t => t.curr_state === s.id && t.next_state === s.id
+    )).map(s => s.y - STATE_RADIUS * 2.5));
+
+    const padding = 60;
+    const bw = Math.max(maxX - minX, 100);
+    const bh = Math.max(maxY - minY, 100);
+    const zoom = Math.min((cw - padding * 2) / bw, (ch - padding * 2) / bh, 2.5);
+    userZoom = Math.max(zoom, 0.15);
+    userOffsetX = cw / 2 - ((minX + maxX) / 2) * userZoom;
+    userOffsetY = ch / 2 - ((minY + maxY) / 2) * userZoom;
+  };
+
   const getCanvasCoords = (e: PointerEvent | MouseEvent) => {
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  // Convert screen (CSS) coords to world coords, accounting for camera transform
+  // Convert screen (CSS) coords to world coords, accounting for both user and dynamic camera
   const screenToWorld = (sx: number, sy: number) => ({
-    x: (sx - camOffsetX) / camZoom,
-    y: (sy - camOffsetY) / camZoom,
+    x: (sx - userOffsetX - camOffsetX) / (userZoom * camZoom),
+    y: (sy - userOffsetY - camOffsetY) / (userZoom * camZoom),
   });
+
+  const handleWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    // World point under cursor before zoom
+    const wx = (mx - userOffsetX - camOffsetX) / (userZoom * camZoom);
+    const wy = (my - userOffsetY - camOffsetY) / (userZoom * camZoom);
+
+    // Apply zoom factor
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    userZoom = Math.max(0.1, Math.min(5, userZoom * factor));
+
+    // Adjust offset so the world point stays under cursor
+    userOffsetX = mx - wx * userZoom * camZoom - camOffsetX;
+    userOffsetY = my - wy * userZoom * camZoom - camOffsetY;
+  };
 
   const handlePointerDown = (e: PointerEvent) => {
     if (contextMenu()) {
@@ -210,6 +271,18 @@ export default function DiagramView(props: {
     const store = machine;
     const hitState = hitTestState(store.states, x, y);
     const isTouch = e.pointerType === "touch";
+
+    // Middle-click or Space+left-click: start panning
+    if (e.button === 1 || (e.button === 0 && spaceHeld)) {
+      isPanning = true;
+      panStartX = screen.x;
+      panStartY = screen.y;
+      panStartOffsetX = userOffsetX;
+      panStartOffsetY = userOffsetY;
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      if (canvas) canvas.style.cursor = "grabbing";
+      return;
+    }
 
     if (e.button === 0 && hitState) {
       // Check for double-tap on touch
@@ -296,7 +369,10 @@ export default function DiagramView(props: {
       }
     }
 
-    if (interactionMode === "draggingState" && draggingStateId) {
+    if (isPanning) {
+      userOffsetX = panStartOffsetX + (screen.x - panStartX);
+      userOffsetY = panStartOffsetY + (screen.y - panStartY);
+    } else if (interactionMode === "draggingState" && draggingStateId) {
       updateState(draggingStateId, { x, y });
     } else if (interactionMode === "creatingArrow" || interactionMode === "pendingArrow") {
       tempArrowEnd = { x, y };
@@ -311,6 +387,14 @@ export default function DiagramView(props: {
     if (longPressTimer) {
       clearTimeout(longPressTimer);
       longPressTimer = null;
+    }
+
+    // End panning
+    if (isPanning) {
+      isPanning = false;
+      interactionMode = "idle";
+      if (canvas) canvas.style.cursor = spaceHeld ? "grab" : "";
+      return;
     }
 
     const screen = getCanvasCoords(e);
@@ -445,7 +529,9 @@ export default function DiagramView(props: {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
 
-    // Apply camera transform
+    // Apply camera transforms: user (base pan/zoom) then dynamic (cinematic)
+    ctx.translate(userOffsetX, userOffsetY);
+    ctx.scale(userZoom, userZoom);
     ctx.translate(camOffsetX, camOffsetY);
     ctx.scale(camZoom, camZoom);
 
@@ -454,17 +540,18 @@ export default function DiagramView(props: {
       const cw = canvas.width / dpr;
       const ch = canvas.height / dpr;
       // Compute visible world bounds
-      const worldLeft = -camOffsetX / camZoom;
-      const worldTop = -camOffsetY / camZoom;
-      const worldRight = (cw - camOffsetX) / camZoom;
-      const worldBottom = (ch - camOffsetY) / camZoom;
+      const totalZoom = userZoom * camZoom;
+      const worldLeft = (-userOffsetX - camOffsetX) / totalZoom;
+      const worldTop = (-userOffsetY - camOffsetY) / totalZoom;
+      const worldRight = (cw - userOffsetX - camOffsetX) / totalZoom;
+      const worldBottom = (ch - userOffsetY - camOffsetY) / totalZoom;
       const gridSize = 50;
       const startX = Math.floor(worldLeft / gridSize) * gridSize;
       const startY = Math.floor(worldTop / gridSize) * gridSize;
 
       ctx.save();
       ctx.strokeStyle = "rgba(74, 48, 24, 0.12)";
-      ctx.lineWidth = 1 / camZoom;
+      ctx.lineWidth = 1 / totalZoom;
       ctx.beginPath();
       for (let x = startX; x <= worldRight; x += gridSize) {
         ctx.moveTo(x, worldTop);
@@ -695,16 +782,31 @@ export default function DiagramView(props: {
     };
     loop();
 
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Shift") shiftHeld = true; };
-    const onKeyUp = (e: KeyboardEvent) => { if (e.key === "Shift") shiftHeld = false; };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Shift") shiftHeld = true;
+      if (e.key === " " && !spaceHeld) {
+        spaceHeld = true;
+        if (canvas) canvas.style.cursor = "grab";
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Shift") shiftHeld = false;
+      if (e.key === " ") {
+        spaceHeld = false;
+        isPanning = false;
+        if (canvas) canvas.style.cursor = "";
+      }
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    canvas.addEventListener("wheel", handleWheel, { passive: false });
 
     onCleanup(() => {
       resizeObserver.disconnect();
       if (animFrameId) cancelAnimationFrame(animFrameId);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      canvas!.removeEventListener("wheel", handleWheel);
     });
   });
 
@@ -862,6 +964,66 @@ export default function DiagramView(props: {
           <line x1="11" y1="1" x2="11" y2="15" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
           <line x1="1" y1="5" x2="15" y2="5" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
           <line x1="1" y1="11" x2="15" y2="11" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+        </svg>
+      </button>
+
+      {/* Fit to view */}
+      <button
+        onClick={fitToView}
+        title="Fit diagram to view"
+        style={{
+          position: "absolute",
+          top: "40px",
+          left: "8px",
+          width: "28px",
+          height: "28px",
+          padding: 0,
+          border: "2px solid var(--dark-border, #4a3018)",
+          "background-color": "var(--frame-bg, #e3d3b5)",
+          cursor: "pointer",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          opacity: 0.7,
+          transition: "opacity 0.15s",
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="3" width="10" height="10" rx="1" stroke="var(--dark-border, #4a3018)" stroke-width="1.2" fill="none" stroke-dasharray="2 1" />
+          <circle cx="6" cy="7" r="1.5" fill="var(--dark-border, #4a3018)" />
+          <circle cx="10" cy="6" r="1.5" fill="var(--dark-border, #4a3018)" />
+          <circle cx="9" cy="11" r="1.5" fill="var(--dark-border, #4a3018)" />
+          <line x1="6" y1="7" x2="10" y2="6" stroke="var(--dark-border, #4a3018)" stroke-width="0.8" />
+          <line x1="10" y1="6" x2="9" y2="11" stroke="var(--dark-border, #4a3018)" stroke-width="0.8" />
+        </svg>
+      </button>
+
+      {/* Reset pan/zoom */}
+      <button
+        onClick={() => { userZoom = 1; userOffsetX = 0; userOffsetY = 0; }}
+        title="Reset zoom"
+        style={{
+          position: "absolute",
+          top: "72px",
+          left: "8px",
+          width: "28px",
+          height: "28px",
+          padding: 0,
+          border: "2px solid var(--dark-border, #4a3018)",
+          "background-color": "var(--frame-bg, #e3d3b5)",
+          cursor: "pointer",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          opacity: 0.7,
+          transition: "opacity 0.15s",
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 8a4 4 0 0 1 7-2.6" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" />
+          <path d="M12 8a4 4 0 0 1-7 2.6" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" />
+          <polyline points="11,3 11,5.5 8.5,5.5" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <polyline points="5,13 5,10.5 7.5,10.5" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
 

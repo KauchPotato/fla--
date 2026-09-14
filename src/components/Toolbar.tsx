@@ -8,7 +8,6 @@ import { formatTransitionLabel } from "../engine/tmUtils";
 
 export interface ToolbarProps {
   complexity?: ComplexityMetrics | null;
-  complexity?: ComplexityMetrics | null;
   input: string;
   onInputChange: (v: string) => void;
   onPlay: () => void;
@@ -611,7 +610,6 @@ export default function Toolbar(props: ToolbarProps) {
         }}
       />
 
-      <ComplexityDisplay complexity={props.complexity} />
       <ComplexityDisplay complexity={props.complexity} />
       <div class="flex gap-2 ml-auto">
         <Show when={props.onSave}>

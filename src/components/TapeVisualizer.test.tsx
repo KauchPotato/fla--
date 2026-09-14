@@ -14,8 +14,13 @@ describe("TapeVisualizer Component", () => {
     render(
       () => (
         <TapeVisualizer
-          content={["1", "0", "1"]}
-          headIndex={1}
+          config={{
+            tapes: [{ content: ["1", "0", "1"], headIndex: 1 }],
+            step: 0,
+            halted: false,
+            accepted: false,
+            stateId: "q_add",
+          }}
           currentState="q_add"
         />
       ),

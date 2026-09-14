@@ -89,9 +89,6 @@ export default function Editor() {
   const [playing, setPlaying] = createSignal(false);
   const [paused, setPaused] = createSignal(false);
   const [dynamicMode, setDynamicMode] = createSignal(false);
-  const [complexity, setComplexity] = createSignal<ComplexityMetrics | null>(
-    null,
-  );
 
   // Test mode state
   const [testMode, setTestMode] = createSignal(false);
@@ -718,7 +715,6 @@ export default function Editor() {
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
-        complexity={complexity()}
         complexity={complexity()}
         input={input()}
         onInputChange={setInput}

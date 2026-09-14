@@ -36,14 +36,18 @@ export default function TestPanel(props: TestPanelProps) {
   const [prevParentContent, setPrevParentContent] = createSignal(
     serializeTests(props.testCases),
   );
+  let suppressSync = false;
 
   // Sync parent testCases -> local text when parent changes externally
-  // We compare serialized content (not just length) to detect edits to existing cases
+  // Skip if the change was caused by the user editing the textarea
   createEffect(() => {
     const parentContent = serializeTests(props.testCases);
     if (parentContent !== prevParentContent()) {
-      setLocalText(parentContent);
+      if (!suppressSync) {
+        setLocalText(parentContent);
+      }
       setPrevParentContent(parentContent);
+      suppressSync = false;
     }
   });
 
@@ -69,6 +73,7 @@ export default function TestPanel(props: TestPanelProps) {
       }
       return tc;
     });
+    suppressSync = true;
     props.onTestCasesChange(reconciled);
   }
 
