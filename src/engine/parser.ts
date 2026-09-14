@@ -53,7 +53,7 @@ export default function turingParser(rawCode: string) {
                 console.log("invalid function at line" + i);
                 return;
             } else {
-                let args = argsSplit(argsStr);
+                let args = argsSplit(argsStr).map((s) => s.trim());
 
                 if (func.toLowerCase() == "setalpha") {
                     inputAlpha = setAlpha(args);
@@ -143,7 +143,7 @@ function makeStates(args: string[]) {
     const states: State[] = [];
     let i = 0;
 
-    for (const arg of args) {
+    for (const arg of args.map((a) => a.trim())) {
         states.push({
             id: i.toString(),
             label: arg,
@@ -192,7 +192,7 @@ function setHalt(arg: string, states: State[]) {
 function makeTransitions(args: string[]): Transition[] {
     let transitions: Transition[] = [];
     let i=0;
-    for (const arg of args) {
+    for (const arg of args.map((a) => a.trim())) {
         const [curr, next] = arg.split("->");
 
         const [q0, s0] = curr.split("/");

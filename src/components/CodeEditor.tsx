@@ -5,6 +5,7 @@ import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
 import type { TestCase } from "./TestModal";
 import type { MarkerTestResult } from "../engine/marker";
+import { ComplexityPanel } from "./ComplexityPanel";
 
 export interface CodeEditorProps {
   testCases: TestCase[];
@@ -17,14 +18,10 @@ export interface CodeEditorProps {
 export default function CodeEditor(props: CodeEditorProps) {
   let debounceHandle: number | undefined;
   let editingLocally = false;
-  const [mode, setMode] = createSignal<"code" | "transitions" | "tests">("code");
+  const [mode, setMode] = createSignal<"code" | "transitions" | "tests" | "complexity">("code");
 
   createEffect(() => {
     source();
-
-    if (!editingLocally) {
-      // Parser receives the current source through its `value` prop.
-    }
   });
 
   function handleInput(value: string) {
@@ -101,30 +98,46 @@ export default function CodeEditor(props: CodeEditorProps) {
         >
           TESTS
         </button>
+
+        <button
+          style={{
+            ...tabBase,
+            "background-color": mode() === "complexity" ? panelBg : "transparent",
+            color: mode() === "complexity" ? darkBorder : "#868e96",
+            "border-right": `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "complexity" ? "none" : `3px solid ${darkBorder}`,
+            "font-weight": "bold",
+          }}
+          onClick={() => setMode("complexity")}
+        >
+          COMPLEXITY
+        </button>
         <div style={{ flex: 1, "border-bottom": `3px solid ${darkBorder}` }} />
       </div>
 
       <div class="flex-1 overflow-hidden relative">
         <div
-          class="flex flex-col w-full h-[300%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
+          class="flex flex-col w-full h-[400%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{
             transform:
               mode() === "transitions"
-                ? "translateY(-33.333%)"
+                ? "translateY(-25%)"
                 : mode() === "tests"
-                ? "translateY(-66.666%)"
+                ? "translateY(-50%)"
+                : mode() === "complexity"
+                ? "translateY(-75%)"
                 : "translateY(0)",
           }}
         >
-          <div class="w-full h-1/3 overflow-hidden flex flex-col">
+          <div class="w-full h-1/4 overflow-hidden flex flex-col">
             <Parser value={source()} onChange={handleInput} />
           </div>
 
-          <div class="w-full h-1/3 overflow-hidden flex flex-col">
+          <div class="w-full h-1/4 overflow-hidden flex flex-col">
             <TransitionPanel />
           </div>
 
-          <div class="w-full h-1/3 overflow-hidden flex flex-col">
+          <div class="w-full h-1/4 overflow-hidden flex flex-col">
             <TestPanel
               testCases={props.testCases}
               onTestCasesChange={props.onTestCasesChange}
@@ -132,6 +145,10 @@ export default function CodeEditor(props: CodeEditorProps) {
               testResults={props.testResults}
               hasResults={props.hasResults}
             />
+          </div>
+
+          <div class="w-full h-1/4 overflow-hidden flex flex-col">
+            <ComplexityPanel testCases={props.testCases} />
           </div>
         </div>
       </div>

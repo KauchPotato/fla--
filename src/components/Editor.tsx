@@ -12,11 +12,13 @@ import CodeEditor from "./CodeEditor";
 import Toolbar from "./Toolbar";
 import TestModal from "./TestModal";
 import type { TestCase, TestResult } from "./TestModal";
+import { TapeVisualizer } from "./TapeVisualizer";
+import type { ComplexityMetrics } from "../engine/simulator";
 
 const PENDING_SAVE_KEY = "fla-pending-machine";
 
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
-function toEngineMachine(): TuringMachine {
+export function toEngineMachine(): TuringMachine {
   return {
     states: machine.states.map((s) => ({
       ...s,
@@ -73,6 +75,7 @@ export default function Editor() {
   const [playing, setPlaying] = createSignal(false);
   const [paused, setPaused] = createSignal(false);
   const [dynamicMode, setDynamicMode] = createSignal(false);
+  const [complexity, setComplexity] = createSignal<ComplexityMetrics | null>(null);
 
   // Test mode state
   const [testMode, setTestMode] = createSignal(false);
@@ -224,6 +227,7 @@ export default function Editor() {
     setActiveStateId(undefined);
     setActiveTransitionId(undefined);
     setConfig(undefined);
+    setComplexity(null);
     stepPhase = "arrow";
   }
 
@@ -301,8 +305,9 @@ export default function Editor() {
     const newMode = !testMode();
     setTestMode(newMode);
     if (!newMode) {
-      // Switching back to single input: clear test results and LEDs
+      // Switching back to single input: clear test results, LEDs, and complexity
       setTestResults(undefined);
+      setComplexity(null);
     }
     stopPlaying();
     setActiveStateId(undefined);
@@ -383,6 +388,7 @@ export default function Editor() {
     setTimeout(() => {
       const engineMachine = toEngineMachine();
       const result = run(engineMachine, tc.input);
+      setComplexity(result.complexity);
       if (result.configurations.length <= 1) {
         setConfig(result.configurations[0]);
         setActiveStateId(result.configurations[0].stateId);
@@ -506,6 +512,7 @@ export default function Editor() {
 
     const engineMachine = toEngineMachine();
     const result = run(engineMachine, input());
+    setComplexity(result.complexity);
     if (result.configurations.length <= 1) {
       setConfig(result.configurations[0]);
       setActiveStateId(result.configurations[0].stateId);
@@ -625,6 +632,7 @@ export default function Editor() {
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
+        complexity={complexity()}
         input={input()}
         onInputChange={setInput}
         onPlay={handlePlay}
@@ -651,12 +659,23 @@ export default function Editor() {
         onBack={handleBack}
       />
       <div class="flex flex-1 overflow-hidden">
-        <div class="overflow-hidden flex-1 p-2">
-          <DiagramView
-            currentStateId={activeStateId()}
-            activeTransitionId={activeTransitionId()}
-            dynamicMode={dynamicMode()}
-            testResults={computeTestLeds()}
+        <div class="overflow-hidden flex-1 p-2 flex flex-col gap-2">
+          <div class="flex-1 min-h-0">
+            <DiagramView
+              currentStateId={activeStateId()}
+              activeTransitionId={activeTransitionId()}
+              dynamicMode={dynamicMode()}
+              testResults={computeTestLeds()}
+            />
+          </div>
+          <TapeVisualizer
+            content={config()?.tapes[0]?.content ?? input().split("")}
+            headIndex={config()?.tapes[0]?.headIndex ?? 0}
+            currentState={
+              machine.states.find((s) => s.id === config()?.stateId)?.label ??
+              config()?.stateId ??
+              "q0"
+            }
           />
         </div>
         <div
