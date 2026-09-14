@@ -25,6 +25,7 @@ export function initialConfiguration(
 }
 
 function readSymbol(tape: Tape): string {
+function readSymbol(tape: Tape): string {
   return tape.content[tape.headIndex] ?? BLANK;
 }
 
@@ -181,11 +182,50 @@ export function computeComplexity(
   return { timeComplexity, spaceComplexity, spacePerTape, haltedByStepLimit };
 }
 
+// --- Complexity Metrics ---------------------------------------------------
+
+export interface ComplexityMetrics {
+  timeComplexity: number;
+  spaceComplexity: number;
+  spacePerTape: number[];
+  haltedByStepLimit: boolean;
+}
+
+/**
+ * Computes time and space complexity from a sequence of configurations.
+ * Multi-tape machines sum visited unique cell indices across all tapes.
+ */
+export function computeComplexity(
+  configurations: Configuration[],
+  maxSteps = 10_000
+): ComplexityMetrics {
+  if (configurations.length === 0) {
+    return { timeComplexity: 0, spaceComplexity: 0, spacePerTape: [], haltedByStepLimit: false };
+  }
+  const tapeCount = configurations[0].tapes.length;
+  const visitedPerTape: Set<number>[] = Array.from({ length: tapeCount }, () => new Set());
+
+  for (const config of configurations) {
+    config.tapes.forEach((tape, i) => {
+      visitedPerTape[i].add(tape.headIndex);
+    });
+  }
+
+  const lastConfig = configurations[configurations.length - 1];
+  const timeComplexity = lastConfig.step;
+  const spacePerTape = visitedPerTape.map((set) => set.size);
+  const spaceComplexity = spacePerTape.reduce((sum, n) => sum + n, 0);
+  const haltedByStepLimit = timeComplexity >= maxSteps && !lastConfig.halted;
+
+  return { timeComplexity, spaceComplexity, spacePerTape, haltedByStepLimit };
+}
+
 export interface RunResult {
   configurations: Configuration[];
   accepted: boolean;
   steps: number;
   maxTapeLength: number;
+  complexity: ComplexityMetrics;
   complexity: ComplexityMetrics;
 }
 
@@ -213,11 +253,14 @@ export function run(
 
   const complexity = computeComplexity(configurations, maxSteps);
 
+  const complexity = computeComplexity(configurations, maxSteps);
+
   return {
     configurations,
     accepted: !!config.accepted,
     steps: config.step,
     maxTapeLength,
+    complexity,
     complexity,
   };
 }

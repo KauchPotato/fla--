@@ -68,7 +68,9 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
         }}
       >
         <span>COMPLEXITY</span>
-        <span style={{ "font-size": "9px", opacity: 0.7 }}>T(n) &amp; S(n) analysis</span>
+        <span style={{ "font-size": "9px", opacity: 0.7 }}>
+          T(n) &amp; S(n) analysis
+        </span>
       </div>
 
       <Show
@@ -120,20 +122,54 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                     "border-bottom": `2px solid ${darkBorder}`,
                   }}
                 >
-                  <th style={{ padding: "8px 10px", "text-align": "left" }}>INPUT</th>
-                  <th style={{ padding: "8px 10px", "text-align": "left" }}>LENGTH</th>
-                  <th style={{ padding: "8px 10px", "text-align": "left" }}>TIME T(n)</th>
-                  <th style={{ padding: "8px 10px", "text-align": "left" }}>SPACE S(n)</th>
+                  <th style={{ padding: "8px 10px", "text-align": "left" }}>
+                    INPUT
+                  </th>
+                  <th style={{ padding: "8px 10px", "text-align": "left" }}>
+                    LENGTH
+                  </th>
+                  <th style={{ padding: "8px 10px", "text-align": "left" }}>
+                    TIME T(n)
+                  </th>
+                  <th style={{ padding: "8px 10px", "text-align": "left" }}>
+                    SPACE S(n)
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 <For each={results()}>
                   {(r) => (
-                    <tr style={{ "border-bottom": `1px solid rgba(74,48,24,0.15)` }}>
-                      <td style={{ padding: "8px 10px", "font-weight": "bold" }}>{r.input || "\u03B5"}</td>
-                      <td style={{ padding: "8px 10px", opacity: 0.7 }}>{r.n}</td>
-                      <td style={{ padding: "8px 10px", color: btnGreen, "font-weight": "bold" }}>{r.complexity.timeComplexity} steps</td>
-                      <td style={{ padding: "8px 10px", color: btnBlue, "font-weight": "bold" }}>{r.complexity.spaceComplexity} cells</td>
+                    <tr
+                      style={{
+                        "border-bottom": `1px solid rgba(74,48,24,0.15)`,
+                      }}
+                    >
+                      <td
+                        style={{ padding: "8px 10px", "font-weight": "bold" }}
+                      >
+                        {r.input || "\u03B5"}
+                      </td>
+                      <td style={{ padding: "8px 10px", opacity: 0.7 }}>
+                        {r.n}
+                      </td>
+                      <td
+                        style={{
+                          padding: "8px 10px",
+                          color: btnGreen,
+                          "font-weight": "bold",
+                        }}
+                      >
+                        {r.complexity.timeComplexity} steps
+                      </td>
+                      <td
+                        style={{
+                          padding: "8px 10px",
+                          color: btnBlue,
+                          "font-weight": "bold",
+                        }}
+                      >
+                        {r.complexity.spaceComplexity} cells
+                      </td>
                     </tr>
                   )}
                 </For>

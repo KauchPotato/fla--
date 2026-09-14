@@ -161,7 +161,7 @@ function makeTransitions(args: string[]): Transition[] {
     const input = parseSymbolOrTuple(currParts.slice(1).join("/"));
     const q1 = nextParts[0].trim();
     const output = parseSymbolOrTuple(
-      nextParts.slice(1, nextParts.length - 1).join("/")
+      nextParts.slice(1, nextParts.length - 1).join("/"),
     );
     const direction = parseSymbolOrTuple(nextParts[nextParts.length - 1]);
 
@@ -185,7 +185,7 @@ function assembleTM(
   tapeBlank: string,
   transitions: Transition[],
   variant: Variant,
-  tapeCount: number
+  tapeCount: number,
 ) {
   return {
     TM: {
@@ -285,7 +285,6 @@ export default function turingParser(rawCode: string) {
     tapeBlank,
     transitions,
     variant,
-    tapeCount
+    tapeCount,
   );
 }
-

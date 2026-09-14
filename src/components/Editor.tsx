@@ -4,7 +4,12 @@ import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
 import { runTests } from "../engine/marker";
 import type { MarkerTestResult } from "../engine/marker";
-import { machine, source, updateFromSource, loadMachine } from "../store/machineStore";
+import {
+  machine,
+  source,
+  updateFromSource,
+  loadMachine,
+} from "../store/machineStore";
 import { authClient } from "~/lib/auth-client";
 import { examples } from "~/lib/examples";
 import DiagramView from "./DiagramView";
@@ -47,7 +52,7 @@ function serializeMachine(): string {
       tapeCount: machine.tapeCount,
     },
     null,
-    2
+    2,
   );
 }
 
@@ -67,27 +72,44 @@ function deserializeMachine(data: any) {
 export default function Editor() {
   const params = useParams<{ fileId?: string; name?: string }>();
   const session = authClient.useSession();
+  const [complexity, setComplexity] = createSignal<ComplexityMetrics | null>(
+    null,
+  );
   const [input, setInput] = createSignal("1011");
-  const [config, setConfig] = createSignal<Configuration | undefined>(undefined);
+  const [config, setConfig] = createSignal<Configuration | undefined>(
+    undefined,
+  );
   const [speed, setSpeed] = createSignal(6);
-  const [activeStateId, setActiveStateId] = createSignal<string | undefined>(undefined);
-  const [activeTransitionId, setActiveTransitionId] = createSignal<string | undefined>(undefined);
+  const [activeStateId, setActiveStateId] = createSignal<string | undefined>(
+    undefined,
+  );
+  const [activeTransitionId, setActiveTransitionId] = createSignal<
+    string | undefined
+  >(undefined);
   const [playing, setPlaying] = createSignal(false);
   const [paused, setPaused] = createSignal(false);
   const [dynamicMode, setDynamicMode] = createSignal(false);
-  const [complexity, setComplexity] = createSignal<ComplexityMetrics | null>(null);
+  const [complexity, setComplexity] = createSignal<ComplexityMetrics | null>(
+    null,
+  );
 
   // Test mode state
   const [testMode, setTestMode] = createSignal(false);
   const [testCases, setTestCases] = createSignal<TestCase[]>([]);
-  const [testResults, setTestResults] = createSignal<TestResult[] | undefined>(undefined);
-  const [markerResults, setMarkerResults] = createSignal<MarkerTestResult[] | undefined>(undefined);
+  const [testResults, setTestResults] = createSignal<TestResult[] | undefined>(
+    undefined,
+  );
+  const [markerResults, setMarkerResults] = createSignal<
+    MarkerTestResult[] | undefined
+  >(undefined);
   const [modalOpen, setModalOpen] = createSignal(false);
   const [modalMode, setModalMode] = createSignal<"edit" | "results">("edit");
   const [modalSlid, setModalSlid] = createSignal(false);
   const [runningIndividually, setRunningIndividually] = createSignal(false);
   const [debugging, setDebugging] = createSignal(false);
-  const [debuggingTestCaseId, setDebuggingTestCaseId] = createSignal<string | undefined>(undefined);
+  const [debuggingTestCaseId, setDebuggingTestCaseId] = createSignal<
+    string | undefined
+  >(undefined);
 
   // Save state
   const [fileId, setFileId] = createSignal<string | undefined>(params.fileId);
@@ -137,7 +159,6 @@ export default function Editor() {
     } catch {
       samePath = false;
     }
-    // An entry for a different pathname belongs to that page; leave it there.
     if (!samePath) return false;
 
     localStorage.removeItem(PENDING_SAVE_KEY);
@@ -146,11 +167,9 @@ export default function Editor() {
     return true;
   }
 
-  // Load file if fileId is present
   onMount(async () => {
     if (restorePendingSave()) return;
 
-    // Example/template mode: load bundled JSON; fileId stays unset so saving forks it into the user's account
     if (params.name) {
       const data = examples[params.name];
       if (data) {
@@ -162,17 +181,20 @@ export default function Editor() {
 
     if (params.fileId) {
       try {
-        const res = await fetch(`/api/files/${params.fileId}`, { credentials: 'include' });
+        const res = await fetch(`/api/files/${params.fileId}`, {
+          credentials: "include",
+        });
         if (res.ok) {
           const text = await res.text();
-          const name = res.headers.get("Content-Disposition")?.match(/filename="(.+)"/)?.[1];
-          if (name) setFilename(decodeURIComponent(name).replace(/\.json$/, ""));
+          const name = res.headers
+            .get("Content-Disposition")
+            ?.match(/filename="(.+)"/)?.[1];
+          if (name)
+            setFilename(decodeURIComponent(name).replace(/\.json$/, ""));
 
-          // Someone else's file: view it here, but saving forks it into this account
           const owned = res.headers.get("X-Owned") !== "false";
           if (!owned) setFileId(undefined);
 
-          // Try to parse as JSON first (our saved format)
           try {
             const data = JSON.parse(text);
             if (data.states && data.transitions) {
@@ -181,10 +203,9 @@ export default function Editor() {
               return;
             }
           } catch {
-            // Not JSON, treat as raw code
+            // Treat as raw code
           }
 
-          // Fall back to raw code text
           updateFromSource(text);
           if (owned) setSaved(true);
         }
@@ -194,9 +215,7 @@ export default function Editor() {
     }
   });
 
-  // Track when source changes (mark as dirty)
   createEffect(() => {
-    // Access source() to subscribe to changes
     const _ = source();
     if (fileId()) {
       setDirty(true);
@@ -222,18 +241,23 @@ export default function Editor() {
     setPlaying(false);
   }
 
-  function transitionBetween(prev?: Configuration, cur?: Configuration): string | undefined {
+  function transitionBetween(
+    prev?: Configuration,
+    cur?: Configuration,
+  ): string | undefined {
     if (!prev || !cur) return undefined;
     // Use the transition ID recorded by the simulator if available
     if (cur.lastTransitionId) return cur.lastTransitionId;
     // Fallback: match by state pair and input symbols
-    const readSymbols = prev.tapes.map((tape) => tape.content[tape.headIndex] ?? "_");
+    const readSymbols = prev.tapes.map(
+      (tape) => tape.content[tape.headIndex] ?? "_",
+    );
     const t = machine.transitions.find(
       (t) =>
         t.curr_state === prev.stateId &&
         t.next_state === cur.stateId &&
         t.input.length === readSymbols.length &&
-        t.input.every((sym, i) => sym === readSymbols[i])
+        t.input.every((sym, i) => sym === readSymbols[i]),
     );
     return t?.id;
   }
@@ -274,13 +298,36 @@ export default function Editor() {
     setTestResults(results);
   }
 
-  function computeTestLeds(): Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }> | undefined {
+  function computeTestLeds():
+    | Map<
+        string,
+        {
+          greenCount: number;
+          redCount: number;
+          blueCount: number;
+          orangeCount: number;
+        }
+      >
+    | undefined {
     const results = testResults();
     if (!results || testMode() === false) return undefined;
-    const leds = new Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }>();
+    const leds = new Map<
+      string,
+      {
+        greenCount: number;
+        redCount: number;
+        blueCount: number;
+        orangeCount: number;
+      }
+    >();
 
     const getEntry = (stateId: string) =>
-      leds.get(stateId) || { greenCount: 0, redCount: 0, blueCount: 0, orangeCount: 0 };
+      leds.get(stateId) || {
+        greenCount: 0,
+        redCount: 0,
+        blueCount: 0,
+        orangeCount: 0,
+      };
 
     for (const r of results) {
       if (r.passed) {
@@ -428,7 +475,9 @@ export default function Editor() {
         if (stepPhase === "arrow") {
           const cur = origPlayConfigs[playIndex];
           setActiveStateId(undefined);
-          setActiveTransitionId(transitionBetween(origPlayConfigs[playIndex - 1], cur));
+          setActiveTransitionId(
+            transitionBetween(origPlayConfigs[playIndex - 1], cur),
+          );
           setConfig(cur);
           stepPhase = "state";
         } else {
@@ -444,7 +493,19 @@ export default function Editor() {
     }, 400);
   }
 
-  function finishIndividualRun(savedLeds: Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }> | undefined) {
+  function finishIndividualRun(
+    savedLeds:
+      | Map<
+          string,
+          {
+            greenCount: number;
+            redCount: number;
+            blueCount: number;
+            orangeCount: number;
+          }
+        >
+      | undefined,
+  ) {
     setTimeout(() => {
       setModalSlid(false);
       setRunningIndividually(false);
@@ -529,6 +590,7 @@ export default function Editor() {
     const engineMachine = toEngineMachine();
     const result = run(engineMachine, input());
     setComplexity(result.complexity);
+    setComplexity(result.complexity);
     if (result.configurations.length <= 1) {
       setConfig(result.configurations[0]);
       setActiveStateId(result.configurations[0].stateId);
@@ -550,13 +612,13 @@ export default function Editor() {
             href: window.location.href,
             filename: filename(),
             machine: JSON.parse(serializeMachine()),
-          })
+          }),
         );
       } catch (err) {
         console.error("Failed to stash machine before login:", err);
       }
       window.location.href = `/login?redirect=${encodeURIComponent(
-        window.location.pathname + window.location.search
+        window.location.pathname + window.location.search,
       )}`;
       return;
     }
@@ -570,9 +632,17 @@ export default function Editor() {
 
       let res: Response;
       if (fileId()) {
-        res = await fetch(`/api/files/${fileId()}`, { method: "PUT", body: fd, credentials: 'include' });
+        res = await fetch(`/api/files/${fileId()}`, {
+          method: "PUT",
+          body: fd,
+          credentials: "include",
+        });
       } else {
-        res = await fetch("/api/files", { method: "POST", body: fd, credentials: 'include' });
+        res = await fetch("/api/files", {
+          method: "POST",
+          body: fd,
+          credentials: "include",
+        });
       }
 
       if (res.ok) {
@@ -605,7 +675,7 @@ export default function Editor() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ filename: newName.trim() }),
-        credentials: 'include',
+        credentials: "include",
       });
       if (res.ok) {
         setFilename(newName.trim());
@@ -648,6 +718,7 @@ export default function Editor() {
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
+        complexity={complexity()}
         complexity={complexity()}
         input={input()}
         onInputChange={setInput}
@@ -703,8 +774,14 @@ export default function Editor() {
             transition: "background-color 0.15s",
           }}
           onMouseDown={handleDividerMouseDown}
-          onMouseEnter={() => { if (dividerEl) dividerEl.style.backgroundColor = "var(--btn-blue, #376ec0)"; }}
-          onMouseLeave={() => { if (dividerEl) dividerEl.style.backgroundColor = "var(--dark-border, #4a3018)"; }}
+          onMouseEnter={() => {
+            if (dividerEl)
+              dividerEl.style.backgroundColor = "var(--btn-blue, #376ec0)";
+          }}
+          onMouseLeave={() => {
+            if (dividerEl)
+              dividerEl.style.backgroundColor = "var(--dark-border, #4a3018)";
+          }}
         />
         <div
           ref={(el: HTMLDivElement) => (rightPanelEl = el)}

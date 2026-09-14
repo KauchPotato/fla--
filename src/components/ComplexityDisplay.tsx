@@ -30,12 +30,23 @@ export function ComplexityDisplay(props: Props) {
         >
           <span>
             T(n):{" "}
-            <span style={{ color: btnGreen, "font-weight": "bold" }}>{c().timeComplexity}</span>
+            <span style={{ color: btnGreen, "font-weight": "bold" }}>
+              {c().timeComplexity}
+            </span>
           </span>
-          <span style={{ width: "1px", height: "16px", "background-color": darkBorder, opacity: 0.3 }} />
+          <span
+            style={{
+              width: "1px",
+              height: "16px",
+              "background-color": darkBorder,
+              opacity: 0.3,
+            }}
+          />
           <span>
             S(n):{" "}
-            <span style={{ color: btnBlue, "font-weight": "bold" }}>{c().spaceComplexity}</span>
+            <span style={{ color: btnBlue, "font-weight": "bold" }}>
+              {c().spaceComplexity}
+            </span>
           </span>
           <Show when={c().haltedByStepLimit}>
             <span

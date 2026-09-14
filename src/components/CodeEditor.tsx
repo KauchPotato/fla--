@@ -72,9 +72,13 @@ export default function CodeEditor(props: CodeEditorProps) {
             ...tabBase,
             "background-color": mode() === "code" ? "#d23c2a" : "transparent",
             color: mode() === "code" ? "white" : "black",
-            "border": mode() === "code" ? `3px solid #8a2018` : "none",
-            "border-right": mode() === "code" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
-            "border-bottom": mode() === "code" ? "none" : `3px solid ${darkBorder}`,
+            border: mode() === "code" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "code"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "code" ? "none" : `3px solid ${darkBorder}`,
             "text-shadow": mode() === "code" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
@@ -86,11 +90,16 @@ export default function CodeEditor(props: CodeEditorProps) {
         <button
           style={{
             ...tabBase,
-            "background-color": mode() === "transitions" ? "#d23c2a" : "transparent",
+            "background-color":
+              mode() === "transitions" ? "#d23c2a" : "transparent",
             color: mode() === "transitions" ? "white" : "black",
-            "border": mode() === "transitions" ? `3px solid #8a2018` : "none",
-            "border-right": mode() === "transitions" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
-            "border-bottom": mode() === "transitions" ? "none" : `3px solid ${darkBorder}`,
+            border: mode() === "transitions" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "transitions"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "transitions" ? "none" : `3px solid ${darkBorder}`,
             "text-shadow": mode() === "transitions" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
@@ -104,9 +113,13 @@ export default function CodeEditor(props: CodeEditorProps) {
             ...tabBase,
             "background-color": mode() === "tests" ? "#d23c2a" : "transparent",
             color: mode() === "tests" ? "white" : "black",
-            "border": mode() === "tests" ? `3px solid #8a2018` : "none",
-            "border-right": mode() === "tests" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
-            "border-bottom": mode() === "tests" ? "none" : `3px solid ${darkBorder}`,
+            border: mode() === "tests" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "tests"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "tests" ? "none" : `3px solid ${darkBorder}`,
             "text-shadow": mode() === "tests" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
@@ -118,11 +131,16 @@ export default function CodeEditor(props: CodeEditorProps) {
         <button
           style={{
             ...tabBase,
-            "background-color": mode() === "complexity" ? "#d23c2a" : "transparent",
+            "background-color":
+              mode() === "complexity" ? "#d23c2a" : "transparent",
             color: mode() === "complexity" ? "white" : "black",
-            "border": mode() === "complexity" ? `3px solid #8a2018` : "none",
-            "border-right": mode() === "complexity" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
-            "border-bottom": mode() === "complexity" ? "none" : `3px solid ${darkBorder}`,
+            border: mode() === "complexity" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "complexity"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "complexity" ? "none" : `3px solid ${darkBorder}`,
             "text-shadow": mode() === "complexity" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
