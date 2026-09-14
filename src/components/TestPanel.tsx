@@ -90,7 +90,7 @@ export default function TestPanel(props: TestPanelProps) {
             "border-bottom": `2px solid ${darkBorder}`,
             padding: "8px",
             "font-family": "monospace",
-            "font-size": "11px",
+            "font-size": "13px",
             "line-height": "1.5",
             color: darkBorder,
             "background-color": "white",
@@ -111,7 +111,7 @@ export default function TestPanel(props: TestPanelProps) {
         <button
           style={{
             "font-family": retroFont,
-            "font-size": "8px",
+            "font-size": "10px",
             color: "white",
             padding: "6px 10px",
             border: `2px solid ${darkBorder}`,
@@ -129,7 +129,7 @@ export default function TestPanel(props: TestPanelProps) {
         <span
           style={{
             "font-family": retroFont,
-            "font-size": "8px",
+            "font-size": "10px",
             color: darkBorder,
             opacity: 0.7,
           }}
@@ -141,7 +141,7 @@ export default function TestPanel(props: TestPanelProps) {
           <span
             style={{
               "font-family": retroFont,
-              "font-size": "8px",
+              "font-size": "10px",
               color:
                 passedCount() === props.testResults!.length ? btnGreen : btnRed,
             }}
@@ -166,7 +166,7 @@ export default function TestPanel(props: TestPanelProps) {
                 color: darkBorder,
                 opacity: 0.5,
                 "font-family": retroFont,
-                "font-size": "8px",
+                "font-size": "10px",
               }}
             >
               No results yet. Define tests above and click RUN TESTS.
@@ -178,44 +178,72 @@ export default function TestPanel(props: TestPanelProps) {
               {(result) => {
                 const tc = () =>
                   props.testCases.find((c) => c.id === result.testId);
+                const formatTapes = (tapes: string[][]) =>
+                  tapes.length === 0
+                    ? "(empty)"
+                    : tapes
+                        .map((t, i) =>
+                          tapes.length > 1
+                            ? `T${i}:${t.join("") || "_"}`
+                            : t.join("") || "_",
+                        )
+                        .join(" ");
                 return (
                   <div
                     style={{
                       display: "flex",
-                      "align-items": "center",
-                      gap: "6px",
+                      "flex-direction": "column",
+                      gap: "2px",
                       padding: "6px 8px",
                       "border-bottom": `1px solid rgba(74,48,24,0.15)`,
                       "background-color": result.passed
                         ? "rgba(77,154,56,0.08)"
                         : "rgba(210,60,42,0.08)",
                       "font-family": retroFont,
-                      "font-size": "7px",
+                      "font-size": "11px",
                       color: darkBorder,
                     }}
                   >
-                    <span
+                    <div
                       style={{
-                        color: result.passed ? btnGreen : btnRed,
-                        "font-weight": "bold",
-                        "min-width": "30px",
+                        display: "flex",
+                        "align-items": "center",
+                        gap: "6px",
                       }}
                     >
-                      {result.passed ? "PASS" : "FAIL"}
-                    </span>
-                    <span style={{ flex: 1, "font-weight": "bold" }}>
-                      {result.title}
-                    </span>
-                    <span style={{ opacity: 0.6 }}>
-                      in:{tc()?.input ?? "?"}
-                    </span>
-                    <span style={{ opacity: 0.6 }}>
-                      exp:{result.expectedResult}
-                    </span>
-                    <span style={{ opacity: 0.6 }}>
-                      got:{result.actualResult}
-                    </span>
-                    <span style={{ opacity: 0.5 }}>{result.steps} steps</span>
+                      <span
+                        style={{
+                          color: result.passed ? btnGreen : btnRed,
+                          "font-weight": "bold",
+                          "min-width": "30px",
+                        }}
+                      >
+                        {result.passed ? "PASS" : "FAIL"}
+                      </span>
+                      <span style={{ flex: 1, "font-weight": "bold" }}>
+                        {result.title}
+                      </span>
+                      <span style={{ opacity: 0.6 }}>
+                        exp:{result.expectedResult}
+                      </span>
+                      <span style={{ opacity: 0.6 }}>
+                        got:{result.actualResult}
+                      </span>
+                      <span style={{ opacity: 0.5 }}>{result.steps} steps</span>
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "8px",
+                        "font-size": "10px",
+                        opacity: 0.7,
+                        "padding-left": "36px",
+                      }}
+                    >
+                      <span>in:{tc()?.input ?? "?"}</span>
+                      <span>exp:{formatTapes(result.expectedTapes)}</span>
+                      <span>got:{formatTapes(result.actualTapes)}</span>
+                    </div>
                   </div>
                 );
               }}

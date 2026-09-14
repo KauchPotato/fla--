@@ -265,8 +265,8 @@ export default function Editor() {
         rejectStateId: r.rejectStateId || undefined,
         initialStateId: r.initialStateId || undefined,
         reason: r.reason,
-        expectedTape: r.expectedTape,
-        actualTape: r.actualTape,
+        expectedTapes: r.expectedTapes,
+        actualTapes: r.actualTapes,
         actualResult: r.actualResult,
         steps: r.steps,
       };

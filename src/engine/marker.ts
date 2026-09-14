@@ -8,8 +8,8 @@ export interface MarkerTestResult {
   title: string;
   passed: boolean;
   reason: "ok" | "mismatch" | "result_mismatch" | "cutoff" | "error";
-  expectedTape: string[];
-  actualTape: string[];
+  expectedTapes: string[][];
+  actualTapes: string[][];
   expectedResult: string;
   actualResult: string;
   finalStateId: string;
@@ -37,7 +37,7 @@ function runWithCutoff(
 ): RunResult {
   let config = initialConfiguration(machine, input);
   const configurations: Configuration[] = [config];
-  let maxTapeLength = config.tapes[0].content.length;
+  let maxTapeLength = Math.max(...config.tapes.map((t) => t.content.length));
   let cutoff = false;
 
   while (!config.halted && config.step < maxSteps) {
@@ -45,7 +45,10 @@ function runWithCutoff(
     if (!next) break;
     config = next;
     configurations.push(config);
-    maxTapeLength = Math.max(maxTapeLength, config.tapes[0].content.length);
+    maxTapeLength = Math.max(
+      maxTapeLength,
+      ...config.tapes.map((t) => t.content.length),
+    );
   }
 
   // Boundary: if the budget ran out without halting, the machine may
@@ -56,7 +59,10 @@ function runWithCutoff(
     if (next?.halted) {
       config = next;
       configurations.push(config);
-      maxTapeLength = Math.max(maxTapeLength, config.tapes[0].content.length);
+      maxTapeLength = Math.max(
+        maxTapeLength,
+        ...config.tapes.map((t) => t.content.length),
+      );
     }
   }
 
@@ -101,14 +107,24 @@ export function runTests(
         (s) => s.id === finalConfig.stateId,
       );
 
-      const expectedTape = trimTape(parseExpected(test.expectedOutput));
-      const actualTape = trimTape(finalConfig.tapes[0].content);
+      // Split expected output on "|" for multi-tape: "out0|out1" checks both tapes
+      // Single value (no "|") checks only tape 0 (backward compatible)
+      const expectedParts = test.expectedOutput.split("|");
+      const expectedTapes = expectedParts.map((p) =>
+        trimTape(parseExpected(p)),
+      );
+      const actualTapes = finalConfig.tapes.map((t) => trimTape(t.content));
 
-      const tapeMatches =
-        expectedTape.length === 0 && test.expectedOutput.trim() === ""
-          ? true // no expected output specified: skip tape comparison
-          : expectedTape.length === actualTape.length &&
-            expectedTape.every((s, i) => s === actualTape[i]);
+      // Compare each specified expected tape against the corresponding actual tape
+      const tapeMatches = expectedParts.every((part, i) => {
+        if (part.trim() === "" || part === BLANK) return true; // empty = skip this tape
+        const expected = expectedTapes[i];
+        const actual = actualTapes[i] ?? [];
+        return (
+          expected.length === actual.length &&
+          expected.every((s, j) => s === actual[j])
+        );
+      });
 
       let actualResult: TestCase["expected"];
       if (result.cutoff) {
@@ -144,8 +160,8 @@ export function runTests(
         title: test.name,
         passed,
         reason,
-        expectedTape,
-        actualTape,
+        expectedTapes,
+        actualTapes,
         expectedResult: test.expected,
         actualResult,
         finalStateId: finalConfig.stateId,
@@ -163,8 +179,10 @@ export function runTests(
         title: test.name,
         passed: false,
         reason: "error",
-        expectedTape: trimTape(parseExpected(test.expectedOutput)),
-        actualTape: [],
+        expectedTapes: test.expectedOutput
+          .split("|")
+          .map((p) => trimTape(parseExpected(p))),
+        actualTapes: [],
         expectedResult: test.expected,
         actualResult: "error",
         finalStateId: "",

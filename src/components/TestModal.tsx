@@ -27,8 +27,8 @@ export interface TestResult {
   rejectStateId?: string;
   initialStateId?: string;
   reason: string;
-  expectedTape: string[];
-  actualTape: string[];
+  expectedTapes: string[][];
+  actualTapes: string[][];
   actualResult: string;
   steps: number;
 }
