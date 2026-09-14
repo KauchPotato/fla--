@@ -391,15 +391,44 @@ export default function DiagramView(props: {
     const dpr = window.devicePixelRatio || 1;
 
     // --- Camera interpolation for cinematic mode ---
-    if (props.dynamicMode && props.currentStateId) {
-      const activeState = store.states.find(s => s.id === props.currentStateId);
-      if (activeState && canvas) {
+    if (props.dynamicMode) {
+      let targetX: number | undefined;
+      let targetY: number | undefined;
+
+      if (props.activeTransitionId) {
+        // Pan to midpoint of active arrow
+        const trans = store.transitions.find(t => t.id === props.activeTransitionId);
+        if (trans) {
+          const from = store.states.find(s => s.id === trans.curr_state);
+          const to = store.states.find(s => s.id === trans.next_state);
+          if (from && to) {
+            targetX = (from.x + to.x) / 2;
+            targetY = (from.y + to.y) / 2;
+          } else if (from) {
+            targetX = from.x;
+            targetY = from.y;
+          }
+        }
+      } else if (props.currentStateId) {
+        // Pan to active state
+        const activeState = store.states.find(s => s.id === props.currentStateId);
+        if (activeState) {
+          targetX = activeState.x;
+          targetY = activeState.y;
+        }
+      }
+
+      if (targetX !== undefined && targetY !== undefined && canvas) {
         const cw = canvas.width / dpr;
         const ch = canvas.height / dpr;
         const targetZoom = 1.8;
         camTargetZoom = targetZoom;
-        camTargetOffsetX = cw / 2 - activeState.x * targetZoom;
-        camTargetOffsetY = ch / 2 - activeState.y * targetZoom;
+        camTargetOffsetX = cw / 2 - targetX * targetZoom;
+        camTargetOffsetY = ch / 2 - targetY * targetZoom;
+      } else {
+        camTargetZoom = 1;
+        camTargetOffsetX = 0;
+        camTargetOffsetY = 0;
       }
     } else {
       camTargetZoom = 1;

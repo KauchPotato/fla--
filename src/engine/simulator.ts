@@ -129,6 +129,7 @@ export function stepAll(
       step: config.step + 1,
       halted: false,
       accepted: !!state?.isAccept,
+      lastTransitionId: t.id,
     };
   });
 }

@@ -46,4 +46,5 @@ export interface Configuration {
   step: number;
   halted: boolean;
   accepted?: boolean;
+  lastTransitionId?: string;
 }

@@ -224,10 +224,16 @@ export default function Editor() {
 
   function transitionBetween(prev?: Configuration, cur?: Configuration): string | undefined {
     if (!prev || !cur) return undefined;
-    const tape = prev.tapes[0];
-    const symbol = tape.content[tape.headIndex] ?? "_";
+    // Use the transition ID recorded by the simulator if available
+    if (cur.lastTransitionId) return cur.lastTransitionId;
+    // Fallback: match by state pair and input symbols
+    const readSymbols = prev.tapes.map((tape) => tape.content[tape.headIndex] ?? "_");
     const t = machine.transitions.find(
-      (t) => t.curr_state === prev.stateId && t.input === symbol && t.next_state === cur.stateId
+      (t) =>
+        t.curr_state === prev.stateId &&
+        t.next_state === cur.stateId &&
+        t.input.length === readSymbols.length &&
+        t.input.every((sym, i) => sym === readSymbols[i])
     );
     return t?.id;
   }
