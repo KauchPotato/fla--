@@ -5,10 +5,10 @@ import type { MarkerTestResult } from "../engine/marker";
 
 const retroFont = "'Press Start 2P', monospace";
 const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
 const frameBg = "var(--frame-bg, #e3d3b5)";
 const btnGreen = "var(--btn-green, #4d9a38)";
 const btnRed = "var(--btn-red, #d23c2a)";
+const editorBg = "#9e7969";
 
 export function serializeTests(cases: TestCase[]): string {
   return cases
@@ -25,6 +25,7 @@ export interface TestPanelProps {
   onRunTests: () => void;
   testResults?: MarkerTestResult[];
   hasResults: boolean;
+  active?: boolean;
 }
 
 export default function TestPanel(props: TestPanelProps) {
@@ -74,13 +75,31 @@ export default function TestPanel(props: TestPanelProps) {
     props.testResults ? props.testResults.filter((r) => r.passed).length : 0,
   );
 
+  const btnBase: Record<string, string> = {
+    "font-family": retroFont,
+    "font-size": "9px",
+    color: "white",
+    padding: "8px 12px",
+    border: `3px solid ${darkBorder}`,
+    "box-shadow": `0 3px 0 ${darkBorder}`,
+    cursor: "pointer",
+    "text-shadow": "1px 1px 0 #000",
+    "white-space": "nowrap",
+  };
+
   return (
-    <div class="flex flex-col h-full" style={{ "background-color": panelBg }}>
+    <div class="flex flex-col h-full" style={{ "background-color": editorBg }}>
       {/* DSL text editor */}
       <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
         <textarea
           value={localText()}
           onInput={(e) => handleTextChange(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (props.active && e.shiftKey && e.key === "Enter") {
+              e.preventDefault();
+              props.onRunTests();
+            }
+          }}
           spellcheck={false}
           placeholder={"makeiotest(test_name, 0, 1011, 1011, acc);"}
           style={{
@@ -88,12 +107,12 @@ export default function TestPanel(props: TestPanelProps) {
             resize: "none",
             border: "none",
             "border-bottom": `2px solid ${darkBorder}`,
-            padding: "8px",
-            "font-family": "monospace",
+            padding: "12px",
+            "font-family": "JetBrains Mono, Consolas, monospace",
             "font-size": "13px",
             "line-height": "1.5",
-            color: darkBorder,
-            "background-color": "white",
+            color: "white",
+            "background-color": editorBg,
             outline: "none",
             "min-height": "80px",
           }}
@@ -102,24 +121,15 @@ export default function TestPanel(props: TestPanelProps) {
 
       {/* Toolbar */}
       <div
-        class="flex items-center gap-2 px-3 py-2 shrink-0"
+        class="flex items-center gap-3 px-4 py-2 shrink-0"
         style={{
           "background-color": frameBg,
-          "border-bottom": `2px solid ${darkBorder}`,
+          "border-top": `4px solid ${darkBorder}`,
+          "border-bottom": `4px solid ${darkBorder}`,
         }}
       >
         <button
-          style={{
-            "font-family": retroFont,
-            "font-size": "10px",
-            color: "white",
-            padding: "6px 10px",
-            border: `2px solid ${darkBorder}`,
-            "box-shadow": `0 2px 0 ${darkBorder}`,
-            cursor: "pointer",
-            "text-shadow": "1px 1px 0 #000",
-            "background-color": btnGreen,
-          }}
+          style={{ ...btnBase, "background-color": btnGreen }}
           onClick={props.onRunTests}
           disabled={parsedCases().length === 0}
         >
@@ -129,9 +139,8 @@ export default function TestPanel(props: TestPanelProps) {
         <span
           style={{
             "font-family": retroFont,
-            "font-size": "10px",
+            "font-size": "9px",
             color: darkBorder,
-            opacity: 0.7,
           }}
         >
           {parsedCases().length} test{parsedCases().length !== 1 ? "s" : ""}
@@ -141,7 +150,7 @@ export default function TestPanel(props: TestPanelProps) {
           <span
             style={{
               "font-family": retroFont,
-              "font-size": "10px",
+              "font-size": "9px",
               color:
                 passedCount() === props.testResults!.length ? btnGreen : btnRed,
             }}
@@ -152,10 +161,7 @@ export default function TestPanel(props: TestPanelProps) {
       </div>
 
       {/* Inline results */}
-      <div
-        class="flex-1 min-h-0 overflow-y-auto p-2"
-        style={{ "background-color": "white" }}
-      >
+      <div class="flex-1 min-h-0 overflow-y-auto p-2">
         <Show
           when={props.testResults && props.testResults.length > 0}
           fallback={
@@ -163,7 +169,7 @@ export default function TestPanel(props: TestPanelProps) {
               style={{
                 padding: "16px",
                 "text-align": "center",
-                color: darkBorder,
+                color: "white",
                 opacity: 0.5,
                 "font-family": retroFont,
                 "font-size": "10px",
@@ -173,7 +179,7 @@ export default function TestPanel(props: TestPanelProps) {
             </div>
           }
         >
-          <div class="flex flex-col gap-1">
+          <div class="flex flex-col gap-2">
             <For each={props.testResults}>
               {(result) => {
                 const tc = () =>
@@ -193,29 +199,31 @@ export default function TestPanel(props: TestPanelProps) {
                     style={{
                       display: "flex",
                       "flex-direction": "column",
-                      gap: "2px",
-                      padding: "6px 8px",
-                      "border-bottom": `1px solid rgba(74,48,24,0.15)`,
+                      gap: "4px",
+                      padding: "8px 10px",
+                      border: `3px solid ${darkBorder}`,
                       "background-color": result.passed
-                        ? "rgba(77,154,56,0.08)"
-                        : "rgba(210,60,42,0.08)",
+                        ? "#4d9a38"
+                        : "#d23c2a",
                       "font-family": retroFont,
-                      "font-size": "11px",
-                      color: darkBorder,
+                      "font-size": "10px",
+                      color: "white",
+                      "text-shadow": "1px 1px 0 rgba(0,0,0,0.3)",
                     }}
                   >
                     <div
                       style={{
                         display: "flex",
                         "align-items": "center",
-                        gap: "6px",
+                        gap: "8px",
                       }}
                     >
                       <span
                         style={{
-                          color: result.passed ? btnGreen : btnRed,
+                          color: "white",
                           "font-weight": "bold",
-                          "min-width": "30px",
+                          "font-size": "11px",
+                          "min-width": "36px",
                         }}
                       >
                         {result.passed ? "PASS" : "FAIL"}
@@ -223,21 +231,23 @@ export default function TestPanel(props: TestPanelProps) {
                       <span style={{ flex: 1, "font-weight": "bold" }}>
                         {result.title}
                       </span>
-                      <span style={{ opacity: 0.6 }}>
+                      <span style={{ opacity: 0.7 }}>
                         exp:{result.expectedResult}
                       </span>
-                      <span style={{ opacity: 0.6 }}>
+                      <span style={{ opacity: 0.7 }}>
                         got:{result.actualResult}
                       </span>
-                      <span style={{ opacity: 0.5 }}>{result.steps} steps</span>
+                      <span style={{ opacity: 0.6 }}>
+                        {result.steps} steps
+                      </span>
                     </div>
                     <div
                       style={{
                         display: "flex",
-                        gap: "8px",
-                        "font-size": "10px",
-                        opacity: 0.7,
-                        "padding-left": "36px",
+                        gap: "10px",
+                        "font-size": "9px",
+                        opacity: 0.8,
+                        "padding-left": "44px",
                       }}
                     >
                       <span>in:{tc()?.input ?? "?"}</span>

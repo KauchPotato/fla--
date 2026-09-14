@@ -160,6 +160,7 @@ export default function CodeEditor(props: CodeEditorProps) {
               onRunTests={props.onRunTests}
               testResults={props.testResults}
               hasResults={props.hasResults}
+              active={mode() === "tests"}
             />
           </div>
 
