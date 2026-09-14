@@ -8,6 +8,7 @@ const darkBorder = "var(--dark-border, #4a3018)";
 const frameBg = "var(--frame-bg, #e3d3b5)";
 const btnGreen = "var(--btn-green, #4d9a38)";
 const btnRed = "var(--btn-red, #d23c2a)";
+const btnYellow = "var(--btn-yellow, #df9b22)";
 const editorBg = "#9e7969";
 
 export function serializeTests(cases: TestCase[]): string {
@@ -77,9 +78,9 @@ export default function TestPanel(props: TestPanelProps) {
 
   const btnBase: Record<string, string> = {
     "font-family": retroFont,
-    "font-size": "9px",
+    "font-size": "11px",
     color: "white",
-    padding: "8px 12px",
+    padding: "10px 14px",
     border: `3px solid ${darkBorder}`,
     "box-shadow": `0 3px 0 ${darkBorder}`,
     cursor: "pointer",
@@ -89,9 +90,34 @@ export default function TestPanel(props: TestPanelProps) {
 
   return (
     <div class="flex flex-col h-full" style={{ "background-color": editorBg }}>
+      <style>{`
+        .test-textarea::placeholder {
+          color: rgba(255, 255, 255, 0.5);
+        }
+      `}</style>
+      {/* Title bar */}
+      <div
+        style={{
+          "background-color": darkBorder,
+          color: "#f5e8c9",
+          padding: "8px 12px",
+          "font-family": retroFont,
+          "font-size": "12px",
+          "letter-spacing": "1px",
+          display: "flex",
+          "justify-content": "space-between",
+          "align-items": "center",
+          "flex-shrink": 0,
+          "text-shadow": "1px 1px 0 #000",
+        }}
+      >
+        <span>TESTS</span>
+        <span style={{ "font-size": "9px", opacity: 0.7 }}>I/O testing</span>
+      </div>
       {/* DSL text editor */}
       <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
         <textarea
+          class="test-textarea"
           value={localText()}
           onInput={(e) => handleTextChange(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -129,7 +155,7 @@ export default function TestPanel(props: TestPanelProps) {
         }}
       >
         <button
-          style={{ ...btnBase, "background-color": btnGreen }}
+          style={{ ...btnBase, "background-color": btnYellow }}
           onClick={props.onRunTests}
           disabled={parsedCases().length === 0}
         >

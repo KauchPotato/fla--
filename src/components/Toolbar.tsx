@@ -46,7 +46,7 @@ const btnBlue = "var(--btn-blue, #376ec0)";
 
 const btnBase: Record<string, string> = {
   "font-family": retroFont,
-  "font-size": "9px",
+  "font-size": "11px",
   color: "white",
   padding: "8px 12px",
   border: `3px solid ${darkBorder}`,
@@ -61,7 +61,7 @@ const inputStyle: Record<string, string> = {
   border: `3px solid ${darkBorder}`,
   "background-color": "white",
   "font-family": retroFont,
-  "font-size": "9px",
+  "font-size": "11px",
   color: darkBorder,
   "box-sizing": "border-box",
   outline: "none",
@@ -296,7 +296,7 @@ export default function Toolbar(props: ToolbarProps) {
     >
       <Show when={props.onBack}>
         <button
-          style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none" }}
+          style={{ ...btnBase, "background-color": btnRed, "font-size": "13px" }}
           onClick={props.onBack}
           title="Back to home"
         >
@@ -310,7 +310,7 @@ export default function Toolbar(props: ToolbarProps) {
           <button
             style={{
               "font-family": retroFont,
-              "font-size": "10px",
+              "font-size": "12px",
               color: darkBorder,
               "font-weight": "bold",
               background: "none",
@@ -354,7 +354,16 @@ export default function Toolbar(props: ToolbarProps) {
       <div class="flex items-center gap-2.5">
         {/* Mode toggle */}
         <button
-          style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none", "font-size": "8px", padding: "6px 10px" }}
+          style={{
+            ...btnBase,
+            "background-color": props.testMode ? btnRed : frameBg,
+            color: props.testMode ? "white" : darkBorder,
+            "text-shadow": props.testMode ? "1px 1px 0 #000" : "none",
+            "border": props.testMode ? `3px solid #8a2018` : `3px solid ${darkBorder}`,
+            "box-shadow": props.testMode ? `0 3px 0 #8a2018, inset 0 0 8px rgba(0,0,0,0.2)` : `0 3px 0 ${darkBorder}`,
+            "font-size": "10px",
+            padding: "6px 10px",
+          }}
           onClick={() => props.onTestModeToggle()}
           title="Switch between Single Input and I/O Testing"
         >
@@ -364,14 +373,14 @@ export default function Toolbar(props: ToolbarProps) {
         {/* Input field or Edit Test Cases button */}
         {props.testMode ? (
           <button
-            style={{ ...btnBase, "background-color": btnBlue, "font-size": "8px", padding: "6px 10px" }}
+            style={{ ...btnBase, "background-color": btnBlue, "font-size": "10px", padding: "6px 10px" }}
             onClick={props.onEditTestCases}
             title="Edit test cases"
           >
             EDIT TESTS
           </button>
         ) : (
-          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+          <label class="flex items-center gap-1" style={{ "font-size": "10px", color: darkBorder }}>
             <span style={{ "white-space": "nowrap" }}>INPUT</span>
             <input
               style={{ ...inputStyle, width: "80px", "font-family": retroFont }}
@@ -404,7 +413,7 @@ export default function Toolbar(props: ToolbarProps) {
         </div>
 
         {!props.testMode && (
-          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+          <label class="flex items-center gap-1" style={{ "font-size": "10px", color: darkBorder }}>
             <span style={{ "white-space": "nowrap" }}>SPD</span>
             <input
               class="h-1 cursor-pointer"
@@ -416,7 +425,7 @@ export default function Toolbar(props: ToolbarProps) {
               value={props.speed}
               onInput={(e) => props.onSpeedChange(Number(e.currentTarget.value))}
             />
-            <span style={{ "min-width": "32px", "text-align": "right", "font-family": retroFont, "font-size": "8px" }}>{props.speed}/s</span>
+            <span style={{ "min-width": "32px", "text-align": "right", "font-family": retroFont, "font-size": "10px" }}>{props.speed}/s</span>
           </label>
         )}
 
@@ -448,9 +457,9 @@ export default function Toolbar(props: ToolbarProps) {
         )}
 
         <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
-          <span style={{ "font-family": retroFont, "font-size": "8px", color: darkBorder }}>MODE</span>
+          <span style={{ "font-family": retroFont, "font-size": "10px", color: darkBorder }}>MODE</span>
           <select
-            style={{ "font-family": retroFont, "font-size": "8px", padding: "4px 6px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", cursor: "pointer" }}
+            style={{ "font-family": retroFont, "font-size": "10px", padding: "4px 6px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", cursor: "pointer" }}
             value={machine.variant}
             onChange={(e) => setVariant(e.currentTarget.value as Variant)}
           >
@@ -463,12 +472,12 @@ export default function Toolbar(props: ToolbarProps) {
 
         <Show when={isMultiTapeVariant(machine.variant)}>
           <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
-            <span style={{ "font-family": retroFont, "font-size": "8px", color: darkBorder }}>TAPES</span>
+            <span style={{ "font-family": retroFont, "font-size": "10px", color: darkBorder }}>TAPES</span>
             <input
               type="number"
               min={2}
               max={10}
-              style={{ "font-family": retroFont, "font-size": "8px", width: "36px", padding: "4px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", "text-align": "center" }}
+              style={{ "font-family": retroFont, "font-size": "10px", width: "36px", padding: "4px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", "text-align": "center" }}
               value={machine.tapeCount}
               onInput={(e) => setTapeCount(Number(e.currentTarget.value))}
             />
@@ -495,10 +504,10 @@ export default function Toolbar(props: ToolbarProps) {
             {props.saving ? "..." : props.saved ? "SAVED" : "SAVE"}
           </button>
         </Show>
-        <button style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none" }} onClick={handleSaveJSON}>
+        <button style={{ ...btnBase, "background-color": btnYellow }} onClick={handleSaveJSON}>
           JSON
         </button>
-        <button style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none" }} onClick={handleExportPNG}>
+        <button style={{ ...btnBase, "background-color": btnGreen }} onClick={handleExportPNG}>
           PNG
         </button>
       </div>

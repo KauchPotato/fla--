@@ -78,18 +78,20 @@ export default function TransitionPanel() {
       <div
         style={{
           "background-color": darkBorder,
-          color: panelBg,
-          padding: "6px 10px",
-          "font-size": "10px",
+          color: "#f5e8c9",
+          padding: "8px 12px",
+          "font-size": "12px",
+          "font-family": retroFont,
           "letter-spacing": "1px",
           display: "flex",
           "justify-content": "space-between",
           "align-items": "center",
           "flex-shrink": 0,
+          "text-shadow": "1px 1px 0 #000",
         }}
       >
         <span>TRANSITIONS</span>
-        <span style={{ "font-size": "8px", opacity: 0.6 }}>
+        <span style={{ "font-size": "9px", opacity: 0.7 }}>
           read / write / move
         </span>
       </div>

@@ -70,11 +70,12 @@ export default function CodeEditor(props: CodeEditorProps) {
         <button
           style={{
             ...tabBase,
-            "background-color": mode() === "code" ? panelBg : "transparent",
-            color: mode() === "code" ? darkBorder : "#868e96",
-            "border-right": `2px solid ${darkBorder}`,
-            "border-bottom":
-              mode() === "code" ? "none" : `3px solid ${darkBorder}`,
+            "background-color": mode() === "code" ? "#d23c2a" : "transparent",
+            color: mode() === "code" ? "white" : "black",
+            "border": mode() === "code" ? `3px solid #8a2018` : "none",
+            "border-right": mode() === "code" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "code" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "code" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("code")}
@@ -85,12 +86,12 @@ export default function CodeEditor(props: CodeEditorProps) {
         <button
           style={{
             ...tabBase,
-            "background-color":
-              mode() === "transitions" ? panelBg : "transparent",
-            color: mode() === "transitions" ? darkBorder : "#868e96",
-            "border-right": `2px solid ${darkBorder}`,
-            "border-bottom":
-              mode() === "transitions" ? "none" : `3px solid ${darkBorder}`,
+            "background-color": mode() === "transitions" ? "#d23c2a" : "transparent",
+            color: mode() === "transitions" ? "white" : "black",
+            "border": mode() === "transitions" ? `3px solid #8a2018` : "none",
+            "border-right": mode() === "transitions" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "transitions" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "transitions" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("transitions")}
@@ -101,11 +102,12 @@ export default function CodeEditor(props: CodeEditorProps) {
         <button
           style={{
             ...tabBase,
-            "background-color": mode() === "tests" ? panelBg : "transparent",
-            color: mode() === "tests" ? darkBorder : "#868e96",
-            "border-right": `2px solid ${darkBorder}`,
-            "border-bottom":
-              mode() === "tests" ? "none" : `3px solid ${darkBorder}`,
+            "background-color": mode() === "tests" ? "#d23c2a" : "transparent",
+            color: mode() === "tests" ? "white" : "black",
+            "border": mode() === "tests" ? `3px solid #8a2018` : "none",
+            "border-right": mode() === "tests" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "tests" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "tests" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("tests")}
@@ -116,12 +118,12 @@ export default function CodeEditor(props: CodeEditorProps) {
         <button
           style={{
             ...tabBase,
-            "background-color":
-              mode() === "complexity" ? panelBg : "transparent",
-            color: mode() === "complexity" ? darkBorder : "#868e96",
-            "border-right": `2px solid ${darkBorder}`,
-            "border-bottom":
-              mode() === "complexity" ? "none" : `3px solid ${darkBorder}`,
+            "background-color": mode() === "complexity" ? "#d23c2a" : "transparent",
+            color: mode() === "complexity" ? "white" : "black",
+            "border": mode() === "complexity" ? `3px solid #8a2018` : "none",
+            "border-right": mode() === "complexity" ? `3px solid #8a2018` : `2px solid ${darkBorder}`,
+            "border-bottom": mode() === "complexity" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "complexity" ? "1px 1px 0 #000" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("complexity")}
@@ -133,27 +135,27 @@ export default function CodeEditor(props: CodeEditorProps) {
 
       <div class="flex-1 overflow-hidden relative">
         <div
-          class="flex flex-col w-full h-[400%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
+          class="flex flex-row h-full w-[400%] transition-transform duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{
             transform:
               mode() === "transitions"
-                ? "translateY(-25%)"
+                ? "translateX(-25%)"
                 : mode() === "tests"
-                  ? "translateY(-50%)"
+                  ? "translateX(-50%)"
                   : mode() === "complexity"
-                    ? "translateY(-75%)"
-                    : "translateY(0)",
+                    ? "translateX(-75%)"
+                    : "translateX(0)",
           }}
         >
-          <div class="w-full h-1/4 overflow-hidden flex flex-col">
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
             <Parser value={source()} onChange={handleInput} />
           </div>
 
-          <div class="w-full h-1/4 overflow-hidden flex flex-col">
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
             <TransitionPanel />
           </div>
 
-          <div class="w-full h-1/4 overflow-hidden flex flex-col">
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
             <TestPanel
               testCases={props.testCases}
               onTestCasesChange={props.onTestCasesChange}
@@ -164,7 +166,7 @@ export default function CodeEditor(props: CodeEditorProps) {
             />
           </div>
 
-          <div class="w-full h-1/4 overflow-hidden flex flex-col">
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
             <ComplexityPanel
               testCases={props.testCases}
               singleInput={props.singleInput}

@@ -10,6 +10,7 @@ const panelBg = "var(--panel-bg, #f5e8c9)";
 const frameBg = "var(--frame-bg, #e3d3b5)";
 const btnGreen = "var(--btn-green, #4d9a38)";
 const btnBlue = "var(--btn-blue, #376ec0)";
+const editorBg = "#9e7969";
 
 interface ComplexityPanelProps {
   testCases: TestCase[];
@@ -48,13 +49,13 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
   return (
     <div
       class="flex flex-col h-full overflow-hidden"
-      style={{ "background-color": panelBg }}
+      style={{ "background-color": editorBg }}
     >
       {/* Title bar */}
       <div
         style={{
           "background-color": darkBorder,
-          color: panelBg,
+          color: "#f5e8c9",
           padding: "8px 12px",
           "font-family": retroFont,
           "font-size": "12px",
@@ -63,6 +64,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
           "justify-content": "space-between",
           "align-items": "center",
           "flex-shrink": 0,
+          "text-shadow": "1px 1px 0 #000",
         }}
       >
         <span>COMPLEXITY</span>
@@ -80,7 +82,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
               "justify-content": "center",
               "font-family": retroFont,
               "font-size": "10px",
-              color: darkBorder,
+              color: "white",
               opacity: 0.5,
               padding: "16px",
               "text-align": "center",
@@ -98,7 +100,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
           <div
             style={{
               border: `3px solid ${darkBorder}`,
-              "background-color": "white",
+              "background-color": frameBg,
               overflow: "hidden",
             }}
           >
@@ -114,7 +116,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
               <thead>
                 <tr
                   style={{
-                    "background-color": frameBg,
+                    "background-color": panelBg,
                     "border-bottom": `2px solid ${darkBorder}`,
                   }}
                 >
