@@ -102,6 +102,16 @@ export default function Editor() {
   let playIndex = 0;
   let stepPhase: "arrow" | "state" = "arrow";
 
+  // Auto-load palindrome example when switching to multi-tape variant
+  createEffect(() => {
+    const v = machine.variant;
+    if (v === "multi-tape" || v === "multi-tape-multi-step") {
+      if (examples["multitape-copy"]) {
+        deserializeMachine(examples["multitape-copy"]);
+      }
+    }
+  });
+
   function restorePendingSave(): boolean {
     let raw: string | null = null;
     try {
@@ -702,6 +712,7 @@ export default function Editor() {
             onRunTests={handleRunAllTests}
             testResults={markerResults()}
             hasResults={testResults() !== undefined}
+            singleInput={input()}
           />
         </div>
       </div>
