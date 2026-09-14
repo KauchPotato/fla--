@@ -1,4 +1,6 @@
-import { For, createMemo } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
+import type { Configuration } from "../engine/types";
+import { machine } from "../store/machineStore";
 
 const retroFont = "'Press Start 2P', monospace";
 const darkBorder = "var(--dark-border, #4a3018)";
@@ -8,30 +10,52 @@ const activeRed = "var(--active-red, #c84630)";
 const tapeStripBg = "#3b2412";
 const tapeCellBg = "#f8ead0";
 
+const MIN_HEIGHT = 90;  // ~1 tape
+const MAX_HEIGHT = 400; // ~4 tapes
+
 type TapeVisualizerProps = {
-  content: string[];
-  headIndex: number;
-  currentState: string;
+  config?: Configuration;
+  currentState?: string;
 };
 
 export const TapeVisualizer = (props: TapeVisualizerProps) => {
-  const cells = createMemo(() => {
-    const raw = props.content && props.content.length > 0 ? props.content : ["_"];
-    const padded = [...raw];
-    while (padded.length < Math.max(15, props.headIndex + 5)) {
-      padded.push("_");
-    }
-    return padded;
-  });
+  const [height, setHeight] = createSignal(MIN_HEIGHT);
+  let startY = 0;
+  let startHeight = MIN_HEIGHT;
+
+  function onResizeStart(e: MouseEvent) {
+    e.preventDefault();
+    startY = e.clientY;
+    startHeight = height();
+    document.body.style.cursor = "ns-resize";
+    document.body.style.userSelect = "none";
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientY - startY;
+      const newH = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, startHeight - delta));
+      setHeight(newH);
+    };
+    const onUp = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
+
+  const tapes = () => props.config?.tapes ?? [];
+  const multiTape = () => tapes().length > 1;
 
   return (
     <div
       style={{
         "background-color": frameBg,
         border: `3px solid ${darkBorder}`,
-        padding: "8px 10px",
         "font-family": retroFont,
         "flex-shrink": 0,
+        display: "flex",
+        "flex-direction": "column",
       }}
     >
       {/* Header: State badge */}
@@ -40,9 +64,10 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           display: "flex",
           "align-items": "center",
           "justify-content": "space-between",
-          "margin-bottom": "6px",
+          padding: "8px 10px",
           "font-size": "10px",
           color: darkBorder,
+          "flex-shrink": 0,
         }}
       >
         <span style={{ "font-weight": "bold", "letter-spacing": "0.5px" }}>TAPE</span>
@@ -59,77 +84,151 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
         </span>
       </div>
 
-      {/* Tape strip */}
+      {/* Resize handle (top edge) */}
       <div
         style={{
+          height: "6px",
+          "background-color": darkBorder,
+          cursor: "ns-resize",
+          "flex-shrink": 0,
+          opacity: 0.5,
+        }}
+        onMouseDown={onResizeStart}
+      />
+
+      {/* Tapes container */}
+      <div
+        style={{
+          height: `${height()}px`,
+          "overflow-y": "auto",
+          "scrollbar-width": "none",
+          padding: "4px 10px 8px 10px",
           display: "flex",
-          gap: "3px",
-          "overflow-x": "auto",
-          padding: "16px 6px 8px 6px",
-          "background-color": tapeStripBg,
-          border: `3px solid ${darkBorder}`,
+          "flex-direction": "column",
+          gap: "6px",
         }}
       >
-        <For each={cells()}>
-          {(symbol, index) => {
-            const isHead = () => index() === props.headIndex;
-            return (
-              <div style={{ display: "flex", "flex-direction": "column", "align-items": "center" }}>
-                {/* Head pointer arrow */}
-                <div
-                  style={{
-                    height: "10px",
-                    "margin-bottom": "2px",
-                    opacity: isHead() ? 1 : 0,
-                    color: "#ffd700",
-                    "font-size": "16px",
-                    "text-shadow": "1px 1px 0 #000",
-                    "line-height": "1",
-                  }}
-                >
-                  {"\u25BC"}
-                </div>
+        <style>{`div::-webkit-scrollbar { display: none; }`}</style>
+        <Show
+          when={tapes().length > 0}
+          fallback={
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                "align-items": "center",
+                "justify-content": "center",
+                "font-size": "10px",
+                color: darkBorder,
+                opacity: 0.5,
+              }}
+            >
+              Run the machine to see the tape
+            </div>
+          }
+        >
+          <For each={tapes()}>
+            {(tape, i) => {
+              const cells = () => {
+                const raw = tape.content.length > 0 ? tape.content : ["_"];
+                const padded = [...raw];
+                while (padded.length < Math.max(15, tape.headIndex + 5)) {
+                  padded.push("_");
+                }
+                return padded;
+              };
+              return (
+                <div>
+                  {/* Tape label for multi-tape */}
+                  <Show when={multiTape()}>
+                    <div
+                      style={{
+                        "font-size": "8px",
+                        color: darkBorder,
+                        "margin-bottom": "2px",
+                        "letter-spacing": "0.5px",
+                      }}
+                    >
+                      TAPE {i() + 1}
+                    </div>
+                  </Show>
+                  {/* Tape strip */}
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "3px",
+                      "overflow-x": "auto",
+                      padding: "12px 4px 6px 4px",
+                      "background-color": tapeStripBg,
+                      border: `2px solid ${darkBorder}`,
+                    }}
+                  >
+                    <For each={cells()}>
+                      {(symbol, index) => {
+                        const isHead = () => index() === tape.headIndex;
+                        return (
+                          <div style={{ display: "flex", "flex-direction": "column", "align-items": "center" }}>
+                            {/* Head pointer arrow */}
+                            <div
+                              style={{
+                                height: "10px",
+                                "margin-bottom": "2px",
+                                opacity: isHead() ? 1 : 0,
+                                color: "#ffd700",
+                                "font-size": "14px",
+                                "text-shadow": "1px 1px 0 #000",
+                                "line-height": "1",
+                              }}
+                            >
+                              {"\u25BC"}
+                            </div>
 
-                {/* Tape cell */}
-                <div
-                  style={{
-                    "min-width": "44px",
-                    height: "46px",
-                    display: "flex",
-                    "align-items": "center",
-                    "justify-content": "center",
-                    "font-family": retroFont,
-                    "font-size": "16px",
-                    "font-weight": "bold",
-                    border: `3px solid ${darkBorder}`,
-                    "background-color": isHead() ? activeRed : tapeCellBg,
-                    color: isHead() ? "white" : darkBorder,
-                    "text-shadow": isHead() ? "1px 1px 0 #000" : "none",
-                  }}
-                >
-                  {symbol === "_" ? (
-                    <span style={{ opacity: 0.4 }}>{"\u2423"}</span>
-                  ) : (
-                    symbol
-                  )}
-                </div>
+                            {/* Tape cell */}
+                            <div
+                              style={{
+                                "min-width": "38px",
+                                height: "40px",
+                                display: "flex",
+                                "align-items": "center",
+                                "justify-content": "center",
+                                "font-family": retroFont,
+                                "font-size": "14px",
+                                "font-weight": "bold",
+                                border: `2px solid ${darkBorder}`,
+                                "background-color": isHead() ? activeRed : tapeCellBg,
+                                color: isHead() ? "white" : darkBorder,
+                                "text-shadow": isHead() ? "1px 1px 0 #000" : "none",
+                              }}
+                            >
+                              {symbol === "_" ? (
+                                <span style={{ opacity: 0.4 }}>{"\u2423"}</span>
+                              ) : (
+                                symbol
+                              )}
+                            </div>
 
-                {/* Cell index */}
-                <span
-                  style={{
-                    "font-family": retroFont,
-                    "font-size": "9px",
-                    "margin-top": "2px",
-                    color: isHead() ? "#ffd700" : "rgba(248,234,208,0.4)",
-                    "font-weight": isHead() ? "bold" : "normal",
-                  }}
-                >
-                  {index()}
-                </span>
-              </div>
-            );
-          }}
-        </For>
+                            {/* Cell index */}
+                            <span
+                              style={{
+                                "font-family": retroFont,
+                                "font-size": "8px",
+                                "margin-top": "1px",
+                                color: isHead() ? "#ffd700" : "rgba(248,234,208,0.4)",
+                                "font-weight": isHead() ? "bold" : "normal",
+                              }}
+                            >
+                              {index()}
+                            </span>
+                          </div>
+                        );
+                      }}
+                    </For>
+                  </div>
+                </div>
+              );
+            }}
+          </For>
+        </Show>
       </div>
     </div>
   );

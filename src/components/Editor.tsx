@@ -679,8 +679,7 @@ export default function Editor() {
             />
           </div>
           <TapeVisualizer
-            content={config()?.tapes[0]?.content ?? input().split("")}
-            headIndex={config()?.tapes[0]?.headIndex ?? 0}
+            config={config()}
             currentState={
               machine.states.find((s) => s.id === config()?.stateId)?.label ??
               config()?.stateId ??
