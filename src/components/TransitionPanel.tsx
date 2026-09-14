@@ -1,25 +1,45 @@
 import { For, createEffect, createSignal } from "solid-js";
 import { machine, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
-import type { Move } from "../engine/types";
+import { formatTransitionLabel } from "../engine/tmUtils";
 
+const retroFont = "'Press Start 2P', monospace";
+const darkBorder = "var(--dark-border, #4a3018)";
+const panelBg = "var(--panel-bg, #f5e8c9)";
+const frameBg = "var(--frame-bg, #e3d3b5)";
+const btnGreen = "var(--btn-green, #4d9a38)";
+const btnRed = "var(--btn-red, #d23c2a)";
+const btnBlue = "var(--btn-blue, #376ec0)";
 
-const MOVES: { value: Move; label: string }[] = [
-  { value: "L", label: "L \u00b7 left" },
-  { value: "R", label: "R \u00b7 right" },
+const inputStyle: Record<string, string> = {
+  padding: "6px 8px",
+  border: `3px solid ${darkBorder}`,
+  "background-color": "white",
+  "font-family": retroFont,
+  "font-size": "9px",
+  color: darkBorder,
+  "box-sizing": "border-box",
+  outline: "none",
+  width: "100%",
+};
+
+const MOVES = [
+  { value: "L", label: "L" },
+  { value: "R", label: "R" },
+  { value: "S", label: "S" },
 ];
 
 export default function TransitionPanel() {
   const states = () => machine.states;
   const transitions = () => machine.transitions;
+  const tapeCount = () => machine.tapeCount;
 
   const [fromId, setFromId] = createSignal("");
   const [toId, setToId] = createSignal("");
   const [readSym, setReadSym] = createSignal("");
   const [writeSym, setWriteSym] = createSignal("");
-  const [moveDir, setMoveDir] = createSignal<Move>("R");
+  const [moveDir, setMoveDir] = createSignal("R");
   const [editingId, setEditingId] = createSignal<string | null>(null);
 
-  // Keep From/To selectors pointing at states that actually exist.
   createEffect(() => {
     const list = states();
     if (list.length === 0) return;
@@ -42,22 +62,33 @@ export default function TransitionPanel() {
     setEditingId(t.id);
     setFromId(t.curr_state);
     setToId(t.next_state);
-    setReadSym(t.input);
-    setWriteSym(t.output);
-    setMoveDir(t.direction);
+    // For single-tape, just use first element; for multi-tape, join with comma
+    setReadSym(t.input.join(","));
+    setWriteSym(t.output.join(","));
+    setMoveDir(t.direction.join(","));
   }
 
   function submit(e: Event) {
     e.preventDefault();
     const from = fromId();
     const to = toId();
-    const r = readSym().trim() || "_";
-    const w = writeSym().trim() || "_";
+    // Parse comma-separated values for multi-tape support
+    const r = readSym().split(",").map(s => s.trim() || "_");
+    const w = writeSym().split(",").map(s => s.trim() || "_");
+    const d = moveDir().split(",").map(s => s.trim() || "R");
     if (!from || !to) return;
+
+    // Ensure arrays match tapeCount
+    while (r.length < tapeCount()) r.push("_");
+    while (w.length < tapeCount()) w.push("_");
+    while (d.length < tapeCount()) d.push("S");
+    if (r.length > tapeCount()) r.length = tapeCount();
+    if (w.length > tapeCount()) w.length = tapeCount();
+    if (d.length > tapeCount()) d.length = tapeCount();
 
     const editing = editingId();
     if (editing) {
-      updateTransition(editing, { curr_state: from, input: r, next_state: to, output: w, direction: moveDir() });
+      updateTransition(editing, { curr_state: from, input: r, next_state: to, output: w, direction: d });
     } else {
       addTransition({
         id: generateId(),
@@ -65,7 +96,7 @@ export default function TransitionPanel() {
         input: r,
         next_state: to,
         output: w,
-        direction: moveDir(),
+        direction: d,
       });
     }
     resetForm();
@@ -77,96 +108,188 @@ export default function TransitionPanel() {
   }
 
   return (
-    <div class="flex flex-col h-full overflow-hidden bg-white border border-[#ddd] rounded">
-      <div class="px-3 py-2 bg-[#f1f3f5] border-b border-[#ddd] text-sm font-semibold text-[#495057] flex justify-between items-center">
-        <span>Transitions</span>
-        <span class="font-normal text-[11px] text-[#868e96]">{"from \u00b7 read \u2192 to \u00b7 write \u00b7 move"}</span>
+    <div
+      class="flex flex-col h-full overflow-hidden"
+      style={{ "background-color": panelBg, border: `4px solid ${darkBorder}`, "font-family": retroFont }}
+    >
+      {/* Title bar */}
+      <div
+        style={{
+          "background-color": darkBorder,
+          color: panelBg,
+          padding: "8px 12px",
+          "font-size": "10px",
+          "letter-spacing": "1px",
+          display: "flex",
+          "justify-content": "space-between",
+          "align-items": "center",
+        }}
+      >
+        <span>TRANSITIONS</span>
+        <span style={{ "font-size": "7px", opacity: 0.7 }}>from / read / to / write / move</span>
       </div>
 
-      <form class="px-3 py-2.5 border-b border-[#eee] flex flex-col gap-2" onSubmit={submit}>
+      {/* Form */}
+      <form
+        style={{ padding: "12px", "border-bottom": `3px solid ${darkBorder}`, display: "flex", "flex-direction": "column", gap: "8px" }}
+        onSubmit={submit}
+      >
         <div class="flex gap-2 items-end">
-          <label class="flex flex-col gap-0.5 flex-1">
-            <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">From</span>
-            <select value={fromId()} onInput={(e) => setFromId(e.currentTarget.value)} class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]">
+          <label class="flex flex-col gap-1 flex-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span>FROM</span>
+            <select value={fromId()} onInput={(e) => setFromId(e.currentTarget.value)} style={inputStyle}>
               <For each={states()}>{(s) => <option value={s.id}>{s.label}</option>}</For>
             </select>
           </label>
-          <label class="flex flex-col gap-0.5 flex-1 max-w-[70px]">
-            <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">Read</span>
+          <label class="flex flex-col gap-1" style={{ "font-size": "8px", color: darkBorder, "max-width": "70px", width: "100%" }}>
+            <span>READ</span>
             <input
               value={readSym()}
               onInput={(e) => setReadSym(e.currentTarget.value)}
               placeholder="_"
-              maxLength={3}
+              maxLength={7}
               spellcheck={false}
-              class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors text-center font-mono focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]"
+              style={{ ...inputStyle, "text-align": "center" }}
             />
           </label>
         </div>
 
         <div class="flex gap-2 items-end">
-          <label class="flex flex-col gap-0.5 flex-1">
-            <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">To</span>
-            <select value={toId()} onInput={(e) => setToId(e.currentTarget.value)} class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]">
+          <label class="flex flex-col gap-1 flex-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span>TO</span>
+            <select value={toId()} onInput={(e) => setToId(e.currentTarget.value)} style={inputStyle}>
               <For each={states()}>{(s) => <option value={s.id}>{s.label}</option>}</For>
             </select>
           </label>
-          <label class="flex flex-col gap-0.5 flex-1 max-w-[70px]">
-            <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">Write</span>
+          <label class="flex flex-col gap-1" style={{ "font-size": "8px", color: darkBorder, "max-width": "70px", width: "100%" }}>
+            <span>WRITE</span>
             <input
               value={writeSym()}
               onInput={(e) => setWriteSym(e.currentTarget.value)}
               placeholder="_"
-              maxLength={3}
+              maxLength={7}
               spellcheck={false}
-              class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors text-center font-mono focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]"
+              style={{ ...inputStyle, "text-align": "center" }}
             />
           </label>
         </div>
 
         <div class="flex gap-2 items-end">
-          <label class="flex flex-col gap-0.5 flex-1">
-            <span class="text-[11px] font-semibold text-[#868e96] uppercase tracking-wide">Move</span>
-            <select value={moveDir()} onInput={(e) => setMoveDir(e.currentTarget.value as Move)} class="px-2 py-1.5 border border-[#ced4da] rounded text-[13px] bg-white text-[#333] outline-none transition-colors focus:border-[#007bff] focus:ring-2 focus:ring-[rgba(0,123,255,0.15)]">
-              <For each={MOVES}>{(m) => <option value={m.value}>{m.label}</option>}</For>
-            </select>
+          <label class="flex flex-col gap-1 flex-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span>MOVE</span>
+            <input
+              value={moveDir()}
+              onInput={(e) => setMoveDir(e.currentTarget.value)}
+              placeholder="R"
+              maxLength={7}
+              spellcheck={false}
+              style={{ ...inputStyle, "text-align": "center" }}
+            />
           </label>
-          <div class="flex gap-1.5 items-end pb-px">
-            <button type="submit" class="px-3.5 py-1.5 border border-[#007bff] rounded text-[13px] cursor-pointer bg-[#007bff] text-white transition-colors whitespace-nowrap hover:bg-[#0069d9]">
-              {editingId() ? "Update" : "Add"}
+          <div class="flex gap-1 items-end">
+            <button
+              type="submit"
+              style={{
+                "font-family": retroFont,
+                "font-size": "9px",
+                color: "white",
+                padding: "8px 14px",
+                border: `3px solid ${darkBorder}`,
+                "box-shadow": `0 3px 0 ${darkBorder}`,
+                "background-color": btnGreen,
+                cursor: "pointer",
+                "text-shadow": "1px 1px 0 #000",
+                "white-space": "nowrap",
+              }}
+            >
+              {editingId() ? "UPDATE" : "ADD"}
             </button>
             {editingId() && (
-              <button type="button" class="px-3.5 py-1.5 border border-[#ced4da] rounded text-[13px] cursor-pointer bg-white text-[#495057] transition-colors whitespace-nowrap hover:bg-[#e9ecef]" onClick={resetForm}>
-                Cancel
+              <button
+                type="button"
+                style={{
+                  "font-family": retroFont,
+                  "font-size": "9px",
+                  color: darkBorder,
+                  padding: "8px 14px",
+                  border: `3px solid ${darkBorder}`,
+                  "box-shadow": `0 3px 0 ${darkBorder}`,
+                  "background-color": frameBg,
+                  cursor: "pointer",
+                  "white-space": "nowrap",
+                }}
+                onClick={resetForm}
+              >
+                CANCEL
               </button>
             )}
           </div>
         </div>
       </form>
 
-      <ul class="flex-1 overflow-y-auto list-none m-0 p-0">
+      {/* Transition list */}
+      <ul class="flex-1 overflow-y-auto" style={{ "list-style": "none", margin: 0, padding: 0 }}>
         <For
           each={transitions()}
           fallback={
-            <li class="px-4 py-6 text-center text-[#adb5bd] text-[13px] leading-relaxed">
-              {"No transitions yet \u2014 add one above, or long-press a state in the diagram and drag to another."}
+            <li style={{ padding: "24px 16px", "text-align": "center", color: darkBorder, opacity: 0.5, "font-size": "8px", "line-height": 1.8 }}>
+              No transitions yet. Add one above, or drag between states in the diagram.
             </li>
           }
         >
           {(t) => (
             <li
-              class={`flex items-center border-b border-[#f1f3f5] transition-colors hover:bg-[#f8f9fa] ${t.id === editingId() ? "bg-[#e7f1ff] border-l-[3px] border-l-[#007bff]" : ""}`}
+              style={{
+                display: "flex",
+                "align-items": "center",
+                "border-bottom": `2px solid rgba(74,48,24,0.15)`,
+                "background-color": t.id === editingId() ? "rgba(74,144,226,0.1)" : "transparent",
+                "border-left": t.id === editingId() ? `4px solid ${btnBlue}` : "4px solid transparent",
+              }}
             >
-              <button class="flex-1 flex justify-between items-center px-3 py-2 border-none bg-none cursor-pointer text-left text-[13px] text-[#333]" onClick={() => loadForEdit(t.id)} title="Click to edit">
-                <span class="font-semibold text-[#495057]">
-                  {labelOf(t.curr_state)} <span class="text-[#007bff] mx-0.5">{"\u2192"}</span> {labelOf(t.next_state)}
+              <button
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  "justify-content": "space-between",
+                  "align-items": "center",
+                  padding: "8px 12px",
+                  border: "none",
+                  background: "none",
+                  cursor: "pointer",
+                  "text-align": "left",
+                  "font-family": retroFont,
+                  "font-size": "9px",
+                  color: darkBorder,
+                }}
+                onClick={() => loadForEdit(t.id)}
+                title="Click to edit"
+              >
+                <span style={{ "font-weight": "bold" }}>
+                  {labelOf(t.curr_state)} {"\u2192"} {labelOf(t.next_state)}
                 </span>
-                <span class="font-mono text-xs text-[#868e96] bg-[#f1f3f5] px-1.5 py-0.5 rounded-sm">
-                  {t.input} / {t.output} , {t.direction}
+                <span
+                  style={{
+                    "font-size": "8px",
+                    opacity: 0.7,
+                    "background-color": "rgba(74,48,24,0.08)",
+                    padding: "2px 6px",
+                  }}
+                >
+                  {formatTransitionLabel(t, tapeCount())}
                 </span>
               </button>
               <button
-                class="px-2.5 py-1 border-none bg-none cursor-pointer text-[#adb5bd] text-lg leading-none transition-colors hover:text-[#d32f2f]"
+                style={{
+                  padding: "4px 10px",
+                  border: "none",
+                  background: "none",
+                  cursor: "pointer",
+                  color: btnRed,
+                  "font-size": "14px",
+                  "font-family": retroFont,
+                  "line-height": 1,
+                }}
                 onClick={() => remove(t.id)}
                 title="Delete"
                 aria-label="Delete transition"

@@ -1,18 +1,32 @@
 import { Show, createSignal } from "solid-js";
-import { machine } from "../store/machineStore";
+import { ComplexityDisplay } from "./ComplexityDisplay";
+import type { ComplexityMetrics } from "../engine/simulator";
+import { machine, setTapeCount } from "../store/machineStore";
+import type { State, Transition } from "../engine/types";
+import { formatTransitionLabel, isMultiTapeVariant } from "../engine/tmUtils";
 
 
 export interface ToolbarProps {
+  complexity?: ComplexityMetrics | null;
+  variant: string;
+  onVariantChange: (v: string) => void;
   input: string;
   onInputChange: (v: string) => void;
   onPlay: () => void;
   onStep: () => void;
   onReset: () => void;
   playing: boolean;
+  paused: boolean;
+  onPause: () => void;
   speed: number;
   onSpeedChange: (v: number) => void;
   dynamicMode: boolean;
   onDynamicToggle: () => void;
+  testMode: boolean;
+  onTestModeToggle: () => void;
+  onEditTestCases: () => void;
+  onViewResults: () => void;
+  hasResults: boolean;
   onSave?: () => void;
   saving?: boolean;
   saved?: boolean;
@@ -21,6 +35,38 @@ export interface ToolbarProps {
   onRename?: (name: string) => void;
   onBack?: () => void;
 }
+
+const retroFont = "'Press Start 2P', monospace";
+const darkBorder = "var(--dark-border, #4a3018)";
+const panelBg = "var(--panel-bg, #f5e8c9)";
+const frameBg = "var(--frame-bg, #e3d3b5)";
+const btnGreen = "var(--btn-green, #4d9a38)";
+const btnRed = "var(--btn-red, #d23c2a)";
+const btnYellow = "var(--btn-yellow, #df9b22)";
+const btnBlue = "var(--btn-blue, #376ec0)";
+
+const btnBase: Record<string, string> = {
+  "font-family": retroFont,
+  "font-size": "9px",
+  color: "white",
+  padding: "8px 12px",
+  border: `3px solid ${darkBorder}`,
+  "box-shadow": `0 3px 0 ${darkBorder}`,
+  cursor: "pointer",
+  "text-shadow": "1px 1px 0 #000",
+  "white-space": "nowrap",
+};
+
+const inputStyle: Record<string, string> = {
+  padding: "6px 8px",
+  border: `3px solid ${darkBorder}`,
+  "background-color": "white",
+  "font-family": retroFont,
+  "font-size": "9px",
+  color: darkBorder,
+  "box-sizing": "border-box",
+  outline: "none",
+};
 
 export default function Toolbar(props: ToolbarProps) {
   const [editingName, setEditingName] = createSignal(false);
@@ -47,32 +93,215 @@ export default function Toolbar(props: ToolbarProps) {
   };
 
   const handleExportPNG = () => {
-    const canvas = document.querySelector(".diagram-container canvas") as HTMLCanvasElement;
-    if (!canvas) return;
+    const srcCanvas = document.querySelector(".diagram-container canvas") as HTMLCanvasElement;
+    if (!srcCanvas) return;
 
+    const dpr = window.devicePixelRatio || 1;
+    const srcW = srcCanvas.width;   // physical pixels
+    const srcH = srcCanvas.height;
+    const cssW = srcW / dpr;        // CSS pixels
+    const cssH = srcH / dpr;
+
+    const states: State[] = machine.states;
+    const transitions: Transition[] = machine.transitions;
+
+    // --- Compute diagram bounding box in CSS pixels ---
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of states) {
+      if (s.x < minX) minX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.x > maxX) maxX = s.x;
+      if (s.y > maxY) maxY = s.y;
+    }
+    if (!isFinite(minX)) { minX = 0; minY = 0; maxX = cssW; maxY = cssH; }
+    const pad = 50;
+    const diagramW = Math.max(maxX - minX + pad * 2, cssW);
+    const diagramH = Math.max(maxY - minY + pad * 2, cssH);
+
+    // --- Table layout ---
+    const numTrans = transitions.length;
+    const useTwoCols = numTrans > 8;
+    const leftCount = useTwoCols ? Math.ceil(numTrans / 2) : numTrans;
+    const rightCount = useTwoCols ? numTrans - leftCount : 0;
+    const maxRows = Math.max(leftCount, rightCount);
+
+    const tableTop = diagramH + 30;
+    const rowH = 30;
+    const cellPadX = 14;
+    const tablePadX = 30;
+    const tablePadTop = 10;
+    const titleH = 28;
+
+    // Column widths
+    const idxColW = 50;
+    const ruleColW = 240;
+    const colGap = 30;
+
+    const singleTableW = idxColW + ruleColW + cellPadX * 2;
+    const twoColTableW = singleTableW * 2 + colGap;
+    const tableW = useTwoCols ? twoColTableW : singleTableW;
+    const tableH = tablePadTop + titleH + maxRows * rowH + tablePadTop;
+
+    const canvasW = Math.max(diagramW, tableW + tablePadX * 2);
+    const canvasH = tableTop + tableH + 30;
+
+    // --- Create export canvas ---
     const tmp = document.createElement("canvas");
-    tmp.width = canvas.width;
-    tmp.height = canvas.height;
+    tmp.width = canvasW * dpr;
+    tmp.height = canvasH * dpr;
     const ctx = tmp.getContext("2d")!;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, tmp.width, tmp.height);
-    ctx.drawImage(canvas, 0, 0);
+    ctx.scale(dpr, dpr);
 
+    // White background
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // --- Draw diagram portion ---
+    const offsetX = (canvasW - diagramW) / 2;
+    const offsetY = (diagramH - cssH) / 2;
+    ctx.drawImage(srcCanvas, offsetX, offsetY, cssW, cssH);
+
+    // --- Draw transition table ---
+    const tableX = (canvasW - tableW) / 2;
+    const tableY = tableTop;
+
+    // Table title
+    ctx.fillStyle = "#1a1a1a";
+    ctx.font = "bold 15px 'Times New Roman', Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Transition Table", canvasW / 2, tableY + tablePadTop + titleH / 2);
+
+    const bodyTop = tableY + tablePadTop + titleH + 4;
+
+    // Draw outer border
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tableX, bodyTop, tableW, maxRows * rowH);
+
+    // Draw cells
+    for (let r = 0; r < maxRows; r++) {
+      const rowY = bodyTop + r * rowH;
+
+      // Horizontal separator (skip first row top — already drawn)
+      if (r > 0) {
+        ctx.beginPath();
+        ctx.moveTo(tableX, rowY);
+        ctx.lineTo(tableX + tableW, rowY);
+        ctx.strokeStyle = "#222";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // --- Left column ---
+      if (r < leftCount) {
+        const trans = transitions[r];
+        const fromState = states.find((s) => s.id === trans.curr_state);
+        const toState = states.find((s) => s.id === trans.next_state);
+        const fromLabel = fromState?.label ?? "?";
+        const toLabel = toState?.label ?? "?";
+
+        // Vertical separator between index and rule columns
+        const sepX = tableX + idxColW + cellPadX;
+        ctx.beginPath();
+        ctx.moveTo(sepX, rowY);
+        ctx.lineTo(sepX, rowY + rowH);
+        ctx.strokeStyle = "#222";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Index cell
+        ctx.fillStyle = "#1a1a1a";
+        ctx.font = "italic 14px 'Times New Roman', Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`I${r + 1}`, tableX + (idxColW + cellPadX) / 2, rowY + rowH / 2);
+
+        // Rule cell
+        const ruleText = `${fromLabel}, ${formatTransitionLabel(trans, machine.tapeCount)}`;
+        ctx.fillStyle = "#1a1a1a";
+        ctx.font = "14px 'Times New Roman', Georgia, serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(ruleText, sepX + cellPadX / 2, rowY + rowH / 2);
+      }
+
+      // --- Right column (two-column layout) ---
+      if (useTwoCols && r < rightCount) {
+        const trans = transitions[leftCount + r];
+        const fromState = states.find((s) => s.id === trans.curr_state);
+        const toState = states.find((s) => s.id === trans.next_state);
+        const fromLabel = fromState?.label ?? "?";
+        const toLabel = toState?.label ?? "?";
+
+        const rightTableX = tableX + singleTableW + colGap;
+        const rightTableEndX = rightTableX + singleTableW;
+
+        // Left border of right column index cells
+        ctx.beginPath();
+        ctx.moveTo(rightTableX, rowY);
+        ctx.lineTo(rightTableX, rowY + rowH);
+        ctx.strokeStyle = "#222";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Vertical separator between index and rule columns (right side)
+        const sepX = rightTableX + idxColW + cellPadX;
+        ctx.beginPath();
+        ctx.moveTo(sepX, rowY);
+        ctx.lineTo(sepX, rowY + rowH);
+        ctx.strokeStyle = "#222";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Right border of right column
+        ctx.beginPath();
+        ctx.moveTo(rightTableEndX, rowY);
+        ctx.lineTo(rightTableEndX, rowY + rowH);
+        ctx.strokeStyle = "#222";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Index cell
+        ctx.fillStyle = "#1a1a1a";
+        ctx.font = "italic 14px 'Times New Roman', Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`I${leftCount + r + 1}`, rightTableX + (idxColW + cellPadX) / 2, rowY + rowH / 2);
+
+        // Rule cell
+        const ruleText = `${fromLabel}, ${formatTransitionLabel(trans, machine.tapeCount)}`;
+        ctx.fillStyle = "#1a1a1a";
+        ctx.font = "14px 'Times New Roman', Georgia, serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(ruleText, sepX + cellPadX / 2, rowY + rowH / 2);
+      }
+    }
+
+    // --- Download ---
     const link = document.createElement("a");
-    link.download = "turing-machine-diagram.png";
+    link.download = "turing-machine.png";
     link.href = tmp.toDataURL("image/png");
     link.click();
   };
 
   return (
-    <div class="flex items-center gap-3 px-4 py-2 bg-[#343a40] text-white border-b border-[#495057] flex-wrap">
+    <div
+      class="flex items-center gap-3 px-4 py-2 flex-wrap"
+      style={{
+        "background-color": frameBg,
+        "border-bottom": `4px solid ${darkBorder}`,
+        "font-family": retroFont,
+      }}
+    >
       <Show when={props.onBack}>
         <button
-          class="px-2 py-1 bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-[13px] hover:bg-[#6c757d] whitespace-nowrap"
+          style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none" }}
           onClick={props.onBack}
           title="Back to home"
         >
-          ← Home
+          HOME
         </button>
       </Show>
 
@@ -80,7 +309,17 @@ export default function Toolbar(props: ToolbarProps) {
         when={editingName()}
         fallback={
           <button
-            class="text-sm font-medium text-white hover:text-[#adb5bd] px-2 py-1 rounded hover:bg-[#495057] whitespace-nowrap"
+            style={{
+              "font-family": retroFont,
+              "font-size": "10px",
+              color: darkBorder,
+              "font-weight": "bold",
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              "white-space": "nowrap",
+              padding: "4px 8px",
+            }}
             onClick={() => {
               setNameInput(props.filename || "Untitled");
               setEditingName(true);
@@ -93,7 +332,7 @@ export default function Toolbar(props: ToolbarProps) {
       >
         <div class="flex items-center gap-1">
           <input
-            class="w-40 px-2 py-1 border border-[#6c757d] rounded bg-[#495057] text-white text-sm outline-none focus:border-[#007bff]"
+            style={{ ...inputStyle, width: "160px" }}
             value={nameInput()}
             onInput={(e) => setNameInput(e.currentTarget.value)}
             onKeyDown={(e) => {
@@ -114,79 +353,165 @@ export default function Toolbar(props: ToolbarProps) {
       </Show>
 
       <div class="flex items-center gap-2.5">
-        <label class="flex items-center gap-1 text-xs text-[#adb5bd]">
-          <span class="whitespace-nowrap">Input</span>
-          <input
-            class="w-20 px-2 py-1 border border-[#6c757d] rounded bg-[#495057] text-white text-[13px] font-mono outline-none focus:border-[#007bff] placeholder:text-[#868e96]"
-            value={props.input}
-            onInput={(e) => props.onInputChange(e.currentTarget.value)}
-            placeholder="e.g. 1011"
-            spellcheck={false}
-          />
+        {/* Variant selector */}
+        <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+          <span style={{ "white-space": "nowrap" }}>MODE</span>
+          <select
+            value={props.variant}
+            onChange={(e) => props.onVariantChange(e.currentTarget.value)}
+            style={{
+              ...inputStyle,
+              width: "auto",
+              "min-width": "120px",
+              cursor: "pointer",
+            }}
+          >
+            <option value="single-tape">SINGLE TAPE</option>
+            <option value="multi-tape">MULTI TAPE</option>
+            <option value="multi-step">MULTI STEP</option>
+            <option value="multi-tape-multi-step">MULTI TAPE+STEP</option>
+          </select>
         </label>
 
-        <div class="flex gap-0.5">
+        {/* Tape count selector - only shown for multi-tape variants */}
+        <Show when={isMultiTapeVariant(machine.variant as any)}>
+          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span style={{ "white-space": "nowrap" }}>TAPES</span>
+            <input
+              type="number"
+              min={2}
+              max={10}
+              value={machine.tapeCount}
+              onInput={(e) => setTapeCount(Number(e.currentTarget.value))}
+              style={{
+                ...inputStyle,
+                width: "50px",
+                "text-align": "center",
+              }}
+            />
+          </label>
+        </Show>
+
+        {/* Mode toggle */}
+        <button
+          style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none", "font-size": "8px", padding: "6px 10px" }}
+          onClick={() => props.onTestModeToggle()}
+          title="Switch between Single Input and I/O Testing"
+        >
+          {props.testMode ? "I/O TESTING" : "SINGLE INPUT"} {"\u21C4"}
+        </button>
+
+        {/* Input field or Edit Test Cases button */}
+        {props.testMode ? (
           <button
-            class={`px-3 py-[5px] text-white border rounded cursor-pointer text-[13px] transition-colors whitespace-nowrap ${props.playing ? "bg-[#dc3545] border-[#dc3545] hover:bg-[#c82333]" : "bg-[#28a745] border-[#28a745] text-[15px] min-w-[36px] text-center hover:bg-[#218838]"}`}
-            onClick={props.onPlay}
-            title={props.playing ? "Stop" : "Run"}
+            style={{ ...btnBase, "background-color": btnBlue, "font-size": "8px", padding: "6px 10px" }}
+            onClick={props.onEditTestCases}
+            title="Edit test cases"
           >
-            {props.playing ? "\u25A0" : "\u25B6"}
+            EDIT TESTS
           </button>
-          <button class="px-2 py-[5px] bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-sm transition-colors whitespace-nowrap hover:bg-[#6c757d]" onClick={props.onStep} title="Step">
-            {"\u25B8|"}
+        ) : (
+          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span style={{ "white-space": "nowrap" }}>INPUT</span>
+            <input
+              style={{ ...inputStyle, width: "80px", "font-family": retroFont }}
+              value={props.input}
+              onInput={(e) => props.onInputChange(e.currentTarget.value)}
+              placeholder="1011"
+              spellcheck={false}
+            />
+          </label>
+        )}
+
+        <div class="flex gap-1">
+          <button
+            style={{ ...btnBase, "background-color": props.paused ? btnYellow : props.playing ? btnRed : btnGreen, "min-width": "36px", "text-align": "center" }}
+            onClick={props.onPlay}
+            title={props.testMode ? "Run All Tests" : props.paused ? "Resume" : props.playing ? "Pause" : "Run"}
+          >
+            {props.paused ? "\u25B6" : props.playing ? "\u25A0" : "\u25B6"}
           </button>
-          <button class="px-2 py-[5px] bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-sm transition-colors whitespace-nowrap hover:bg-[#6c757d]" onClick={props.onReset} title="Reset">
-            {"\u21BA"}
-          </button>
+          {!props.testMode && (
+            <>
+              <button style={{ ...btnBase, "background-color": btnYellow }} onClick={props.onStep} title="Step">
+                {"\u25B8"}
+              </button>
+              <button style={{ ...btnBase, "background-color": btnBlue }} onClick={props.onReset} title="Reset">
+                {"\u21BA"}
+              </button>
+            </>
+          )}
         </div>
 
-        <label class="flex items-center gap-1 text-xs text-[#adb5bd]">
-          <span class="whitespace-nowrap">Speed</span>
-          <input
-            class="w-[60px] h-1 accent-[#007bff] cursor-pointer"
-            type="range"
-            min={1}
-            max={20}
-            step={1}
-            value={props.speed}
-            onInput={(e) => props.onSpeedChange(Number(e.currentTarget.value))}
-          />
-          <span class="min-w-[28px] text-right text-[11px] font-mono">{props.speed}/s</span>
-        </label>
+        {!props.testMode && (
+          <label class="flex items-center gap-1" style={{ "font-size": "8px", color: darkBorder }}>
+            <span style={{ "white-space": "nowrap" }}>SPD</span>
+            <input
+              class="h-1 cursor-pointer"
+              style={{ width: "60px", accent: darkBorder }}
+              type="range"
+              min={1}
+              max={20}
+              step={1}
+              value={props.speed}
+              onInput={(e) => props.onSpeedChange(Number(e.currentTarget.value))}
+            />
+            <span style={{ "min-width": "32px", "text-align": "right", "font-family": retroFont, "font-size": "8px" }}>{props.speed}/s</span>
+          </label>
+        )}
 
-        <button
-          class={`px-3 py-[5px] text-white border border-[#6c757d] rounded cursor-pointer transition-colors whitespace-nowrap text-[13px] hover:bg-[#6c757d] ${props.dynamicMode ? "bg-[#007bff] border-[#007bff] hover:bg-[#0069d9]" : "bg-[#495057]"}`}
-          onClick={props.onDynamicToggle}
-          title="Dynamic camera mode"
-        >
-          {"\uD83C\uDFA5"} {props.dynamicMode ? "\u2713" : ""}
-        </button>
+        {!props.testMode && (
+          <button
+            style={{ ...btnBase, "background-color": props.dynamicMode ? btnBlue : frameBg, color: props.dynamicMode ? "white" : darkBorder, "text-shadow": props.dynamicMode ? "1px 1px 0 #000" : "none" }}
+            onClick={props.onDynamicToggle}
+            title="Dynamic camera mode"
+          >
+            CAM {props.dynamicMode ? "ON" : "OFF"}
+          </button>
+        )}
+
+        {props.testMode && (
+          <button
+            style={{
+              ...btnBase,
+              "background-color": props.hasResults ? btnBlue : frameBg,
+              color: props.hasResults ? "white" : darkBorder,
+              "text-shadow": props.hasResults ? "1px 1px 0 #000" : "none",
+              cursor: props.hasResults ? "pointer" : "default",
+              opacity: props.hasResults ? 1 : 0.5,
+            }}
+            onClick={props.onViewResults}
+            title="View test results"
+          >
+            RESULTS
+          </button>
+        )}
       </div>
 
-      <div class="w-px h-6 bg-[#6c757d] shrink-0" />
+      <div style={{ width: "2px", height: "24px", "background-color": darkBorder, "flex-shrink": 0 }} />
 
+      <ComplexityDisplay complexity={props.complexity} />
       <div class="flex gap-2 ml-auto">
         <Show when={props.onSave}>
           <button
-            class={`px-3 py-[5px] border border-[#6c757d] rounded cursor-pointer text-[13px] transition-colors whitespace-nowrap ${
-              props.saving
-                ? "bg-[#6c757d] text-white cursor-wait"
-                : props.saved
-                ? "bg-[#28a745] border-[#28a745] text-white hover:bg-[#218838]"
-                : "bg-[#007bff] border-[#007bff] text-white hover:bg-[#0069d9]"
-            }`}
+            style={{
+              ...btnBase,
+              "background-color": props.saving ? frameBg : props.saved ? btnGreen : btnBlue,
+              color: props.saving ? darkBorder : "white",
+              cursor: props.saving ? "wait" : "pointer",
+              "text-shadow": props.saving ? "none" : "1px 1px 0 #000",
+            }}
             onClick={props.onSave}
             disabled={props.saving}
           >
-            {props.saving ? "Saving..." : props.saved ? "✓ Saved" : "💾 Save"}
+            {props.saving ? "..." : props.saved ? "SAVED" : "SAVE"}
           </button>
         </Show>
-        <button class="px-3 py-[5px] bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-[13px] transition-colors whitespace-nowrap hover:bg-[#6c757d]" onClick={handleSaveJSON}>
-          Save JSON
+        <button style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none" }} onClick={handleSaveJSON}>
+          JSON
         </button>
-        <button class="px-3 py-[5px] bg-[#495057] text-white border border-[#6c757d] rounded cursor-pointer text-[13px] transition-colors whitespace-nowrap hover:bg-[#6c757d]" onClick={handleExportPNG}>
-          Export PNG
+        <button style={{ ...btnBase, "background-color": frameBg, color: darkBorder, "text-shadow": "none" }} onClick={handleExportPNG}>
+          PNG
         </button>
       </div>
     </div>

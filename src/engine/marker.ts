@@ -1,8 +1,9 @@
 import { BLANK } from "./types";
-import type { IOTest, Configuration, TuringMachine } from "./types";
+import type { Configuration, TuringMachine } from "./types";
+import type { TestCase } from "../components/TestModal";
 import { initialConfiguration, step } from "./simulator";
 
-export interface TestResult {
+export interface MarkerTestResult {
   testId: string;
   title: string;
   passed: boolean;
@@ -11,13 +12,17 @@ export interface TestResult {
   actualTape: string[];
   expectedResult: string;
   actualResult: string;
+  finalStateId: string;
   finalStateName: string;
+  acceptStateId: string;
+  rejectStateId: string;
+  initialStateId: string;
   cutoff: boolean;
   steps: number;
   maxTapeLength: number;
 }
 
-export interface RunResult {
+interface RunResult {
   configurations: Configuration[];
   accepted: boolean;
   cutoff: boolean;
@@ -25,7 +30,7 @@ export interface RunResult {
   maxTapeLength: number;
 }
 
-export function run(
+function runWithCutoff(
   machine: TuringMachine,
   input: string,
   maxSteps = 10_000,
@@ -44,9 +49,8 @@ export function run(
   }
 
   // Boundary: if the budget ran out without halting, the machine may
-  // still halt on the very next step (e.g. it entered an accept state
-  // on the last allowed step). Take that step so a genuine halt isn't
-  // reported as a cutoff.
+  // still halt on the very next step. Take that step so a genuine halt
+  // is not reported as a cutoff.
   if (!config.halted && config.step >= maxSteps) {
     const next = step(machine, config);
     if (next?.halted) {
@@ -63,11 +67,12 @@ export function run(
   return {
     configurations,
     accepted: !!config.accepted,
-    cutoff: cutoff,
+    cutoff,
     steps: config.step,
     maxTapeLength,
   };
 }
+
 function trimTape(tape: string[]): string[] {
   let start = 0;
   let end = tape.length;
@@ -83,27 +88,29 @@ function parseExpected(output: string): string[] {
 
 export function runTests(
   machine: TuringMachine,
-  tests: IOTest[],
+  tests: TestCase[],
   defaultCutoff = 10_000,
-): TestResult[] {
+): MarkerTestResult[] {
   return tests.map((test) => {
     try {
       const cutoff = test.cutoff > 0 ? test.cutoff : defaultCutoff;
-      const result = run(machine, test.input, cutoff);
+      const result = runWithCutoff(machine, test.input, cutoff);
       const finalConfig =
         result.configurations[result.configurations.length - 1];
       const finalState = machine.states.find(
         (s) => s.id === finalConfig.stateId,
       );
 
-      const expectedTape = trimTape(parseExpected(test.output));
+      const expectedTape = trimTape(parseExpected(test.expectedOutput));
       const actualTape = trimTape(finalConfig.tapes[0].content);
 
       const tapeMatches =
-        expectedTape.length === actualTape.length &&
-        expectedTape.every((s, i) => s === actualTape[i]);
+        expectedTape.length === 0 && test.expectedOutput.trim() === ""
+          ? true // no expected output specified: skip tape comparison
+          : expectedTape.length === actualTape.length &&
+            expectedTape.every((s, i) => s === actualTape[i]);
 
-      let actualResult: "acc" | "rej" | "halt" | "cut";
+      let actualResult: TestCase["expected"];
       if (result.cutoff) {
         actualResult = "cut";
       } else if (finalState?.isAccept) {
@@ -114,26 +121,38 @@ export function runTests(
         actualResult = "halt";
       }
 
-      const resultMatches = test.result === actualResult;
-      // for a "cut" test the tape is compared as-is at the cutoff,
-      // so the expected output must describe the mid-computation tape
+      const resultMatches = test.expected === actualResult;
       const passed = tapeMatches && resultMatches;
 
-      let reason: TestResult["reason"];
+      let reason: MarkerTestResult["reason"];
       if (!tapeMatches) reason = "mismatch";
       else if (!resultMatches) reason = "result_mismatch";
       else reason = "ok";
 
+      // Find the accept and reject states the machine visited during the run
+      let acceptStateId = "";
+      let rejectStateId = "";
+      for (const cfg of result.configurations) {
+        const s = machine.states.find((st) => st.id === cfg.stateId);
+        if (!acceptStateId && s?.isAccept) acceptStateId = cfg.stateId;
+        if (!rejectStateId && s?.isReject) rejectStateId = cfg.stateId;
+        if (acceptStateId && rejectStateId) break;
+      }
+
       return {
         testId: test.id,
-        title: test.title,
+        title: test.name,
         passed,
         reason,
         expectedTape,
         actualTape,
-        expectedResult: test.result,
+        expectedResult: test.expected,
         actualResult,
+        finalStateId: finalConfig.stateId,
         finalStateName: finalState?.label ?? finalConfig.stateId,
+        acceptStateId,
+        rejectStateId,
+        initialStateId: result.configurations[0].stateId,
         cutoff: result.cutoff,
         steps: result.steps,
         maxTapeLength: result.maxTapeLength,
@@ -141,14 +160,18 @@ export function runTests(
     } catch (err) {
       return {
         testId: test.id,
-        title: test.title,
+        title: test.name,
         passed: false,
         reason: "error",
-        expectedTape: trimTape(parseExpected(test.output)),
+        expectedTape: trimTape(parseExpected(test.expectedOutput)),
         actualTape: [],
-        expectedResult: test.result,
+        expectedResult: test.expected,
         actualResult: "error",
+        finalStateId: "",
         finalStateName: "",
+        acceptStateId: "",
+        rejectStateId: "",
+        initialStateId: "",
         cutoff: false,
         steps: 0,
         maxTapeLength: 0,

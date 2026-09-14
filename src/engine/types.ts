@@ -1,6 +1,10 @@
-export type Move = "L" | "R";
-
 export const BLANK = "_";
+
+export type Variant =
+  | "single-tape"
+  | "multi-tape"
+  | "multi-step"
+  | "multi-tape-multi-step";
 
 export interface State {
   id: string;
@@ -15,10 +19,10 @@ export interface State {
 export interface Transition {
   id: string;
   curr_state: string;
-  input: string;
+  input: string[]; // one read symbol per tape
   next_state: string;
-  output: string;
-  direction: Move;
+  output: string[]; // one write symbol per tape
+  direction: string[]; // one move sequence per tape, e.g. "R", "RR", "S"
 }
 
 export interface TuringMachine {
@@ -27,7 +31,7 @@ export interface TuringMachine {
   tape: Tape[];
   inputAlphabet: string[];
   tapeAlphabet: string[];
-  variant: string;
+  variant: Variant;
   tapeCount: number;
 }
 
@@ -42,13 +46,4 @@ export interface Configuration {
   step: number;
   halted: boolean;
   accepted?: boolean;
-}
-
-export interface IOTest {
-  id: string;
-  title: string;
-  cutoff: number;
-  input: string;
-  output: string;
-  result: "acc" | "rej" | "halt" | "cut";
 }

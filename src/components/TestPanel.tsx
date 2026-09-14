@@ -1,156 +1,228 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { machine } from "../store/machineStore";
-import { Parser } from "./tmParser";
+import { createMemo, createSignal, createEffect, For, Show } from "solid-js";
+import type { TestCase } from "./TestModal";
 import testParser from "../engine/testParser";
-import { runTests } from "../engine/marker";
-import type { TestResult } from "../engine/marker";
-import type { TuringMachine } from "../engine/types";
+import type { MarkerTestResult } from "../engine/marker";
 
-type TestPanelProps = {
-  onPlayTest: (input: string, cutoff: number) => void;
-};
+const retroFont = "'Press Start 2P', monospace";
+const darkBorder = "var(--dark-border, #4a3018)";
+const panelBg = "var(--panel-bg, #f5e8c9)";
+const frameBg = "var(--frame-bg, #e3d3b5)";
+const btnGreen = "var(--btn-green, #4d9a38)";
+const btnRed = "var(--btn-red, #d23c2a)";
+
+export function serializeTests(cases: TestCase[]): string {
+  return cases
+    .map(
+      (c) =>
+        `makeiotest(${c.name}, ${c.cutoff}, ${c.input}, ${c.expectedOutput || "*"}, ${c.expected});`,
+    )
+    .join("\n");
+}
+
+export interface TestPanelProps {
+  testCases: TestCase[];
+  onTestCasesChange: (cases: TestCase[]) => void;
+  onRunTests: () => void;
+  testResults?: MarkerTestResult[];
+  hasResults: boolean;
+}
 
 export default function TestPanel(props: TestPanelProps) {
-  const [testSource, setTestSource] = createSignal("");
-  const [output, setOutput] = createSignal<TestResult[]>([]);
+  const [localText, setLocalText] = createSignal(
+    serializeTests(props.testCases),
+  );
+  const [prevParentContent, setPrevParentContent] = createSignal(
+    serializeTests(props.testCases),
+  );
 
-  const tests = createMemo(() => testParser(testSource()));
+  // Sync parent testCases -> local text when parent changes externally
+  // We compare serialized content (not just length) to detect edits to existing cases
+  createEffect(() => {
+    const parentContent = serializeTests(props.testCases);
+    if (parentContent !== prevParentContent()) {
+      setLocalText(parentContent);
+      setPrevParentContent(parentContent);
+    }
+  });
 
-  const passedCount = createMemo(() => output().filter((r) => r.passed).length);
+  const parsedCases = createMemo(() => testParser(localText()));
 
-  function getEngineMachine(): TuringMachine {
-    return {
-      states: machine.states.map((s) => ({ ...s })),
-      transitions: machine.transitions.map((t) => ({ ...t })),
-      tape: [],
-      inputAlphabet: [...machine.inputAlphabet],
-      tapeAlphabet: [...machine.tapeAlphabet],
-      variant: machine.variant,
-      tapeCount: machine.tapeCount,
-    };
+  // Sync parsed cases -> parent when user edits text
+  // Preserve existing IDs by matching positionally to avoid ID churn
+  function handleTextChange(value: string) {
+    setLocalText(value);
+    const parsed = testParser(value);
+    const existing = props.testCases;
+    const reconciled = parsed.map((tc, i) => {
+      const match = existing[i];
+      if (
+        match &&
+        match.name === tc.name &&
+        match.input === tc.input &&
+        match.expectedOutput === tc.expectedOutput &&
+        match.expected === tc.expected &&
+        match.cutoff === tc.cutoff
+      ) {
+        return { ...tc, id: match.id };
+      }
+      return tc;
+    });
+    props.onTestCasesChange(reconciled);
   }
 
-  function handleRunTests() {
-    const results = runTests(getEngineMachine(), tests());
-    setOutput(results);
-  }
+  const passedCount = createMemo(() =>
+    props.testResults ? props.testResults.filter((r) => r.passed).length : 0,
+  );
 
   return (
-    <section class="flex flex-col h-full bg-white">
-      <div class="min-h-0 flex-[2] overflow-hidden flex flex-col">
-        <Parser value={testSource()} onChange={setTestSource} />
+    <div class="flex flex-col h-full" style={{ "background-color": panelBg }}>
+      {/* DSL text editor */}
+      <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
+        <textarea
+          value={localText()}
+          onInput={(e) => handleTextChange(e.currentTarget.value)}
+          spellcheck={false}
+          placeholder={"makeiotest(test_name, 0, 1011, 1011, acc);"}
+          style={{
+            flex: 1,
+            resize: "none",
+            border: "none",
+            "border-bottom": `2px solid ${darkBorder}`,
+            padding: "8px",
+            "font-family": "monospace",
+            "font-size": "11px",
+            "line-height": "1.5",
+            color: darkBorder,
+            "background-color": "white",
+            outline: "none",
+            "min-height": "80px",
+          }}
+        />
       </div>
 
-      <div class="flex items-center gap-2 px-3 py-2 bg-[#f1f3f5] border-b border-[#ddd]">
-        <button
-          type="button"
-          class="px-3 py-1.5 bg-[#007bff] text-white border border-[#007bff] rounded cursor-pointer text-[13px] hover:bg-[#0069d9] transition-colors"
-          onClick={handleRunTests}
-        >
-          Run Tests
-        </button>
-        <output class="text-xs text-[#868e96]">
-          {tests().length} test{tests().length !== 1 ? "s" : ""}
-          <Show when={output().length > 0}>
-            {" — "}
-            <span
-              class={
-                passedCount() === output().length
-                  ? "text-[#28a745]"
-                  : "text-[#dc3545]"
-              }
-            >
-              {passedCount()}/{output().length} passed
-            </span>
-          </Show>
-        </output>
-      </div>
-
+      {/* Toolbar */}
       <div
-        class="flex-1 min-h-0 overflow-y-auto p-2 space-y-2"
-        aria-label="Test results"
+        class="flex items-center gap-2 px-3 py-2 shrink-0"
+        style={{
+          "background-color": frameBg,
+          "border-bottom": `2px solid ${darkBorder}`,
+        }}
       >
-        <Show
-          when={output().length > 0}
-          fallback={
-            <p class="text-center text-[#868e96] text-sm py-8 m-0">
-              No results yet. Enter tests and click Run Tests.
-            </p>
-          }
+        <button
+          style={{
+            "font-family": retroFont,
+            "font-size": "8px",
+            color: "white",
+            padding: "6px 10px",
+            border: `2px solid ${darkBorder}`,
+            "box-shadow": `0 2px 0 ${darkBorder}`,
+            cursor: "pointer",
+            "text-shadow": "1px 1px 0 #000",
+            "background-color": btnGreen,
+          }}
+          onClick={props.onRunTests}
+          disabled={parsedCases().length === 0}
         >
-          <ol class="list-none m-0 p-0 space-y-2">
-            <For each={output()}>
-              {(result, i) => (
-                <li>
-                  <article
-                    class={`border rounded p-3 flex gap-3 ${
-                      result.passed
-                        ? "border-[#28a745] bg-[#d4edda]"
-                        : "border-[#dc3545] bg-[#f8d7da]"
-                    }`}
-                  >
-                    <div class="flex-1 min-w-0">
-                      <header class="flex items-center gap-2">
-                        <h3
-                          class={`text-sm font-semibold m-0 ${
-                            result.passed ? "text-[#155724]" : "text-[#721c24]"
-                          }`}
-                        >
-                          {result.passed ? "✓" : "✗"}{" "}
-                          {result.title || result.testId}
-                        </h3>
-                        <span class="text-xs px-1.5 py-0.5 rounded bg-black/10 text-[#495057]">
-                          {result.reason}
-                        </span>
-                      </header>
+          RUN TESTS
+        </button>
 
-                      <dl class="text-xs mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                        <div class="flex items-baseline gap-1">
-                          <dt class="text-[#6c757d]">Expected:</dt>
-                          <dd class="m-0">
-                            {result.expectedTape.join("") || "(empty)"}
-                            <span class="ml-1 text-[#868e96]">
-                              ({result.expectedResult})
-                            </span>
-                          </dd>
-                        </div>
-                        <div class="flex items-baseline gap-1">
-                          <dt class="text-[#6c757d]">Actual:</dt>
-                          <dd class="m-0">
-                            {result.actualTape.join("") || "(empty)"}
-                            <span class="ml-1 text-[#868e96]">
-                              ({result.actualResult})
-                            </span>
-                          </dd>
-                        </div>
-                        <div class="flex items-baseline gap-1">
-                          <dt class="text-[#6c757d]">Final state:</dt>
-                          <dd class="m-0">
-                            {result.finalStateName || "(none)"}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                    <button
-                      type="button"
-                      class="self-stretch shrink-0 px-3 text-xs rounded border border-[#6c757d] text-[#495057] bg-white cursor-pointer hover:bg-[#f1f3f5] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="view run in simulator"
-                      aria-label={`Play back ${result.title || result.testId}`}
-                      disabled={!tests()[i()]}
-                      onClick={() => {
-                        const test = tests()[i()];
-                        if (test) props.onPlayTest(test.input, test.cutoff);
-                      }}
-                    >
-                      ▶ Play
-                    </button>
-                  </article>
-                </li>
-              )}
-            </For>
-          </ol>
+        <span
+          style={{
+            "font-family": retroFont,
+            "font-size": "8px",
+            color: darkBorder,
+            opacity: 0.7,
+          }}
+        >
+          {parsedCases().length} test{parsedCases().length !== 1 ? "s" : ""}
+        </span>
+
+        <Show when={props.testResults && props.testResults.length > 0}>
+          <span
+            style={{
+              "font-family": retroFont,
+              "font-size": "8px",
+              color:
+                passedCount() === props.testResults!.length ? btnGreen : btnRed,
+            }}
+          >
+            {passedCount()}/{props.testResults!.length} passed
+          </span>
         </Show>
       </div>
-    </section>
+
+      {/* Inline results */}
+      <div
+        class="flex-1 min-h-0 overflow-y-auto p-2"
+        style={{ "background-color": "white" }}
+      >
+        <Show
+          when={props.testResults && props.testResults.length > 0}
+          fallback={
+            <div
+              style={{
+                padding: "16px",
+                "text-align": "center",
+                color: darkBorder,
+                opacity: 0.5,
+                "font-family": retroFont,
+                "font-size": "8px",
+              }}
+            >
+              No results yet. Define tests above and click RUN TESTS.
+            </div>
+          }
+        >
+          <div class="flex flex-col gap-1">
+            <For each={props.testResults}>
+              {(result) => {
+                const tc = () =>
+                  props.testCases.find((c) => c.id === result.testId);
+                return (
+                  <div
+                    style={{
+                      display: "flex",
+                      "align-items": "center",
+                      gap: "6px",
+                      padding: "6px 8px",
+                      "border-bottom": `1px solid rgba(74,48,24,0.15)`,
+                      "background-color": result.passed
+                        ? "rgba(77,154,56,0.08)"
+                        : "rgba(210,60,42,0.08)",
+                      "font-family": retroFont,
+                      "font-size": "7px",
+                      color: darkBorder,
+                    }}
+                  >
+                    <span
+                      style={{
+                        color: result.passed ? btnGreen : btnRed,
+                        "font-weight": "bold",
+                        "min-width": "30px",
+                      }}
+                    >
+                      {result.passed ? "PASS" : "FAIL"}
+                    </span>
+                    <span style={{ flex: 1, "font-weight": "bold" }}>
+                      {result.title}
+                    </span>
+                    <span style={{ opacity: 0.6 }}>
+                      in:{tc()?.input ?? "?"}
+                    </span>
+                    <span style={{ opacity: 0.6 }}>
+                      exp:{result.expectedResult}
+                    </span>
+                    <span style={{ opacity: 0.6 }}>
+                      got:{result.actualResult}
+                    </span>
+                    <span style={{ opacity: 0.5 }}>{result.steps} steps</span>
+                  </div>
+                );
+              }}
+            </For>
+          </div>
+        </Show>
+      </div>
+    </div>
   );
 }

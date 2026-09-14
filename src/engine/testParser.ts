@@ -1,18 +1,20 @@
-import type { IOTest } from "./types";
+import type { TestCase } from "../components/TestModal";
 
-const RESULT_ALIASES: Record<string, IOTest["result"]> = {
+const RESULT_ALIASES: Record<string, TestCase["expected"]> = {
   acc: "acc",
   accepted: "acc",
+  accept: "acc",
   rej: "rej",
   rejected: "rej",
+  reject: "rej",
   halt: "halt",
   halted: "halt",
   cut: "cut",
   cutoff: "cut",
 };
 
-export default function testParser(rawCode: string): IOTest[] {
-  const tests: IOTest[] = [];
+export default function testParser(rawCode: string): TestCase[] {
+  const tests: TestCase[] = [];
 
   const lines = rawCode.split(";");
   for (const rawLine of lines) {
@@ -30,11 +32,11 @@ export default function testParser(rawCode: string): IOTest[] {
 
     tests.push({
       id: tests.length.toString(),
-      title: args[0],
-      cutoff: Number(args[1]) || 0,
+      name: args[0],
       input: args[2],
-      output: args[3],
-      result,
+      expectedOutput: args[3] === "*" ? "" : args[3],
+      expected: result,
+      cutoff: Number(args[1]) || 0,
     });
   }
 
