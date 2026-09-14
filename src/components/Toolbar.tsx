@@ -1,8 +1,10 @@
 import { Show, createSignal } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
 import type { ComplexityMetrics } from "../engine/simulator";
-import { machine } from "../store/machineStore";
-import type { State, Transition } from "../engine/types";
+import { machine, setVariant, setTapeCount } from "../store/machineStore";
+import type { State, Transition, Variant } from "../engine/types";
+import { isMultiTapeVariant } from "../engine/tmUtils";
+import { formatTransitionLabel } from "../engine/tmUtils";
 
 
 export interface ToolbarProps {
@@ -406,7 +408,7 @@ export default function Toolbar(props: ToolbarProps) {
             <span style={{ "white-space": "nowrap" }}>SPD</span>
             <input
               class="h-1 cursor-pointer"
-              style={{ width: "60px", accent: darkBorder }}
+              style={{ width: "60px", "accent-color": darkBorder }}
               type="range"
               min={1}
               max={20}
@@ -444,6 +446,34 @@ export default function Toolbar(props: ToolbarProps) {
             RESULTS
           </button>
         )}
+
+        <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
+          <span style={{ "font-family": retroFont, "font-size": "8px", color: darkBorder }}>MODE</span>
+          <select
+            style={{ "font-family": retroFont, "font-size": "8px", padding: "4px 6px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", cursor: "pointer" }}
+            value={machine.variant}
+            onChange={(e) => setVariant(e.currentTarget.value as Variant)}
+          >
+            <option value="single-tape">SINGLE TAPE</option>
+            <option value="multi-tape">MULTI TAPE</option>
+            <option value="multi-step">MULTI STEP</option>
+            <option value="multi-tape-multi-step">MULTI TAPE+STEP</option>
+          </select>
+        </div>
+
+        <Show when={isMultiTapeVariant(machine.variant)}>
+          <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
+            <span style={{ "font-family": retroFont, "font-size": "8px", color: darkBorder }}>TAPES</span>
+            <input
+              type="number"
+              min={2}
+              max={10}
+              style={{ "font-family": retroFont, "font-size": "8px", width: "36px", padding: "4px", background: panelBg, color: "#333", border: `1px solid ${darkBorder}`, "border-radius": "2px", "text-align": "center" }}
+              value={machine.tapeCount}
+              onInput={(e) => setTapeCount(Number(e.currentTarget.value))}
+            />
+          </div>
+        </Show>
       </div>
 
       <div style={{ width: "2px", height: "24px", "background-color": darkBorder, "flex-shrink": 0 }} />

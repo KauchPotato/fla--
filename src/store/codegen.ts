@@ -1,52 +1,61 @@
-import type { State, Transition } from "../engine/types";
+import type { State, Transition, Variant } from "../engine/types";
+import {
+  formatInput,
+  formatOutput,
+  formatDirection,
+  isMultiTapeVariant,
+} from "../engine/tmUtils";
 
 export function generateCode(
   states: State[],
   transitions: Transition[],
   inputAlphabet: string[],
-  blank: string
+  blank: string,
+  variant: Variant,
+  tapeCount: number
 ): string {
   const lines: string[] = [];
 
-  // setAlpha
+  lines.push(`setVariant(${variant});`);
+  if (isMultiTapeVariant(variant)) {
+    lines.push(`setTapeCount(${tapeCount});`);
+  }
+
   if (inputAlphabet.length > 0) {
     lines.push(`setAlpha(${inputAlphabet.join(",")});`);
   }
 
-  // setBlank
   lines.push(`setBlank(${blank});`);
 
-  // makeStates
   if (states.length > 0) {
     const stateLabels = states.map((s) => s.label).join(",");
     lines.push(`makeStates(${stateLabels});`);
   }
 
-  // makeInit
   const startState = states.find((s) => s.isStart);
   if (startState) {
     lines.push(`makeInit(${startState.label});`);
   }
 
-  // makeAccept
   const acceptStates = states.filter((s) => s.isAccept);
   for (const state of acceptStates) {
     lines.push(`makeAccept(${state.label});`);
   }
 
-  // makeReject
   const rejectStates = states.filter((s) => s.isReject);
   for (const state of rejectStates) {
     lines.push(`makeReject(${state.label});`);
   }
 
-  // makeTransitions - one per line to avoid parser issues
   for (const t of transitions) {
     const currState = states.find((s) => s.id === t.curr_state);
     const nextState = states.find((s) => s.id === t.next_state);
     if (currState && nextState) {
+      const input = formatInput(t.input, tapeCount);
+      const output = formatOutput(t.output, tapeCount);
+      const direction = formatDirection(t.direction, tapeCount);
       lines.push(
-        `makeTransitions(${currState.label}/${t.input}->${nextState.label}/${t.output}/${t.direction});`
+        `makeTransitions(${currState.label}/${input}->${nextState.label}/${output}/${direction});`
       );
     }
   }
