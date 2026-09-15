@@ -1,6 +1,9 @@
 import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
 import { machine, addState, updateState, removeState, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
 import type { State, Transition } from "../engine/types";
+import { BLANK } from "../engine/types";
+import { formatTransitionLabel } from "../engine/tmUtils";
+import TransitionForm, { TransitionFormData } from "./TransitionForm";
 
 
 const STATE_RADIUS = 30;
@@ -57,22 +60,38 @@ function hitTestState(states: State[], x: number, y: number): State | null {
 }
 
 function hitTestArrow(states: State[], transitions: Transition[], x: number, y: number): Transition | null {
+  // Group transitions by (from, to) pair to match the rendering logic
+  const tested = new Set<string>();
+  
   for (const t of transitions) {
     const from = states.find((s) => s.id === t.curr_state);
     const to = states.find((s) => s.id === t.next_state);
     if (!from || !to) continue;
 
+    const key = `${from.id}->${to.id}`;
+    if (tested.has(key)) continue; // Already tested this arrow group
+    tested.add(key);
+
     if (from.id === to.id) {
+      // Self-loop hit test — single loop at centered position
       const loopR = STATE_RADIUS * 0.8;
       const loopCX = from.x;
       const loopCY = from.y - STATE_RADIUS - loopR;
-      if (Math.abs(dist(x, y, loopCX, loopCY) - loopR) < ARROW_HIT_TOLERANCE) return t;
+      if (Math.abs(dist(x, y, loopCX, loopCY) - loopR) < ARROW_HIT_TOLERANCE) {
+        // Return the first transition in this group
+        return transitions.find(
+          (st) => st.curr_state === from.id && st.next_state === to.id
+        ) || null;
+      }
     } else {
-      const { index, total } = getArrowGroupIndex(states, transitions, t);
-      let offset = 0;
-      if (total > 1) offset = (index - (total - 1) / 2) * 25;
+      // Regular transition hit test — single straight arrow
       const d = distToSegment(x, y, from.x, from.y, to.x, to.y);
-      if (d < ARROW_HIT_TOLERANCE + Math.abs(offset)) return t;
+      if (d < ARROW_HIT_TOLERANCE) {
+        // Return the first transition in this group
+        return transitions.find(
+          (st) => st.curr_state === from.id && st.next_state === to.id
+        ) || null;
+      }
     }
   }
   return null;
@@ -82,9 +101,41 @@ export default function DiagramView(props: {
   currentStateId?: string;
   activeTransitionId?: string;
   dynamicMode?: boolean;
+  testResults?: Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }>;
 }) {
   let canvas: HTMLCanvasElement | undefined;
   let container: HTMLDivElement | undefined;
+
+  // Draggable dialog helpers
+  let renamePanelEl: HTMLDivElement | undefined;
+  let editPanelEl: HTMLDivElement | undefined;
+
+  function setupDrag(el: HTMLDivElement | undefined, e: MouseEvent) {
+    if (!el) return;
+    e.preventDefault();
+    const rect = el.getBoundingClientRect();
+    const offX = e.clientX - rect.left;
+    const offY = e.clientY - rect.top;
+    el.style.left = rect.left + "px";
+    el.style.top = rect.top + "px";
+    el.style.transform = "none";
+    el.style.userSelect = "none";
+    el.style.cursor = "grabbing";
+    const onMove = (ev: MouseEvent) => {
+      el.style.left = (ev.clientX - offX) + "px";
+      el.style.top = (ev.clientY - offY) + "px";
+    };
+    const onUp = () => {
+      el.style.userSelect = "auto";
+      el.style.cursor = "grab";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
+
+  const [showGrid, setShowGrid] = createSignal(false);
 
   const [contextMenu, setContextMenu] = createSignal<{
     x: number;
@@ -95,9 +146,11 @@ export default function DiagramView(props: {
 
   const [editDialog, setEditDialog] = createSignal<{
     transitionId: string;
-    input: string;
-    output: string;
-    direction: "L" | "R";
+    curr_state: string;
+    next_state: string;
+    input: string[];
+    output: string[];
+    direction: string[];
   } | null>(null);
 
   const [renameDialog, setRenameDialog] = createSignal<{
@@ -105,8 +158,7 @@ export default function DiagramView(props: {
     label: string;
   } | null>(null);
 
-  let interactionMode: "idle" | "creatingArrow" | "movingState" | "draggingState" | "pendingArrow" = "idle";
-  let movingStateId: string | null = null;
+  let interactionMode: "idle" | "creatingArrow" | "draggingState" | "pendingArrow" = "idle";
   let draggingStateId: string | null = null;
   let arrowSourceStateId: string | null = null;
   let pointerStartX = 0;
@@ -119,6 +171,8 @@ export default function DiagramView(props: {
   let pulsingStateId: string | null = null;
   let lastTapTime = 0;
   let lastTapStateId: string | null = null;
+  let shiftHeld = false;
+  let dismissedMenu = false;
 
   // --- Camera state (for cinematic dynamic mode) ---
   let camZoom = 1;
@@ -128,19 +182,85 @@ export default function DiagramView(props: {
   let camTargetOffsetX = 0;
   let camTargetOffsetY = 0;
 
+  // --- User camera (manual pan/zoom, persists across dynamic mode) ---
+  let userZoom = 1;
+  let userOffsetX = 0;
+  let userOffsetY = 0;
+  let isPanning = false;
+  let panStartX = 0;
+  let panStartY = 0;
+  let panStartOffsetX = 0;
+  let panStartOffsetY = 0;
+  let spaceHeld = false;
+
+  const fitToView = () => {
+    const store = machine;
+    if (store.states.length === 0 || !canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.width / dpr;
+    const ch = canvas.height / dpr;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of store.states) {
+      if (s.x < minX) minX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.x > maxX) maxX = s.x;
+      if (s.y > maxY) maxY = s.y;
+    }
+    // Account for start-state arrow and self-loops
+    const startState = store.states.find(s => s.isStart);
+    if (startState) minX = Math.min(minX, startState.x - STATE_RADIUS - 50);
+    minY = Math.min(minY, ...store.states.filter(s => store.transitions.some(
+      t => t.curr_state === s.id && t.next_state === s.id
+    )).map(s => s.y - STATE_RADIUS * 2.5));
+
+    const padding = 60;
+    const bw = Math.max(maxX - minX, 100);
+    const bh = Math.max(maxY - minY, 100);
+    const zoom = Math.min((cw - padding * 2) / bw, (ch - padding * 2) / bh, 2.5);
+    userZoom = Math.max(zoom, 0.15);
+    userOffsetX = cw / 2 - ((minX + maxX) / 2) * userZoom;
+    userOffsetY = ch / 2 - ((minY + maxY) / 2) * userZoom;
+  };
+
   const getCanvasCoords = (e: PointerEvent | MouseEvent) => {
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  // Convert screen (CSS) coords to world coords, accounting for camera transform
+  // Convert screen (CSS) coords to world coords, accounting for both user and dynamic camera
   const screenToWorld = (sx: number, sy: number) => ({
-    x: (sx - camOffsetX) / camZoom,
-    y: (sy - camOffsetY) / camZoom,
+    x: (sx - userOffsetX - camOffsetX) / (userZoom * camZoom),
+    y: (sy - userOffsetY - camOffsetY) / (userZoom * camZoom),
   });
 
+  const handleWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    // World point under cursor before zoom
+    const wx = (mx - userOffsetX - camOffsetX) / (userZoom * camZoom);
+    const wy = (my - userOffsetY - camOffsetY) / (userZoom * camZoom);
+
+    // Apply zoom factor
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    userZoom = Math.max(0.1, Math.min(5, userZoom * factor));
+
+    // Adjust offset so the world point stays under cursor
+    userOffsetX = mx - wx * userZoom * camZoom - camOffsetX;
+    userOffsetY = my - wy * userZoom * camZoom - camOffsetY;
+  };
+
   const handlePointerDown = (e: PointerEvent) => {
+    if (contextMenu()) {
+      setContextMenu(null);
+      dismissedMenu = true;
+      return;
+    }
     const screen = getCanvasCoords(e);
     const { x, y } = screenToWorld(screen.x, screen.y);
     pointerStartX = screen.x;
@@ -151,6 +271,18 @@ export default function DiagramView(props: {
     const store = machine;
     const hitState = hitTestState(store.states, x, y);
     const isTouch = e.pointerType === "touch";
+
+    // Middle-click or Space+left-click: start panning
+    if (e.button === 1 || (e.button === 0 && spaceHeld)) {
+      isPanning = true;
+      panStartX = screen.x;
+      panStartY = screen.y;
+      panStartOffsetX = userOffsetX;
+      panStartOffsetY = userOffsetY;
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      if (canvas) canvas.style.cursor = "grabbing";
+      return;
+    }
 
     if (e.button === 0 && hitState) {
       // Check for double-tap on touch
@@ -237,7 +369,10 @@ export default function DiagramView(props: {
       }
     }
 
-    if (interactionMode === "draggingState" && draggingStateId) {
+    if (isPanning) {
+      userOffsetX = panStartOffsetX + (screen.x - panStartX);
+      userOffsetY = panStartOffsetY + (screen.y - panStartY);
+    } else if (interactionMode === "draggingState" && draggingStateId) {
       updateState(draggingStateId, { x, y });
     } else if (interactionMode === "creatingArrow" || interactionMode === "pendingArrow") {
       tempArrowEnd = { x, y };
@@ -245,9 +380,21 @@ export default function DiagramView(props: {
   };
 
   const handlePointerUp = (e: PointerEvent) => {
+    if (dismissedMenu) {
+      dismissedMenu = false;
+      return;
+    }
     if (longPressTimer) {
       clearTimeout(longPressTimer);
       longPressTimer = null;
+    }
+
+    // End panning
+    if (isPanning) {
+      isPanning = false;
+      interactionMode = "idle";
+      if (canvas) canvas.style.cursor = spaceHeld ? "grab" : "";
+      return;
     }
 
     const screen = getCanvasCoords(e);
@@ -269,13 +416,7 @@ export default function DiagramView(props: {
         }
       } else if (e.button === 0) {
         // Left click
-        if (interactionMode === "movingState" && movingStateId) {
-          // Move the state to the clicked position
-          updateState(movingStateId, { x, y });
-          interactionMode = "idle";
-          movingStateId = null;
-          
-        } else if (interactionMode !== "draggingState") {
+        if (interactionMode !== "draggingState") {
           const hitState = hitTestState(store.states, x, y);
           if (!hitState) {
             const hitArrow = hitTestArrow(store.states, store.transitions, x, y);
@@ -298,22 +439,22 @@ export default function DiagramView(props: {
       }
     } else if ((interactionMode === "creatingArrow" || interactionMode === "pendingArrow") && arrowSourceStateId) {
       const hitState = hitTestState(store.states, x, y);
-      if (hitState && hitState.id !== arrowSourceStateId) {
+      const allowSelfLoop = shiftHeld || e.shiftKey || (e as PointerEvent).pointerType === "touch";
+      if (hitState && (hitState.id !== arrowSourceStateId || allowSelfLoop)) {
+        const tapeCount = machine.tapeCount;
         const newTrans: Transition = {
           id: generateId(),
           curr_state: arrowSourceStateId,
-          input: "_",
+          input: Array(tapeCount).fill(BLANK),
           next_state: hitState.id,
-          output: "_",
-          direction: "R",
+          output: Array(tapeCount).fill(BLANK),
+          direction: Array(tapeCount).fill("R"),
         };
         addTransition(newTrans);
-        
       }
     }
 
     interactionMode = "idle";
-    movingStateId = null;
     draggingStateId = null;
     arrowSourceStateId = null;
     pulsingStateId = null;
@@ -334,15 +475,44 @@ export default function DiagramView(props: {
     const dpr = window.devicePixelRatio || 1;
 
     // --- Camera interpolation for cinematic mode ---
-    if (props.dynamicMode && props.currentStateId) {
-      const activeState = store.states.find(s => s.id === props.currentStateId);
-      if (activeState && canvas) {
+    if (props.dynamicMode) {
+      let targetX: number | undefined;
+      let targetY: number | undefined;
+
+      if (props.activeTransitionId) {
+        // Pan to midpoint of active arrow
+        const trans = store.transitions.find(t => t.id === props.activeTransitionId);
+        if (trans) {
+          const from = store.states.find(s => s.id === trans.curr_state);
+          const to = store.states.find(s => s.id === trans.next_state);
+          if (from && to) {
+            targetX = (from.x + to.x) / 2;
+            targetY = (from.y + to.y) / 2;
+          } else if (from) {
+            targetX = from.x;
+            targetY = from.y;
+          }
+        }
+      } else if (props.currentStateId) {
+        // Pan to active state
+        const activeState = store.states.find(s => s.id === props.currentStateId);
+        if (activeState) {
+          targetX = activeState.x;
+          targetY = activeState.y;
+        }
+      }
+
+      if (targetX !== undefined && targetY !== undefined && canvas) {
         const cw = canvas.width / dpr;
         const ch = canvas.height / dpr;
         const targetZoom = 1.8;
         camTargetZoom = targetZoom;
-        camTargetOffsetX = cw / 2 - activeState.x * targetZoom;
-        camTargetOffsetY = ch / 2 - activeState.y * targetZoom;
+        camTargetOffsetX = cw / 2 - targetX * targetZoom;
+        camTargetOffsetY = ch / 2 - targetY * targetZoom;
+      } else {
+        camTargetZoom = 1;
+        camTargetOffsetX = 0;
+        camTargetOffsetY = 0;
       }
     } else {
       camTargetZoom = 1;
@@ -359,9 +529,41 @@ export default function DiagramView(props: {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
 
-    // Apply camera transform
+    // Apply camera transforms: user (base pan/zoom) then dynamic (cinematic)
+    ctx.translate(userOffsetX, userOffsetY);
+    ctx.scale(userZoom, userZoom);
     ctx.translate(camOffsetX, camOffsetY);
     ctx.scale(camZoom, camZoom);
+
+    // Draw grid
+    if (showGrid()) {
+      const cw = canvas.width / dpr;
+      const ch = canvas.height / dpr;
+      // Compute visible world bounds
+      const totalZoom = userZoom * camZoom;
+      const worldLeft = (-userOffsetX - camOffsetX) / totalZoom;
+      const worldTop = (-userOffsetY - camOffsetY) / totalZoom;
+      const worldRight = (cw - userOffsetX - camOffsetX) / totalZoom;
+      const worldBottom = (ch - userOffsetY - camOffsetY) / totalZoom;
+      const gridSize = 50;
+      const startX = Math.floor(worldLeft / gridSize) * gridSize;
+      const startY = Math.floor(worldTop / gridSize) * gridSize;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(74, 48, 24, 0.12)";
+      ctx.lineWidth = 1 / totalZoom;
+      ctx.beginPath();
+      for (let x = startX; x <= worldRight; x += gridSize) {
+        ctx.moveTo(x, worldTop);
+        ctx.lineTo(x, worldBottom);
+      }
+      for (let y = startY; y <= worldBottom; y += gridSize) {
+        ctx.moveTo(worldLeft, y);
+        ctx.lineTo(worldRight, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Draw start state arrow
     const startState = store.states.find(s => s.isStart);
@@ -381,16 +583,29 @@ export default function DiagramView(props: {
       drawArrowhead(ctx, endX, endY, 0, 10);
     }
 
-    // Draw transitions
+    // Draw transitions — group by (from, to) pair and show combined labels
+    const transitionGroups = new Map<string, { from: State; to: State; transitions: Transition[] }>();
+    
     for (const trans of store.transitions) {
       const from = store.states.find((s) => s.id === trans.curr_state);
       const to = store.states.find((s) => s.id === trans.next_state);
       if (!from || !to) continue;
 
-      const isActive = trans.id === props.activeTransitionId;
-      ctx.strokeStyle = isActive ? "#e67700" : "#333";
-      ctx.fillStyle = isActive ? "#e67700" : "#333";
-      ctx.lineWidth = isActive ? 3.5 : 2;
+      const key = `${from.id}->${to.id}`;
+      if (!transitionGroups.has(key)) {
+        transitionGroups.set(key, { from, to, transitions: [] });
+      }
+      transitionGroups.get(key)!.transitions.push(trans);
+    }
+
+    for (const [key, group] of transitionGroups) {
+      const { from, to, transitions } = group;
+      
+      // Check if any transition in this group is active
+      const hasActive = transitions.some((t) => t.id === props.activeTransitionId);
+      ctx.strokeStyle = hasActive ? "#e67700" : "#333";
+      ctx.fillStyle = hasActive ? "#e67700" : "#333";
+      ctx.lineWidth = hasActive ? 3.5 : 2;
 
       if (from.id === to.id) {
         // Self-loop
@@ -406,38 +621,37 @@ export default function DiagramView(props: {
         const arrowY = loopCY + loopR * Math.sin(arrowAngle);
         drawArrowhead(ctx, arrowX, arrowY, arrowAngle + Math.PI / 2, 10);
 
+        const labels = transitions.map((t) => formatTransitionLabel(t, store.tapeCount));
         ctx.font = "12px Arial";
         ctx.textAlign = "center";
-        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, loopCX, loopCY - loopR - 5);
+        ctx.fillText(labels.join("; "), loopCX, loopCY - loopR - 5);
       } else {
-        const { index, total } = getArrowGroupIndex(store.states, store.transitions, trans);
-        let offset = 0;
-        if (total > 1) offset = (index - (total - 1) / 2) * 25;
-
+        // Regular transition — single arrow for the group
         const angle = Math.atan2(to.y - from.y, to.x - from.x);
         const start = circleEdgePoint(from.x, from.y, to.x, to.y, STATE_RADIUS);
         const end = circleEdgePoint(to.x, to.y, from.x, from.y, STATE_RADIUS + 10);
 
         const midX = (start.x + end.x) / 2;
         const midY = (start.y + end.y) / 2;
-        const perpX = -Math.sin(angle);
-        const perpY = Math.cos(angle);
-        const ctrlX = midX + perpX * offset;
-        const ctrlY = midY + perpY * offset;
 
         ctx.beginPath();
         ctx.moveTo(start.x, start.y);
-        ctx.quadraticCurveTo(ctrlX, ctrlY, end.x, end.y);
+        ctx.lineTo(end.x, end.y);
         ctx.stroke();
 
-        const arrowAngle = Math.atan2(end.y - ctrlY, end.x - ctrlX);
+        const arrowAngle = Math.atan2(end.y - start.y, end.x - start.x);
         drawArrowhead(ctx, end.x, end.y, arrowAngle, 10);
 
+        const labels = transitions.map((t) => formatTransitionLabel(t, store.tapeCount));
+        const combinedLabel = labels.join("; ");
+        
         ctx.font = "12px Arial";
         ctx.textAlign = "center";
-        const labelX = ctrlX + perpX * 15;
-        const labelY = ctrlY + perpY * 15;
-        ctx.fillText(`${trans.input}, ${trans.output}, ${trans.direction}`, labelX, labelY);
+        const perpX = -Math.sin(angle);
+        const perpY = Math.cos(angle);
+        const labelX = midX + perpX * 15;
+        const labelY = midY + perpY * 15;
+        ctx.fillText(combinedLabel, labelX, labelY);
       }
     }
 
@@ -493,6 +707,39 @@ export default function DiagramView(props: {
         ctx.stroke();
         ctx.restore();
       }
+
+      // Test result LED indicators
+      const led = props.testResults?.get(state.id);
+      if (led) {
+        const ledX = state.x + STATE_RADIUS + 12;
+        const ledY = state.y;
+        const ledR = 5;
+        const gap = 50;
+        let col = 0;
+
+        const drawLed = (count: number, color: string, x: number) => {
+          if (count <= 0) return;
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(x, ledY, ledR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          ctx.fillStyle = color;
+          ctx.font = "bold 10px Arial";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`(${count})`, x + ledR + 3, ledY);
+          col++;
+        };
+
+        drawLed(led.redCount, "#d32f2f", ledX + col * gap);
+        drawLed(led.greenCount, "#2a9d2a", ledX + col * gap);
+        drawLed(led.blueCount, "#2979ff", ledX + col * gap);
+        drawLed(led.orangeCount, "#e67700", ledX + col * gap);
+      }
     }
 
     // Draw temp arrow
@@ -535,9 +782,31 @@ export default function DiagramView(props: {
     };
     loop();
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Shift") shiftHeld = true;
+      if (e.key === " " && !spaceHeld) {
+        spaceHeld = true;
+        if (canvas) canvas.style.cursor = "grab";
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Shift") shiftHeld = false;
+      if (e.key === " ") {
+        spaceHeld = false;
+        isPanning = false;
+        if (canvas) canvas.style.cursor = "";
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    canvas.addEventListener("wheel", handleWheel, { passive: false });
+
     onCleanup(() => {
       resizeObserver.disconnect();
       if (animFrameId) cancelAnimationFrame(animFrameId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      canvas!.removeEventListener("wheel", handleWheel);
     });
   });
 
@@ -586,11 +855,23 @@ export default function DiagramView(props: {
     setContextMenu(null);
   };
 
-  const handleMoveState = () => {
+  const handleCreateSelfLoop = () => {
     const menu = contextMenu();
     if (menu && menu.type === "state") {
-      movingStateId = menu.targetId;
-      interactionMode = "movingState";
+      const store = machine;
+      const exists = store.transitions.some(
+        (t) => t.curr_state === menu.targetId && t.next_state === menu.targetId
+      );
+      if (!exists) {
+        addTransition({
+          id: generateId(),
+          curr_state: menu.targetId,
+          input: Array(machine.tapeCount).fill(BLANK),
+          next_state: menu.targetId,
+          output: Array(machine.tapeCount).fill(BLANK),
+          direction: Array(machine.tapeCount).fill("R"),
+        });
+      }
     }
     setContextMenu(null);
   };
@@ -603,6 +884,8 @@ export default function DiagramView(props: {
       if (trans) {
         setEditDialog({
           transitionId: trans.id,
+          curr_state: trans.curr_state,
+          next_state: trans.next_state,
           input: trans.input,
           output: trans.output,
           direction: trans.direction,
@@ -630,21 +913,22 @@ export default function DiagramView(props: {
     setRenameDialog(null);
   };
 
-  const handleSaveTransition = () => {
+  const handleSaveTransition = (data: TransitionFormData) => {
     const dialog = editDialog();
     if (dialog) {
       updateTransition(dialog.transitionId, {
-        input: dialog.input,
-        output: dialog.output,
-        direction: dialog.direction,
+        curr_state: data.curr_state,
+        input: data.input,
+        next_state: data.next_state,
+        output: data.output,
+        direction: data.direction,
       });
-      
     }
     setEditDialog(null);
   };
 
   return (
-    <div class="diagram-container relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container}>
+    <div class="diagram-container relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container} onContextMenu={handleContextMenu}>
       <canvas
         ref={canvas}
         class="block cursor-crosshair touch-none"
@@ -654,85 +938,241 @@ export default function DiagramView(props: {
         onContextMenu={handleContextMenu}
       />
 
+      {/* Grid toggle */}
+      <button
+        onClick={() => setShowGrid(!showGrid())}
+        title={showGrid() ? "Hide grid" : "Show grid"}
+        style={{
+          position: "absolute",
+          top: "8px",
+          left: "8px",
+          width: "28px",
+          height: "28px",
+          padding: 0,
+          border: "2px solid var(--dark-border, #4a3018)",
+          "background-color": showGrid() ? "var(--panel-bg, #f5e8c9)" : "var(--frame-bg, #e3d3b5)",
+          cursor: "pointer",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          opacity: showGrid() ? 1 : 0.5,
+          transition: "opacity 0.15s",
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="5" y1="1" x2="5" y2="15" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+          <line x1="11" y1="1" x2="11" y2="15" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+          <line x1="1" y1="5" x2="15" y2="5" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+          <line x1="1" y1="11" x2="15" y2="11" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+        </svg>
+      </button>
+
+      {/* Fit to view */}
+      <button
+        onClick={fitToView}
+        title="Fit diagram to view"
+        style={{
+          position: "absolute",
+          top: "40px",
+          left: "8px",
+          width: "28px",
+          height: "28px",
+          padding: 0,
+          border: "2px solid var(--dark-border, #4a3018)",
+          "background-color": "var(--frame-bg, #e3d3b5)",
+          cursor: "pointer",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          opacity: 0.7,
+          transition: "opacity 0.15s",
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="3" width="10" height="10" rx="1" stroke="var(--dark-border, #4a3018)" stroke-width="1.2" fill="none" stroke-dasharray="2 1" />
+          <circle cx="6" cy="7" r="1.5" fill="var(--dark-border, #4a3018)" />
+          <circle cx="10" cy="6" r="1.5" fill="var(--dark-border, #4a3018)" />
+          <circle cx="9" cy="11" r="1.5" fill="var(--dark-border, #4a3018)" />
+          <line x1="6" y1="7" x2="10" y2="6" stroke="var(--dark-border, #4a3018)" stroke-width="0.8" />
+          <line x1="10" y1="6" x2="9" y2="11" stroke="var(--dark-border, #4a3018)" stroke-width="0.8" />
+        </svg>
+      </button>
+
+      {/* Reset pan/zoom */}
+      <button
+        onClick={() => { userZoom = 1; userOffsetX = 0; userOffsetY = 0; }}
+        title="Reset zoom"
+        style={{
+          position: "absolute",
+          top: "72px",
+          left: "8px",
+          width: "28px",
+          height: "28px",
+          padding: 0,
+          border: "2px solid var(--dark-border, #4a3018)",
+          "background-color": "var(--frame-bg, #e3d3b5)",
+          cursor: "pointer",
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "center",
+          opacity: 0.7,
+          transition: "opacity 0.15s",
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 8a4 4 0 0 1 7-2.6" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" />
+          <path d="M12 8a4 4 0 0 1-7 2.6" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" />
+          <polyline points="11,3 11,5.5 8.5,5.5" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <polyline points="5,13 5,10.5 7.5,10.5" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
       {contextMenu() && (
         <div
-          class="absolute bg-white border border-[#ccc] rounded shadow-md z-[100] min-w-[160px] py-1"
-          style={{ left: contextMenu()!.x + "px", top: contextMenu()!.y + "px" }}
+          class="absolute z-[100] min-w-[180px]"
+          style={{
+            left: contextMenu()!.x + "px",
+            top: contextMenu()!.y + "px",
+            "background-color": "var(--panel-bg, #f5e8c9)",
+            border: "3px solid var(--dark-border, #4a3018)",
+            "box-shadow": "4px 4px 0 rgba(0,0,0,0.3)",
+            "font-family": "'Press Start 2P', monospace",
+          }}
         >
+          <div
+            style={{
+              "background-color": "var(--dark-border, #4a3018)",
+              color: "var(--panel-bg, #f5e8c9)",
+              padding: "6px 10px",
+              "font-size": "8px",
+              "letter-spacing": "1px",
+            }}
+          >
+            {contextMenu()!.type === "state" ? "STATE" : "TRANSITION"}
+          </div>
           {contextMenu()!.type === "state" ? (
             <>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleSetAccept}>Set as Accept State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleSetReject}>Set as Reject State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleRename}>Rename State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleMoveState}>Move State</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleDeleteState}>Delete State</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetAccept}>Set Accept</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetReject}>Set Reject</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleRename}>Rename</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleCreateSelfLoop}>Self-Loop</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red, #d23c2a)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteState}>Delete</div>
             </>
           ) : (
             <>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleEditTransition}>Edit Transition</div>
-              <div class="px-4 py-2 cursor-pointer text-sm select-none hover:bg-[#e9ecef]" onClick={handleDeleteArrow}>Delete Arrow</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleEditTransition}>Edit</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red, #d23c2a)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteArrow}>Delete</div>
             </>
           )}
         </div>
       )}
 
       {renameDialog() && (
-        <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-[200]" onClick={() => setRenameDialog(null)}>
-          <div class="bg-white rounded-lg p-6 min-w-[300px] shadow-lg" onClick={(e) => e.stopPropagation()}>
-            <h3 class="m-0 mb-4 text-lg">Rename State</h3>
+        <div
+          ref={(el: HTMLDivElement) => (renamePanelEl = el)}
+          style={{
+            position: "fixed",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            "z-index": 1000,
+            "background-color": "var(--panel-bg, #f5e8c9)",
+            border: "4px solid var(--dark-border, #4a3018)",
+            "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)",
+            padding: "0",
+            "min-width": "320px",
+            "font-family": "'Press Start 2P', monospace",
+          }}
+        >
+          <div
+            style={{
+              "background-color": "var(--dark-border, #4a3018)",
+              color: "var(--panel-bg, #f5e8c9)",
+              padding: "8px 12px",
+              "font-size": "10px",
+              "letter-spacing": "1px",
+              cursor: "grab",
+              display: "flex",
+              "justify-content": "space-between",
+              "align-items": "center",
+            }}
+            onMouseDown={(e: MouseEvent) => setupDrag(renamePanelEl, e)}
+          >
+            <span>RENAME STATE</span>
+            <button
+              style={{ background: "none", border: "none", color: "var(--panel-bg, #f5e8c9)", "font-family": "'Press Start 2P', monospace", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              onClick={() => setRenameDialog(null)}
+            >
+              {"\u00d7"}
+            </button>
+          </div>
+          <div style={{ padding: "16px", cursor: "default" }}>
             <input
               type="text"
-              class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
+              style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
               value={renameDialog()!.label}
               onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
             />
-            <div class="flex gap-2 justify-end mt-4">
-              <button class="px-4 py-2 border border-[#007bff] rounded cursor-pointer text-sm bg-[#007bff] text-white hover:bg-[#0069d9]" onClick={handleSaveRename}>Save</button>
-              <button class="px-4 py-2 border border-[#ccc] rounded cursor-pointer text-sm bg-white hover:bg-[#f1f3f5]" onClick={() => setRenameDialog(null)}>Cancel</button>
+            <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
+              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer" }} onClick={handleSaveRename}>Save</button>
+              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
             </div>
           </div>
         </div>
       )}
 
       {editDialog() && (
-        <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-[200]" onClick={() => setEditDialog(null)}>
-          <div class="bg-white rounded-lg p-6 min-w-[300px] shadow-lg" onClick={(e) => e.stopPropagation()}>
-            <h3 class="m-0 mb-4 text-lg">Edit Transition</h3>
-            <label class="block mb-3 text-sm">
-              Read:
-              <input
-                type="text"
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.input}
-                onInput={(e) => setEditDialog({ ...editDialog()!, input: e.currentTarget.value })}
-              />
-            </label>
-            <label class="block mb-3 text-sm">
-              Write:
-              <input
-                type="text"
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.output}
-                onInput={(e) => setEditDialog({ ...editDialog()!, output: e.currentTarget.value })}
-              />
-            </label>
-            <label class="block mb-3 text-sm">
-              Direction:
-              <select
-                class="block w-full p-2 mt-1 border border-[#ccc] rounded text-sm box-border"
-                value={editDialog()!.direction}
-                onChange={(e) =>
-                  setEditDialog({ ...editDialog()!, direction: e.currentTarget.value as "L" | "R" })
-                }
-              >
-                <option value="R">R</option>
-                <option value="L">L</option>
-              </select>
-            </label>
-            <div class="flex gap-2 justify-end mt-4">
-              <button class="px-4 py-2 border border-[#007bff] rounded cursor-pointer text-sm bg-[#007bff] text-white hover:bg-[#0069d9]" onClick={handleSaveTransition}>Save</button>
-              <button class="px-4 py-2 border border-[#ccc] rounded cursor-pointer text-sm bg-white hover:bg-[#f1f3f5]" onClick={() => setEditDialog(null)}>Cancel</button>
-            </div>
+        <div
+          ref={(el: HTMLDivElement) => (editPanelEl = el)}
+          style={{
+            position: "fixed",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            "z-index": 1000,
+            "background-color": "var(--panel-bg, #f5e8c9)",
+            border: "4px solid var(--dark-border, #4a3018)",
+            "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)",
+            padding: "0",
+            "min-width": "340px",
+            "font-family": "'Press Start 2P', monospace",
+          }}
+        >
+          <div
+            style={{
+              "background-color": "var(--dark-border, #4a3018)",
+              color: "var(--panel-bg, #f5e8c9)",
+              padding: "8px 12px",
+              "font-size": "10px",
+              "letter-spacing": "1px",
+              cursor: "grab",
+              display: "flex",
+              "justify-content": "space-between",
+              "align-items": "center",
+            }}
+            onMouseDown={(e: MouseEvent) => setupDrag(editPanelEl, e)}
+          >
+            <span>EDIT TRANSITION</span>
+            <button
+              style={{ background: "none", border: "none", color: "var(--panel-bg, #f5e8c9)", "font-family": "'Press Start 2P', monospace", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              onClick={() => setEditDialog(null)}
+            >
+              {"\u00d7"}
+            </button>
+          </div>
+          <div style={{ padding: "16px", cursor: "default" }}>
+            <TransitionForm
+              tapeCount={machine.tapeCount}
+              states={machine.states}
+              initialFromId={editDialog()!.curr_state}
+              initialToId={editDialog()!.next_state}
+              initialInput={editDialog()!.input}
+              initialOutput={editDialog()!.output}
+              initialDirection={editDialog()!.direction}
+              submitLabel="Save"
+              onSubmit={handleSaveTransition}
+              onCancel={() => setEditDialog(null)}
+            />
           </div>
         </div>
       )}

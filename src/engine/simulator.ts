@@ -1,13 +1,17 @@
 import { BLANK } from "./types";
-import type { Configuration, Move, Tape, TuringMachine } from "./types";
+import type { Configuration, Tape, TuringMachine } from "./types";
 
-export function initialConfiguration(machine: TuringMachine, input: string): Configuration {
+export function initialConfiguration(
+  machine: TuringMachine,
+  input: string
+): Configuration {
   const start = machine.states.find((s) => s.isStart);
   const tapeCount = Math.max(1, machine.tapeCount);
   const tapes: Tape[] = [];
   for (let i = 0; i < tapeCount; i++) {
     tapes.push({
-      content: i === 0 ? (input.length ? input.split("") : [BLANK]) : [BLANK],
+      content:
+        i === 0 ? (input.length ? input.split("") : [BLANK]) : [BLANK],
       headIndex: 0,
     });
   }
@@ -24,14 +28,29 @@ function readSymbol(tape: Tape): string {
   return tape.content[tape.headIndex] ?? BLANK;
 }
 
-function applyMove(tape: Tape, write: string, move: Move): Tape {
+function growToHead(tape: Tape): { cells: string[]; headIndex: number } {
   const cells = tape.content.slice();
-  // Grow the tape if the head sits past an end.
-  while (tape.headIndex >= cells.length) cells.push(BLANK);
-  while (tape.headIndex < 0) cells.unshift(BLANK);
-  const headIndex = tape.headIndex < 0 ? 0 : tape.headIndex;
-  cells[headIndex] = write;
+  let headIndex = tape.headIndex;
+  while (headIndex >= cells.length) cells.push(BLANK);
+  while (headIndex < 0) {
+    cells.unshift(BLANK);
+    headIndex++;
+  }
+  return { cells, headIndex };
+}
 
+function writeSymbol(tape: Tape, write: string): Tape {
+  const { cells, headIndex } = growToHead(tape);
+  cells[headIndex] = write;
+  return { content: cells, headIndex };
+}
+
+function moveHead(tape: Tape, move: string): Tape {
+  if (move !== "L" && move !== "R") {
+    // S or any other character means stay
+    return tape;
+  }
+  const { cells, headIndex } = growToHead(tape);
   let nextHead = headIndex;
   if (move === "L") nextHead -= 1;
   if (move === "R") nextHead += 1;
@@ -42,18 +61,50 @@ function applyMove(tape: Tape, write: string, move: Move): Tape {
   return { content: cells, headIndex: nextHead };
 }
 
+function applyMoveSequence(tape: Tape, write: string, moves: string): Tape {
+  let result = writeSymbol(tape, write);
+  for (const move of moves) {
+    result = moveHead(result, move);
+  }
+  return result;
+}
+
+function tapesEqual(a: Tape[], b: Tape[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].headIndex !== b[i].headIndex) return false;
+    if (a[i].content.length !== b[i].content.length) return false;
+    for (let j = 0; j < a[i].content.length; j++) {
+      if (a[i].content[j] !== b[i].content[j]) return false;
+    }
+  }
+  return true;
+}
+
+function inputTupleMatches(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 /**
  * Returns every configuration reachable in one step. For a deterministic
- * machine this array has length 0 or 1; for a nondeterministic machine it
- * may have several — the debugger, test runner, and computation-tree
- * explorer all call this same function.
+ * machine this array has length 0 or 1; for nondeterministic machines it
+ * may have several.
  */
-export function stepAll(machine: TuringMachine, config: Configuration): Configuration[] {
+export function stepAll(
+  machine: TuringMachine,
+  config: Configuration
+): Configuration[] {
   if (config.halted) return [];
 
-  const symbol = readSymbol(config.tapes[0]);
+  const readSymbols = config.tapes.map(readSymbol);
   const matches = machine.transitions.filter(
-    (t) => t.curr_state === config.stateId && t.input === symbol
+    (t) =>
+      t.curr_state === config.stateId &&
+      inputTupleMatches(t.input, readSymbols)
   );
 
   if (matches.length === 0) {
@@ -68,21 +119,26 @@ export function stepAll(machine: TuringMachine, config: Configuration): Configur
   }
 
   return matches.map((t) => {
-    const newTape = applyMove(config.tapes[0], t.output, t.direction);
-    const restTapes = config.tapes.slice(1);
+    const newTapes = config.tapes.map((tape, i) =>
+      applyMoveSequence(tape, t.output[i] ?? BLANK, t.direction[i] ?? "")
+    );
     const state = machine.states.find((s) => s.id === t.next_state);
     return {
       stateId: t.next_state,
-      tapes: [newTape, ...restTapes],
+      tapes: newTapes,
       step: config.step + 1,
       halted: false,
       accepted: !!state?.isAccept,
+      lastTransitionId: t.id,
     };
   });
 }
 
 /** Deterministic convenience wrapper — takes the first available move. */
-export function step(machine: TuringMachine, config: Configuration): Configuration | null {
+export function step(
+  machine: TuringMachine,
+  config: Configuration
+): Configuration | null {
   const next = stepAll(machine, config);
   return next.length ? next[0] : null;
 }
@@ -140,14 +196,19 @@ export function run(
 ): RunResult {
   let config = initialConfiguration(machine, input);
   const configurations: Configuration[] = [config];
-  let maxTapeLength = config.tapes[0].content.length;
+  let maxTapeLength = Math.max(
+    ...config.tapes.map((t) => t.content.length)
+  );
 
   while (!config.halted && config.step < maxSteps) {
     const next = step(machine, config);
     if (!next) break;
     config = next;
     configurations.push(config);
-    maxTapeLength = Math.max(maxTapeLength, config.tapes[0].content.length);
+    maxTapeLength = Math.max(
+      maxTapeLength,
+      ...config.tapes.map((t) => t.content.length)
+    );
   }
 
   const complexity = computeComplexity(configurations, maxSteps);
@@ -173,7 +234,10 @@ export function buildComputationTree(
   input: string,
   maxDepth = 50
 ): TreeNode {
-  const root: TreeNode = { config: initialConfiguration(machine, input), children: [] };
+  const root: TreeNode = {
+    config: initialConfiguration(machine, input),
+    children: [],
+  };
 
   function expand(node: TreeNode, depth: number) {
     if (depth >= maxDepth || node.config.halted) return;
