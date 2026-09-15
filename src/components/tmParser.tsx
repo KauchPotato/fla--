@@ -50,10 +50,9 @@ export const Parser = (props: ParserProps) => {
       "&": {
         height: "100%",
         width: "100%",
-        border: "3px solid #432908",
+        border: "none",
         overflow: "hidden",
         backgroundColor: "#9e7969",
-        boxShadow: "0 8px 30px rgba(203, 199, 110, 0.35)",
         color: "white",
       },
 
@@ -63,13 +62,13 @@ export const Parser = (props: ParserProps) => {
       },
 
       ".cm-content": {
-        padding: "16px",
+        padding: "8px",
         caretColor: "#f4a261",
       },
 
       ".cm-gutters": {
         backgroundColor: "#836150",
-        color: "#4a362b",
+        color: "#d9c8b8",
         border: "none",
         paddingRight: "8px",
       },
@@ -80,11 +79,11 @@ export const Parser = (props: ParserProps) => {
       },
 
       ".cm-activeLine": {
-        backgroundColor: "#26201d",
+        backgroundColor: "rgba(38, 32, 29, 0.4)",
       },
 
-      ".cm-selectionBackground": {
-        backgroundColor: "#5c4034 !important",
+      ".cm-focused .cm-selectionBackground, .cm-selectionBackground": {
+        backgroundColor: "#7a5540 !important",
       },
 
       ".cm-cursor": {
@@ -183,7 +182,31 @@ export const Parser = (props: ParserProps) => {
   };
 
   return (
-    <main class="parser h-full flex flex-col">
+    <main
+      class="parser h-full flex flex-col"
+      style={{ "background-color": "#9e7969" }}
+    >
+      {/* Title bar */}
+      <div
+        style={{
+          "background-color": "#4a3018",
+          color: "#f5e8c9",
+          padding: "8px 12px",
+          "font-family": "'Press Start 2P', monospace",
+          "font-size": "12px",
+          "letter-spacing": "1px",
+          display: "flex",
+          "justify-content": "space-between",
+          "align-items": "center",
+          "flex-shrink": 0,
+          "text-shadow": "1px 1px 0 #000",
+        }}
+      >
+        <span>CODE</span>
+        <span style={{ "font-size": "9px", opacity: 0.7 }}>
+          define your machine
+        </span>
+      </div>
       <section ref={editorElement} class="codeEditor flex-1 min-h-0" />
 
       <button onClick={parse}>Parse</button>

@@ -1,75 +1,251 @@
-import { For, createMemo } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
+import type { Configuration } from "../engine/types";
+import { machine } from "../store/machineStore";
+
+const retroFont = "'Press Start 2P', monospace";
+const darkBorder = "var(--dark-border, #4a3018)";
+const panelBg = "var(--panel-bg, #f5e8c9)";
+const frameBg = "var(--frame-bg, #e3d3b5)";
+const activeRed = "var(--active-red, #c84630)";
+const tapeStripBg = "#3b2412";
+const tapeCellBg = "#f8ead0";
+
+const MIN_HEIGHT = 90; // ~1 tape
+const MAX_HEIGHT = 400; // ~4 tapes
 
 type TapeVisualizerProps = {
-  content: string[];
-  headIndex: number;
-  currentState: string;
+  config?: Configuration;
+  currentState?: string;
 };
 
 export const TapeVisualizer = (props: TapeVisualizerProps) => {
-  const PADDING_BLANKS = 5;
+  const [height, setHeight] = createSignal(MIN_HEIGHT);
+  let startY = 0;
+  let startHeight = MIN_HEIGHT;
 
-  const cells = createMemo(() => {
-    const raw = props.content && props.content.length > 0 ? props.content : ["_"];
-    const paddedRight = [...raw];
-    
-    // Add trailing blanks
-    while (paddedRight.length < Math.max(15, props.headIndex + 5)) {
-      paddedRight.push("_");
-    }
-    
-    // Add leading blanks
-    const padding = Array(PADDING_BLANKS).fill("_");
-    return [...padding, ...paddedRight];
-  });
+  function onResizeStart(e: MouseEvent) {
+    e.preventDefault();
+    startY = e.clientY;
+    startHeight = height();
+    document.body.style.cursor = "ns-resize";
+    document.body.style.userSelect = "none";
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientY - startY;
+      const newH = Math.min(
+        MAX_HEIGHT,
+        Math.max(MIN_HEIGHT, startHeight - delta),
+      );
+      setHeight(newH);
+    };
+    const onUp = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
+
+  const tapes = () => props.config?.tapes ?? [];
+  const multiTape = () => tapes().length > 1;
 
   return (
-    <div class="bg-[#1e1e1e] border-2 border-[#333333] rounded-none p-3 shadow-xl text-slate-100 font-mono flex flex-col gap-2 select-none">
-      {/* Header: Active State Badge */}
-      <div class="flex items-center justify-between px-2 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="text-slate-400 uppercase tracking-wider font-semibold">State:</span>
-          <span class="px-2.5 py-0.5 bg-[#121212] border border-blue-500 text-blue-400 font-bold rounded-none shadow-sm">
-            {props.currentState || "q0"}
-          </span>
-        </div>
+    <div
+      style={{
+        "background-color": frameBg,
+        border: `3px solid ${darkBorder}`,
+        "font-family": retroFont,
+        "flex-shrink": 0,
+        display: "flex",
+        "flex-direction": "column",
+      }}
+    >
+      {/* Header: State badge */}
+      <div
+        style={{
+          display: "flex",
+          "align-items": "center",
+          "justify-content": "space-between",
+          padding: "8px 10px",
+          "font-size": "10px",
+          color: darkBorder,
+          "flex-shrink": 0,
+        }}
+      >
+        <span style={{ "font-weight": "bold", "letter-spacing": "0.5px" }}>
+          TAPE
+        </span>
+        <span
+          style={{
+            "background-color": darkBorder,
+            color: panelBg,
+            padding: "3px 8px",
+            "font-size": "10px",
+            "letter-spacing": "0.5px",
+          }}
+        >
+          {props.currentState || "q0"}
+        </span>
       </div>
 
-      {/* Tape Strip */}
-      <div class="relative flex items-center justify-center overflow-x-auto py-2 px-2 no-scrollbar bg-[#121212] border border-[#333333] rounded-none">
-        <div class="flex gap-2 items-center">
-          <For each={cells()}>
-            {(symbol, index) => {
-              // Offset head check because we added leading blanks
-              const isHead = () => index() === props.headIndex + PADDING_BLANKS;
-              
+      {/* Resize handle (top edge) */}
+      <div
+        style={{
+          height: "6px",
+          "background-color": darkBorder,
+          cursor: "ns-resize",
+          "flex-shrink": 0,
+          opacity: 0.5,
+        }}
+        onMouseDown={onResizeStart}
+      />
+
+      {/* Tapes container */}
+      <div
+        style={{
+          height: `${height()}px`,
+          "overflow-y": "auto",
+          "scrollbar-width": "none",
+          padding: "4px 10px 8px 10px",
+          display: "flex",
+          "flex-direction": "column",
+          gap: "6px",
+        }}
+      >
+        <style>{`div::-webkit-scrollbar { display: none; }`}</style>
+        <Show
+          when={tapes().length > 0}
+          fallback={
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                "align-items": "center",
+                "justify-content": "center",
+                "font-size": "10px",
+                color: darkBorder,
+                opacity: 0.5,
+              }}
+            >
+              Run the machine to see the tape
+            </div>
+          }
+        >
+          <For each={tapes()}>
+            {(tape, i) => {
+              const cells = () => {
+                const raw = tape.content.length > 0 ? tape.content : ["_"];
+                const padded = [...raw];
+                while (padded.length < Math.max(15, tape.headIndex + 5)) {
+                  padded.push("_");
+                }
+                return padded;
+              };
               return (
-                <div class="flex flex-col items-center">
-                  {/* Head Arrow */}
-                  <div class={`h-3 w-3 mb-1 transition-all duration-150 ${isHead() ? "opacity-100 scale-110" : "opacity-0"}`}>
-                    <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-blue-500" />
-                  </div>
-
-                  {/* Tape Cell (Sharp & Dark) */}
+                <div>
+                  {/* Tape label for multi-tape */}
+                  <Show when={multiTape()}>
+                    <div
+                      style={{
+                        "font-size": "8px",
+                        color: darkBorder,
+                        "margin-bottom": "2px",
+                        "letter-spacing": "0.5px",
+                      }}
+                    >
+                      TAPE {i() + 1}
+                    </div>
+                  </Show>
+                  {/* Tape strip */}
                   <div
-                    class={`w-12 h-12 flex items-center justify-center font-mono text-xl font-bold rounded-none border-2 transition-all duration-200 ${
-                      isHead()
-                        ? "bg-blue-600 border-blue-400 text-white shadow-[0_0_15px_rgba(37,99,235,0.6)] scale-105"
-                        : "bg-[#1e1e1e] border-[#333333] text-[#e0e0e0]"
-                    }`}
+                    style={{
+                      display: "flex",
+                      gap: "3px",
+                      "overflow-x": "auto",
+                      padding: "12px 4px 6px 4px",
+                      "background-color": tapeStripBg,
+                      border: `2px solid ${darkBorder}`,
+                    }}
                   >
-                    {symbol === "_" ? <span class="text-slate-500 opacity-60">⊔</span> : symbol}
-                  </div>
+                    <For each={cells()}>
+                      {(symbol, index) => {
+                        const isHead = () => index() === tape.headIndex;
+                        return (
+                          <div
+                            style={{
+                              display: "flex",
+                              "flex-direction": "column",
+                              "align-items": "center",
+                            }}
+                          >
+                            {/* Head pointer arrow */}
+                            <div
+                              style={{
+                                height: "10px",
+                                "margin-bottom": "2px",
+                                opacity: isHead() ? 1 : 0,
+                                color: "#ffd700",
+                                "font-size": "14px",
+                                "text-shadow": "1px 1px 0 #000",
+                                "line-height": "1",
+                              }}
+                            >
+                              {"\u25BC"}
+                            </div>
 
-                  {/* Cell Index Label (Offset to maintain correct input start index) */}
-                  <span class={`text-[10px] mt-1 font-mono ${isHead() ? "text-blue-400 font-bold" : "text-slate-500"}`}>
-                    {index() - PADDING_BLANKS}
-                  </span>
+                            {/* Tape cell */}
+                            <div
+                              style={{
+                                "min-width": "38px",
+                                height: "40px",
+                                display: "flex",
+                                "align-items": "center",
+                                "justify-content": "center",
+                                "font-family": retroFont,
+                                "font-size": "14px",
+                                "font-weight": "bold",
+                                border: `2px solid ${darkBorder}`,
+                                "background-color": isHead()
+                                  ? activeRed
+                                  : tapeCellBg,
+                                color: isHead() ? "white" : darkBorder,
+                                "text-shadow": isHead()
+                                  ? "1px 1px 0 #000"
+                                  : "none",
+                              }}
+                            >
+                              {symbol === "_" ? (
+                                <span style={{ opacity: 0.4 }}>{"\u2423"}</span>
+                              ) : (
+                                symbol
+                              )}
+                            </div>
+
+                            {/* Cell index */}
+                            <span
+                              style={{
+                                "font-family": retroFont,
+                                "font-size": "8px",
+                                "margin-top": "1px",
+                                color: isHead()
+                                  ? "#ffd700"
+                                  : "rgba(248,234,208,0.4)",
+                                "font-weight": isHead() ? "bold" : "normal",
+                              }}
+                            >
+                              {index()}
+                            </span>
+                          </div>
+                        );
+                      }}
+                    </For>
+                  </div>
                 </div>
               );
             }}
           </For>
-        </div>
+        </Show>
       </div>
     </div>
   );

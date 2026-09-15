@@ -1,6 +1,12 @@
 import { Show } from "solid-js";
 import type { ComplexityMetrics } from "../engine/simulator";
 
+const retroFont = "'Press Start 2P', monospace";
+const darkBorder = "var(--dark-border, #4a3018)";
+const frameBg = "var(--frame-bg, #e3d3b5)";
+const btnGreen = "var(--btn-green, #4d9a38)";
+const btnBlue = "var(--btn-blue, #376ec0)";
+
 interface Props {
   complexity?: ComplexityMetrics | null;
 }
@@ -9,19 +15,50 @@ export function ComplexityDisplay(props: Props) {
   return (
     <Show when={props.complexity}>
       {(c) => (
-        <div class="flex gap-3 items-center bg-[#1e1e1e] border border-[#444] text-white px-3 py-1 rounded font-mono text-xs">
-          <div>
-            <span class="text-gray-400">Time T(n):</span>{" "}
-            <span class="text-green-400 font-bold">{c().timeComplexity} steps</span>
-          </div>
-          <div class="border-l border-gray-600 h-3" />
-          <div>
-            <span class="text-gray-400">Space S(n):</span>{" "}
-            <span class="text-blue-400 font-bold">{c().spaceComplexity} cells</span>
-          </div>
+        <div
+          style={{
+            display: "flex",
+            gap: "8px",
+            "align-items": "center",
+            "background-color": frameBg,
+            border: `2px solid ${darkBorder}`,
+            padding: "4px 8px",
+            "font-family": retroFont,
+            "font-size": "9px",
+            color: darkBorder,
+          }}
+        >
+          <span>
+            T(n):{" "}
+            <span style={{ color: btnGreen, "font-weight": "bold" }}>
+              {c().timeComplexity}
+            </span>
+          </span>
+          <span
+            style={{
+              width: "1px",
+              height: "16px",
+              "background-color": darkBorder,
+              opacity: 0.3,
+            }}
+          />
+          <span>
+            S(n):{" "}
+            <span style={{ color: btnBlue, "font-weight": "bold" }}>
+              {c().spaceComplexity}
+            </span>
+          </span>
           <Show when={c().haltedByStepLimit}>
-            <span class="text-red-400 bg-red-950 px-1 py-0.5 rounded text-[10px] border border-red-800">
-              Step Limit
+            <span
+              style={{
+                color: "var(--btn-red, #d23c2a)",
+                "font-weight": "bold",
+                border: "1px solid var(--btn-red, #d23c2a)",
+                padding: "1px 4px",
+                "font-size": "8px",
+              }}
+            >
+              LIMIT
             </span>
           </Show>
         </div>

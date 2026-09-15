@@ -2,12 +2,26 @@ import { createEffect, createSignal } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
+import TestPanel from "./TestPanel";
+import type { TestCase } from "./TestModal";
+import type { MarkerTestResult } from "../engine/marker";
 import { ComplexityPanel } from "./ComplexityPanel";
 
-export default function CodeEditor() {
+export interface CodeEditorProps {
+  testCases: TestCase[];
+  onTestCasesChange: (cases: TestCase[]) => void;
+  onRunTests: () => void;
+  testResults?: MarkerTestResult[];
+  hasResults: boolean;
+  singleInput: string;
+}
+
+export default function CodeEditor(props: CodeEditorProps) {
   let debounceHandle: number | undefined;
   let editingLocally = false;
-  const [mode, setMode] = createSignal<"code" | "transitions" | "complexity">("code");
+  const [mode, setMode] = createSignal<
+    "code" | "transitions" | "tests" | "complexity"
+  >("code");
 
   createEffect(() => {
     source();
@@ -24,71 +38,157 @@ export default function CodeEditor() {
     }, 200);
   }
 
-  const getTransform = () => {
-    switch (mode()) {
-      case "transitions":
-        return "translateY(-33.333%)";
-      case "complexity":
-        return "translateY(-66.666%)";
-      default:
-        return "translateY(0)";
-    }
+  const retroFont = "'Press Start 2P', monospace";
+  const darkBorder = "var(--dark-border, #4a3018)";
+  const panelBg = "var(--panel-bg, #f5e8c9)";
+  const frameBg = "var(--frame-bg, #e3d3b5)";
+  const btnBlue = "var(--btn-blue, #376ec0)";
+
+  const tabBase: Record<string, string> = {
+    "font-family": retroFont,
+    "font-size": "10px",
+    padding: "8px 12px",
+    border: "none",
+    "border-bottom": `3px solid ${darkBorder}`,
+    cursor: "pointer",
+    "letter-spacing": "0.5px",
+    transition: "background-color 0.15s",
   };
 
   return (
-    <div class="flex flex-col h-full border border-[#ddd] rounded overflow-hidden">
-      <div class="flex bg-[#f1f3f5] border-b border-[#ddd] shrink-0">
+    <div
+      class="flex flex-col h-full overflow-hidden"
+      style={{ border: `3px solid ${darkBorder}`, "background-color": panelBg }}
+    >
+      <div
+        class="flex"
+        style={{
+          "background-color": frameBg,
+          "border-bottom": `3px solid ${darkBorder}`,
+        }}
+      >
         <button
-          class={`flex-1 px-2 py-2 border-none bg-transparent text-[12px] font-semibold cursor-pointer transition-colors relative ${
-            mode() === "code"
-              ? "text-[#007bff] bg-white after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#007bff]"
-              : "text-[#868e96] hover:text-[#495057] hover:bg-black/5"
-          }`}
+          style={{
+            ...tabBase,
+            "background-color": mode() === "code" ? "#d23c2a" : "transparent",
+            color: mode() === "code" ? "white" : "black",
+            border: mode() === "code" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "code"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "code" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "code" ? "1px 1px 0 #000" : "none",
+            "font-weight": "bold",
+          }}
           onClick={() => setMode("code")}
         >
-          Code
+          CODE
         </button>
 
         <button
-          class={`flex-1 px-2 py-2 border-none bg-transparent text-[12px] font-semibold cursor-pointer transition-colors relative ${
-            mode() === "transitions"
-              ? "text-[#007bff] bg-white after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#007bff]"
-              : "text-[#868e96] hover:text-[#495057] hover:bg-black/5"
-          }`}
+          style={{
+            ...tabBase,
+            "background-color":
+              mode() === "transitions" ? "#d23c2a" : "transparent",
+            color: mode() === "transitions" ? "white" : "black",
+            border: mode() === "transitions" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "transitions"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "transitions" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "transitions" ? "1px 1px 0 #000" : "none",
+            "font-weight": "bold",
+          }}
           onClick={() => setMode("transitions")}
         >
-          Transitions
+          TRANSITIONS
         </button>
 
         <button
-          class={`flex-1 px-2 py-2 border-none bg-transparent text-[12px] font-semibold cursor-pointer transition-colors relative ${
-            mode() === "complexity"
-              ? "text-[#007bff] bg-white after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#007bff]"
-              : "text-[#868e96] hover:text-[#495057] hover:bg-black/5"
-          }`}
+          style={{
+            ...tabBase,
+            "background-color": mode() === "tests" ? "#d23c2a" : "transparent",
+            color: mode() === "tests" ? "white" : "black",
+            border: mode() === "tests" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "tests"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "tests" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "tests" ? "1px 1px 0 #000" : "none",
+            "font-weight": "bold",
+          }}
+          onClick={() => setMode("tests")}
+        >
+          TESTS
+        </button>
+
+        <button
+          style={{
+            ...tabBase,
+            "background-color":
+              mode() === "complexity" ? "#d23c2a" : "transparent",
+            color: mode() === "complexity" ? "white" : "black",
+            border: mode() === "complexity" ? `3px solid #8a2018` : "none",
+            "border-right":
+              mode() === "complexity"
+                ? `3px solid #8a2018`
+                : `2px solid ${darkBorder}`,
+            "border-bottom":
+              mode() === "complexity" ? "none" : `3px solid ${darkBorder}`,
+            "text-shadow": mode() === "complexity" ? "1px 1px 0 #000" : "none",
+            "font-weight": "bold",
+          }}
           onClick={() => setMode("complexity")}
         >
-          Complexity
+          COMPLEXITY
         </button>
+        <div style={{ flex: 1, "border-bottom": `3px solid ${darkBorder}` }} />
       </div>
 
       <div class="flex-1 overflow-hidden relative">
         <div
-          class="flex flex-col w-full h-[300%] transition-transform duration-[450ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
+          class="flex flex-row h-full w-[400%] transition-transform duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{
-            transform: getTransform(),
+            transform:
+              mode() === "transitions"
+                ? "translateX(-25%)"
+                : mode() === "tests"
+                  ? "translateX(-50%)"
+                  : mode() === "complexity"
+                    ? "translateX(-75%)"
+                    : "translateX(0)",
           }}
         >
-          <div class="w-full h-1/3 overflow-hidden flex flex-col">
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
             <Parser value={source()} onChange={handleInput} />
           </div>
 
-          <div class="w-full h-1/3 overflow-hidden flex flex-col">
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
             <TransitionPanel />
           </div>
 
-          <div class="w-full h-1/3 overflow-hidden flex flex-col">
-            <ComplexityPanel />
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
+            <TestPanel
+              testCases={props.testCases}
+              onTestCasesChange={props.onTestCasesChange}
+              onRunTests={props.onRunTests}
+              testResults={props.testResults}
+              hasResults={props.hasResults}
+              active={mode() === "tests"}
+            />
+          </div>
+
+          <div class="w-1/4 h-full overflow-hidden flex flex-col">
+            <ComplexityPanel
+              testCases={props.testCases}
+              singleInput={props.singleInput}
+            />
           </div>
         </div>
       </div>
