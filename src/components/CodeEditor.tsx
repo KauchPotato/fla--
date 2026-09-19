@@ -43,7 +43,7 @@ export default function CodeEditor(props: CodeEditorProps) {
     "font-size": "10px",
     padding: "8px 12px",
     border: "none",
-    "border-bottom": "3px solid var(--dark-border)",
+    "border-bottom": "3px solid var(--ink)",
     cursor: "pointer",
     "letter-spacing": "0.5px",
     transition: "background-color 0.15s",
@@ -52,28 +52,29 @@ export default function CodeEditor(props: CodeEditorProps) {
   return (
     <div
       class="flex flex-col h-full overflow-hidden"
-      style={{ border: "3px solid var(--dark-border)", "background-color": "var(--panel-bg)" }}
+      style={{ border: "3px solid var(--ink)", "background-color": "var(--surface)" }}
     >
       <div
         class="flex"
         style={{
-          "background-color": "var(--frame-bg)",
-          "border-bottom": "3px solid var(--dark-border)",
+          "background-color": "var(--surface)",
+          "border-bottom": "3px solid var(--ink)",
+          "box-shadow": "6px 4px 0 var(--shadow)",
         }}
       >
         <button
           style={{
             ...tabBase,
-            "background-color": mode() === "code" ? "var(--btn-red)" : "transparent",
+            "background-color": mode() === "code" ? "var(--tab-active)" : "transparent",
             color: mode() === "code" ? "white" : "black",
-            border: mode() === "code" ? "3px solid var(--accent-dark-red)" : "none",
+            border: mode() === "code" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "code"
-                ? "3px solid var(--accent-dark-red)"
-                : "2px solid var(--dark-border)",
+                ? "3px solid var(--tab-active)"
+                : "2px solid var(--ink)",
             "border-bottom":
-              mode() === "code" ? "none" : "3px solid var(--dark-border)",
-            "text-shadow": mode() === "code" ? "1px 1px 0 #000" : "none",
+              mode() === "code" ? "none" : "3px solid var(--ink)",
+            "text-shadow": mode() === "code" ? "1px 1px 0 var(--black)" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("code")}
@@ -85,16 +86,16 @@ export default function CodeEditor(props: CodeEditorProps) {
           style={{
             ...tabBase,
             "background-color":
-              mode() === "transitions" ? "var(--btn-red)" : "transparent",
+              mode() === "transitions" ? "var(--tab-active)" : "transparent",
             color: mode() === "transitions" ? "white" : "black",
-            border: mode() === "transitions" ? "3px solid var(--accent-dark-red)" : "none",
+            border: mode() === "transitions" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "transitions"
-                ? "3px solid var(--accent-dark-red)"
-                : "2px solid var(--dark-border)",
+                ? "3px solid var(--tab-active)"
+                : "2px solid var(--ink)",
             "border-bottom":
-              mode() === "transitions" ? "none" : "3px solid var(--dark-border)",
-            "text-shadow": mode() === "transitions" ? "1px 1px 0 #000" : "none",
+              mode() === "transitions" ? "none" : "3px solid var(--ink)",
+            "text-shadow": mode() === "transitions" ? "1px 1px 0 var(--black)" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("transitions")}
@@ -105,16 +106,16 @@ export default function CodeEditor(props: CodeEditorProps) {
         <button
           style={{
             ...tabBase,
-            "background-color": mode() === "tests" ? "var(--btn-red)" : "transparent",
+            "background-color": mode() === "tests" ? "var(--tab-active)" : "transparent",
             color: mode() === "tests" ? "white" : "black",
-            border: mode() === "tests" ? "3px solid var(--accent-dark-red)" : "none",
+            border: mode() === "tests" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "tests"
-                ? "3px solid var(--accent-dark-red)"
-                : "2px solid var(--dark-border)",
+                ? "3px solid var(--tab-active)"
+                : "2px solid var(--ink)",
             "border-bottom":
-              mode() === "tests" ? "none" : "3px solid var(--dark-border)",
-            "text-shadow": mode() === "tests" ? "1px 1px 0 #000" : "none",
+              mode() === "tests" ? "none" : "3px solid var(--ink)",
+            "text-shadow": mode() === "tests" ? "1px 1px 0 var(--black)" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("tests")}
@@ -126,23 +127,23 @@ export default function CodeEditor(props: CodeEditorProps) {
           style={{
             ...tabBase,
             "background-color":
-              mode() === "complexity" ? "var(--btn-red)" : "transparent",
+              mode() === "complexity" ? "var(--tab-active)" : "transparent",
             color: mode() === "complexity" ? "white" : "black",
-            border: mode() === "complexity" ? "3px solid var(--accent-dark-red)" : "none",
+            border: mode() === "complexity" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "complexity"
-                ? "3px solid var(--accent-dark-red)"
-                : "2px solid var(--dark-border)",
+                ? "3px solid var(--tab-active)"
+                : "2px solid var(--ink)",
             "border-bottom":
-              mode() === "complexity" ? "none" : "3px solid var(--dark-border)",
-            "text-shadow": mode() === "complexity" ? "1px 1px 0 #000" : "none",
+              mode() === "complexity" ? "none" : "3px solid var(--ink)",
+            "text-shadow": mode() === "complexity" ? "1px 1px 0 var(--black)" : "none",
             "font-weight": "bold",
           }}
           onClick={() => setMode("complexity")}
         >
           COMPLEXITY
         </button>
-        <div style={{ flex: 1, "border-bottom": "3px solid var(--dark-border)" }} />
+        <div style={{ flex: 1, "border-bottom": "3px solid var(--ink)" }} />
       </div>
 
       <div class="flex-1 overflow-hidden relative">

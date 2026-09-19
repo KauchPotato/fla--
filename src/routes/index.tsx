@@ -51,56 +51,22 @@ export default function Home() {
 
   return (
     <div class="min-h-screen" style={{ "background-color": "var(--bg-color)" }}>
-      {/* Top Navigation Bar - Google Docs Style */}
+      {/* Top Navigation Bar */}
       <header
-        class="flex items-center justify-between px-6 py-4 border-b-4"
-        style={{ "background-color": "var(--frame-bg)", "border-color": "var(--dark-border)" }}
+        class="retro-navbar flex items-center justify-between px-4 flex-wrap"
       >
-        {/* Left: Logo */}
+        {/* Left: Logo + Search */}
         <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 border-3 flex items-center justify-center text-xl font-bold"
-            style={{
-              "background-color": "var(--btn-red)",
-              "border-color": "var(--dark-border)",
-              color: "white"
-            }}
-          >
-            F
-          </div>
-          <span
-            class="font-bold"
-            style={{
-              color: "var(--dark-border)",
-              "font-family": "var(--font-retro)",
-              "font-size": "14px"
-            }}
-          >
+          <div class="retro-brand flex items-center justify-center">
             FLA--
-          </span>
-        </div>
-
-        {/* Center: Search Bar */}
-        <div class="flex-1 max-w-md mx-8">
-          <div
-            class="flex items-center gap-2 px-4 py-2 border-2"
-            style={{
-              "background-color": "white",
-              "border-color": "var(--dark-border)",
-              "border-radius": "4px"
-            }}
-          >
-            <span style={{ color: "var(--dark-border)", opacity: 0.5 }}>🔍</span>
+          </div>
+          <div class="retro-search-bar flex items-center gap-2">
+            <span style={{ color: "var(--ink)", opacity: 0.5 }}>🔍</span>
             <input
               type="text"
               placeholder="Search"
-              class="flex-1 outline-none"
-              style={{
-                border: "none",
-                "font-family": "var(--font-retro)",
-                "font-size": "10px",
-                color: "var(--dark-border)"
-              }}
+              class="retro-search-input flex-1"
+              style={{ "min-width": "200px" }}
             />
           </div>
         </div>
@@ -110,9 +76,8 @@ export default function Home() {
           when={isLoggedIn()}
           fallback={
             <button
+              class="retro-btn-base retro-btn-auth retro-btn-signin"
               onClick={() => (window.location.href = "/login?redirect=/")}
-              class="pixel-btn btn-start"
-              style={{ "font-size": "9px", padding: "8px 16px" }}
             >
               SIGN IN
             </button>
@@ -120,148 +85,46 @@ export default function Home() {
         >
           <div class="flex items-center gap-4">
             <button
+              class="retro-btn-base retro-btn-auth retro-btn-signout"
               onClick={() => authClient.signOut()}
-              class="pixel-btn"
-              style={{
-                "background-color": "var(--btn-blue)",
-                "font-size": "9px",
-                padding: "8px 16px"
-              }}
               title={session().data?.user?.email}
             >
               SIGN OUT
             </button>
-            <div
-              class="w-10 h-10 rounded-full border-3 flex items-center justify-center font-bold"
-              style={{
-                "background-color": "var(--btn-blue)",
-                "border-color": "var(--dark-border)",
-                color: "white",
-                "font-family": "var(--font-retro)",
-                "font-size": "12px"
-              }}
-            >
+            <div class="retro-avatar w-10 h-10 flex items-center justify-center">
               {userInitial()}
             </div>
           </div>
         </Show>
       </header>
 
-      <div style={{ "max-width": "56rem", "margin": "0 auto", "padding": "2rem 1.5rem" }}>
-        {/* Start a new document section */}
-        <div class="mb-10">
-          <h2
-            class="mb-4 text-center"
-            style={{
-              color: "var(--dark-border)",
-              "font-family": "var(--font-retro)",
-              "font-size": "11px"
-            }}
-          >
-            Start a new document
-          </h2>
-          <div class="flex gap-4 justify-center" style={{ "justify-content": "center", "width": "100%" }}>
-            {/* Blank Document - Primary */}
-            <button
-              onClick={handleNewDocument}
-              class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-4 hover:translate-y-[-2px] transition-transform"
-              style={{ "background-color": "var(--panel-bg)", cursor: "pointer" }}
-            >
-              <div
-                class="w-full h-32 border-2 flex items-center justify-center"
-                style={{
-                  "background-color": "white",
-                  "border-color": "var(--dark-border)"
-                }}
-              >
-                <span style={{ "font-size": "40px", opacity: 0.3 }}>+</span>
-              </div>
-              <span
-                class="text-center"
-                style={{
-                  color: "var(--dark-border)",
-                  "font-family": "var(--font-retro)",
-                  "font-size": "8px"
-                }}
-              >
-                BLANK
-              </span>
-            </button>
-
-            {/* Template cards — one per JSON in src/examples/ */}
-            <For each={Object.entries(examples)}>
-              {([name, json]) => (
-                <a
-                  href={`/editor/${name}`}
-                  class="pixel-panel flex-shrink-0 w-44 h-56 flex flex-col items-center justify-center gap-4 hover:translate-y-[-2px] transition-transform"
-                  style={{ "background-color": "var(--panel-bg)", cursor: "pointer" }}
-                >
-                  <div
-                    class="w-full h-32 border-2 overflow-hidden flex"
-                    style={{ "background-color": "white", "border-color": "var(--dark-border)" }}
-                  >
-                    <MachineThumbnail machine={json} />
-                  </div>
-                  <span
-                    class="text-center"
-                    style={{
-                      color: "var(--dark-border)",
-                      "font-family": "var(--font-retro)",
-                      "font-size": "8px"
-                    }}
-                  >
-                    {name}
-                  </span>
-                </a>
-              )}
-            </For>
-          </div>
-        </div>
-
+      <div style={{ "max-width": "56rem", "margin": "0 auto", "padding": "0 1.5rem 2rem" }}>
         {/* Recent documents — only shown when logged in */}
         <Show when={isLoggedIn()}>
-          <div>
+          <div class="retro-window">
+            <h1>FLA-- TM Editor</h1>
+            <hr class="retro-separator" />
+
             <div class="flex items-center justify-between mb-4">
-              <h2
-                style={{
-                  color: "var(--dark-border)",
-                  "font-family": "var(--font-retro)",
-                  "font-size": "11px"
-                }}
-              >
+              <h2 class="retro-text retro-section-title">
                 Recent documents
               </h2>
               <div class="flex items-center gap-3">
-                <span style={{ color: "var(--dark-border)", "font-size": "12px" }}>
+                <span style={{ color: "var(--ink)", "font-size": "12px" }}>
                   Owned by anyone
                 </span>
                 <button
-                  class="pixel-btn"
-                  style={{
-                    "background-color": "var(--frame-bg)",
-                    "font-size": "10px",
-                    padding: "6px 12px"
-                  }}
+                  class="pixel-btn retro-icon-btn"
                 >
                   📋
                 </button>
                 <button
-                  class="pixel-btn"
-                  style={{
-                    "background-color": "var(--frame-bg)",
-                    "font-size": "10px",
-                    padding: "6px 12px"
-                  }}
+                  class="pixel-btn retro-icon-btn"
                 >
                   🔤
                 </button>
                 <button
-                  class="pixel-btn"
-                  style={{
-                    "background-color": "var(--frame-bg)",
-                    "font-size": "10px",
-                    padding: "6px 12px"
-                  }}
+                  class="pixel-btn retro-icon-btn"
                 >
                   📁
                 </button>
@@ -274,13 +137,7 @@ export default function Home() {
                 fallback={
                   <div class="text-center py-12">
                     <div class="text-3xl mb-4">⏳</div>
-                    <span
-                      style={{
-                        color: "var(--dark-border)",
-                        "font-family": "var(--font-retro)",
-                        "font-size": "9px"
-                      }}
-                    >
+                    <span class="retro-text retro-status-text">
                       LOADING...
                     </span>
                   </div>
@@ -291,17 +148,10 @@ export default function Home() {
                   fallback={
                     <div class="text-center py-12">
                       <div class="text-4xl mb-4">📄</div>
-                      <p
-                        class="mb-2"
-                        style={{
-                          color: "var(--dark-border)",
-                          "font-family": "var(--font-retro)",
-                          "font-size": "9px"
-                        }}
-                      >
+                      <p class="retro-text retro-status-text mb-2">
                         NO DOCUMENTS YET
                       </p>
-                      <p style={{ color: "var(--dark-border)", opacity: 0.7, "font-size": "14px" }}>
+                      <p style={{ color: "var(--ink)", opacity: 0.7, "font-size": "14px" }}>
                         Create one above to get started!
                       </p>
                     </div>
@@ -312,25 +162,16 @@ export default function Home() {
                       {(file) => (
                         <a
                           href={`/documents/${file.id}`}
-                          class="block border-3 hover:translate-y-[-2px] transition-transform"
-                          style={{
-                            "border-color": "var(--dark-border)",
-                            "background-color": "var(--panel-bg)",
-                            "box-shadow": "4px 4px 0 var(--dark-border)"
-                          }}
+                          class="retro-file-card block border-3 hover:translate-y-[-2px] transition-transform"
                         >
                           {/* Document Preview */}
                           <div
-                            class="h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
-                            style={{
-                              "border-color": "var(--dark-border)",
-                              "background-color": "white"
-                            }}
+                            class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
                           >
                             <p
                               class="truncate w-full text-xs mb-1"
                               style={{
-                                color: "var(--dark-border)",
+                                color: "white",
                                 "font-weight": "bold",
                                 "font-size": "11px"
                               }}
@@ -342,21 +183,14 @@ export default function Home() {
                           {/* Document Info */}
                           <div class="p-3">
                             <p
-                              class="truncate mb-1"
-                              style={{
-                                color: "var(--dark-border)",
-                                "font-weight": "bold",
-                                "font-size": "12px"
-                              }}
+                              class="retro-file-card-name truncate mb-1"
+                              style={{ color: "white" }}
                             >
                               {file.filename}
                             </p>
                             <p
-                              style={{
-                                color: "var(--dark-border)",
-                                opacity: 0.6,
-                                "font-size": "10px"
-                              }}
+                              class="retro-file-card-meta"
+                              style={{ color: "white" }}
                             >
                               Opened {formatRelativeTime(file.updated_at)}
                             </p>
@@ -374,32 +208,66 @@ export default function Home() {
         {/* Not logged in prompt */}
         <Show when={!isLoggedIn()}>
           <div class="retro-window">
-            <div class="panel-title">WELCOME TO FLA--</div>
-            <div class="pixel-panel text-center py-12">
-              <div class="text-5xl mb-6">📜</div>
-              <p
-                class="mb-3"
-                style={{
-                  color: "var(--dark-border)",
-                  "font-family": "var(--font-retro)",
-                  "font-size": "12px"
-                }}
+            <h1>FLA-- TM Editor</h1>
+            <hr class="retro-separator" />
+
+            {/* Document cards */}
+            <div class="flex gap-4 justify-center mb-16" style={{ "width": "100%" }}>
+              <button
+                onClick={handleNewDocument}
+                class="retro-doc-card flex-shrink-0 w-44 h-56 flex flex-col items-center justify-start gap-4 hover:translate-y-[-2px] transition-transform"
               >
+                <div
+                  class="retro-doc-card-thumb h-32 border-2 flex items-center justify-center self-stretch"
+                >
+                  <span style={{ "font-size": "40px", opacity: 0.3 }}>+</span>
+                </div>
+                <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
+                  NEW DOCUMENT
+                </span>
+              </button>
+
+              <For each={Object.entries(examples)}>
+                {([name, json]) => (
+                  <a
+                    href={`/editor/${name}`}
+                    class="retro-doc-card flex-shrink-0 w-44 h-56 flex flex-col items-center justify-start gap-4 hover:translate-y-[-2px] transition-transform"
+                  >
+                    <div
+                      class="retro-doc-card-thumb h-32 border-2 overflow-hidden flex self-stretch"
+                    >
+                      <MachineThumbnail machine={json} />
+                    </div>
+                    <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
+                      {name}
+                    </span>
+                  </a>
+                )}
+              </For>
+            </div>
+
+            <hr class="retro-separator" />
+
+            <div class="pixel-panel retro-welcome-panel text-center py-12" style={{ "background-color": "var(--surface-light)" }}>
+              <div class="text-5xl mb-6">📜</div>
+              <p class="retro-text retro-welcome-title mb-3">
                 YOUR MACHINES LIVE HERE
               </p>
-              <p class="mb-8" style={{ color: "var(--dark-border)", opacity: 0.8, "font-size": "14px" }}>
+              <p class="retro-text retro-welcome-text mb-8">
                 Sign in to view, save, and create machines.
               </p>
               <button
+                class="retro-btn-base retro-btn-welcome"
                 onClick={() => (window.location.href = "/login?redirect=/")}
-                class="pixel-btn btn-start"
-                style={{ "font-size": "10px", padding: "12px 24px" }}
               >
                 SIGN IN
               </button>
             </div>
+
+            <hr class="retro-separator" />
           </div>
         </Show>
+
       </div>
     </div>
   );

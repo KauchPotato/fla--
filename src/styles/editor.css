@@ -1,0 +1,96 @@
+/* Panels */
+.pixel-panel {
+  background-color: var(--surface);
+  border: 4px solid var(--ink);
+  position: relative;
+  padding: 12px;
+}
+
+.panel-title {
+  display: inline-block;
+  background-color: var(--ink);
+  color: var(--surface-light);
+  padding: 6px 12px;
+  font-size: 11px;
+  margin-bottom: 12px;
+}
+
+/* Diagram Placeholder */
+.diagram-canvas {
+  height: 220px;
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(to right, rgba(74, 48, 24, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(74, 48, 24, 0.1) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 2px dashed var(--ink);
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Instructions */
+.instructions-list {
+  font-size: 10px;
+  line-height: 1.8;
+  padding-left: 16px;
+  margin: 0;
+}
+
+.status-box {
+  border-top: 3px solid var(--ink);
+  padding-top: 8px;
+  font-size: 11px;
+}
+
+/* Editor surface — used by DiagramView container */
+.editor-surface {
+  background-color: var(--editor-bg);
+  border-color: var(--editor-border);
+}
+
+/* Control Panel */
+.button-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* Speed slider styling */
+.speed-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 0;
+  outline: none;
+}
+
+.speed-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--primary-red);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+
+.speed-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--primary-red);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+
+.speed-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--primary-red) 0%, var(--primary-red) var(--slider-progress, 50%), var(--ink) var(--slider-progress, 50%), var(--ink) 100%);
+}
+
+.speed-slider::-moz-range-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--primary-red) 0%, var(--primary-red) var(--slider-progress, 50%), var(--ink) var(--slider-progress, 50%), var(--ink) 100%);
+}

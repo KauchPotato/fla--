@@ -63,52 +63,38 @@ export default function TransitionPanel() {
         "flex-direction": "column",
         height: "100%",
         overflow: "hidden",
-        "background-color": "var(--panel-bg)",
+        "background-color": "var(--bg)",
         "font-family": "var(--font-retro)",
       }}
     >
-      {/* Title bar */}
-      <div
-        style={{
-          "background-color": "var(--dark-border)",
-          color: "#f5e8c9",
-          padding: "8px 12px",
-          "font-size": "12px",
-          "font-family": "var(--font-retro)",
-          "letter-spacing": "1px",
-          display: "flex",
-          "justify-content": "space-between",
-          "align-items": "center",
-          "flex-shrink": 0,
-          "text-shadow": "1px 1px 0 #000",
-        }}
-      >
-        <span>TRANSITIONS</span>
-        <span style={{ "font-size": "9px", opacity: 0.7 }}>
-          read / write / move
-        </span>
-      </div>
-
       {/* Form area */}
       <div
         style={{
           padding: "8px",
-          "border-bottom": "3px solid var(--dark-border)",
           "flex-shrink": 0,
         }}
       >
-        <TransitionForm
-          tapeCount={machine.tapeCount}
-          states={states()}
-          initialFromId={editingTransition()?.curr_state}
-          initialToId={editingTransition()?.next_state}
-          initialInput={editingTransition()?.input}
-          initialOutput={editingTransition()?.output}
-          initialDirection={editingTransition()?.direction}
-          submitLabel={editingId() ? "UPDATE" : "ADD"}
-          onSubmit={handleSubmit}
-          onCancel={editingId() ? resetForm : undefined}
-        />
+        <div
+          style={{
+            background: "var(--surface-light)",
+            border: "4px solid var(--ink)",
+            "box-shadow": "6px 4px 0 var(--shadow)",
+            padding: "8px",
+          }}
+        >
+          <TransitionForm
+            tapeCount={machine.tapeCount}
+            states={states()}
+            initialFromId={editingTransition()?.curr_state}
+            initialToId={editingTransition()?.next_state}
+            initialInput={editingTransition()?.input}
+            initialOutput={editingTransition()?.output}
+            initialDirection={editingTransition()?.direction}
+            submitLabel={editingId() ? "UPDATE" : "ADD"}
+            onSubmit={handleSubmit}
+            onCancel={editingId() ? resetForm : undefined}
+          />
+        </div>
       </div>
 
       {/* Transition list */}
@@ -118,7 +104,9 @@ export default function TransitionPanel() {
           "min-height": 0,
           "overflow-y": "auto",
           "scrollbar-width": "thin",
-          "scrollbar-color": "var(--dark-border) var(--frame-bg)",
+          "scrollbar-color": "var(--ink) var(--frame-bg)",
+          "border-top": "3px solid var(--ink)",
+          "background-color": "var(--surface)",
         }}
       >
         <For
@@ -128,8 +116,8 @@ export default function TransitionPanel() {
               style={{
                 padding: "16px",
                 "text-align": "center",
-                "font-size": "8px",
-                color: "var(--dark-border)",
+                "font-size": "10px",
+                color: "var(--ink)",
                 opacity: 0.5,
                 "line-height": 1.8,
               }}
@@ -146,28 +134,28 @@ export default function TransitionPanel() {
                 style={{
                   display: "flex",
                   "align-items": "center",
-                  padding: "6px 8px",
-                  "border-bottom": `1px solid rgba(74,48,24,0.15)`,
-                  "background-color": isEditing() ? "var(--frame-bg)" : "transparent",
+                  padding: "8px 10px",
+                  "border-bottom": `2px solid var(--ink)`,
+                  "background-color": isEditing() ? "var(--surface-light)" : "transparent",
                   "border-left": isEditing()
-                    ? "3px solid var(--btn-blue)"
+                    ? "3px solid var(--primary-blue)"
                     : "3px solid transparent",
                   cursor: "pointer",
-                  gap: "6px",
+                  gap: "8px",
                 }}
                 onClick={() => loadForEdit(t.id)}
               >
                 {/* From -> To */}
                 <span
                   style={{
-                    "font-size": "8px",
+                    "font-size": "12px",
                     "font-weight": "bold",
-                    color: "var(--dark-border)",
+                    color: "var(--ink)",
                     "white-space": "nowrap",
                   }}
                 >
                   {states().find((s) => s.id === t.curr_state)?.label ?? "?"}
-                  <span style={{ color: "var(--btn-blue)", margin: "0 3px" }}>
+                  <span style={{ color: "var(--primary-blue)", margin: "0 3px" }}>
                     {"\u2192"}
                   </span>
                   {states().find((s) => s.id === t.next_state)?.label ?? "?"}
@@ -176,12 +164,12 @@ export default function TransitionPanel() {
                 {/* Transition label */}
                 <span
                   style={{
-                    "font-size": "7px",
+                    "font-size": "11px",
                     "font-family": "monospace",
-                    color: "var(--dark-border)",
-                    opacity: 0.7,
+                    color: "var(--ink)",
+                    opacity: 0.8,
                     "background-color": "var(--frame-bg)",
-                    padding: "2px 4px",
+                    padding: "3px 6px",
                     overflow: "hidden",
                     "text-overflow": "ellipsis",
                     "white-space": "nowrap",
@@ -196,8 +184,8 @@ export default function TransitionPanel() {
                   style={{
                     background: "none",
                     border: "none",
-                    color: "var(--dark-border)",
-                    opacity: 0.3,
+                    color: "var(--ink)",
+                    opacity: 0.6,
                     cursor: "pointer",
                     "font-size": "14px",
                     "line-height": 1,

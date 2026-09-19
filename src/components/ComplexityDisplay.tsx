@@ -15,16 +15,16 @@ export function ComplexityDisplay(props: Props) {
             gap: "8px",
             "align-items": "center",
             "background-color": "var(--frame-bg)",
-            border: "2px solid var(--dark-border)",
+            border: "2px solid var(--ink)",
             padding: "4px 8px",
             "font-family": "var(--font-retro)",
             "font-size": "9px",
-            color: "var(--dark-border)",
+            color: "var(--ink)",
           }}
         >
           <span>
             T(n):{" "}
-            <span style={{ color: "var(--btn-green)", "font-weight": "bold" }}>
+            <span style={{ color: "var(--primary-green)", "font-weight": "bold" }}>
               {c().timeComplexity}
             </span>
           </span>
@@ -32,22 +32,22 @@ export function ComplexityDisplay(props: Props) {
             style={{
               width: "1px",
               height: "16px",
-              "background-color": "var(--dark-border)",
+              "background-color": "var(--ink)",
               opacity: 0.3,
             }}
           />
           <span>
             S(n):{" "}
-            <span style={{ color: "var(--btn-blue)", "font-weight": "bold" }}>
+            <span style={{ color: "var(--primary-blue)", "font-weight": "bold" }}>
               {c().spaceComplexity}
             </span>
           </span>
           <Show when={c().haltedByStepLimit}>
             <span
               style={{
-                color: "var(--btn-red)",
+                color: "var(--primary-red)",
                 "font-weight": "bold",
-                border: "1px solid var(--btn-red)",
+                border: "1px solid var(--primary-red)",
                 padding: "1px 4px",
                 "font-size": "8px",
               }}

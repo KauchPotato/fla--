@@ -1,0 +1,46 @@
+:root {
+  /* Reds */
+  --primary-red: #c84630;
+  --primary-red-hover: #ef4444;
+  --danger-red: #ff5555;
+
+  /* Oranges & Yellows */
+  --accent-yellow: #df9b22;
+  --tape-head-gold: #ffd700;
+
+  /* Greens */
+  --primary-green: #4d9a38;
+  --success-green: #88ff88;
+
+  /* Blues */
+  --primary-blue: #3498bb;
+
+  /* Browns (dark to light) */
+  --tape-strip-bg: #3b2412;
+  --ink: #4a3018;
+  --bg: #9e7969;
+
+  /* Surfaces */
+  --surface: #d3bf96;
+  --surface-light: #f5e8c9;
+
+  /* Editor */
+  --editor-border: #ddd;
+  --editor-bg: #ffffff;
+
+  /* Tab active state */
+  --tab-active: #993c2a;
+
+  /* Base colors */
+  --black: #000;
+  --white: #fff;
+  --shadow: #22000044;
+
+  /* State colors */
+  --accept-green: #2a9d2a;
+  --reject-red: #d32f2f;
+  --active-orange: #e67700;
+
+  /* Fonts */
+  --font-retro: 'Press Start 2P', monospace;
+}

@@ -57,7 +57,7 @@ export function ComplexityPlot(props: Props) {
   return (
     <div
       style={{
-        border: "3px solid var(--dark-border)",
+        border: "3px solid var(--ink)",
         "background-color": "white",
         padding: "10px",
       }}
@@ -71,15 +71,15 @@ export function ComplexityPlot(props: Props) {
           "margin-bottom": "8px",
           "font-family": "var(--font-retro)",
           "font-size": "10px",
-          color: "var(--dark-border)",
+          color: "var(--ink)",
         }}
       >
         <span style={{ "font-weight": "bold" }}>COMPLEXITY PLOT</span>
         <div style={{ display: "flex", gap: "12px" }}>
-          <span style={{ color: "var(--btn-green)", "font-weight": "bold" }}>
+          <span style={{ color: "var(--primary-green)", "font-weight": "bold" }}>
             {"\u25CF"} TIME T(n)
           </span>
-          <span style={{ color: "var(--btn-blue)", "font-weight": "bold" }}>
+          <span style={{ color: "var(--primary-blue)", "font-weight": "bold" }}>
             {"\u25CF"} SPACE S(n)
           </span>
         </div>
@@ -92,7 +92,7 @@ export function ComplexityPlot(props: Props) {
             style={{
               "font-family": "var(--font-retro)",
               "font-size": "10px",
-              color: "var(--dark-border)",
+              color: "var(--ink)",
               opacity: 0.5,
               padding: "24px",
               "text-align": "center",
@@ -124,7 +124,7 @@ export function ComplexityPlot(props: Props) {
             y1={height - padding}
             x2={width - padding}
             y2={height - padding}
-            stroke="var(--dark-border)"
+            stroke="var(--ink)"
             stroke-width="2"
           />
           <line
@@ -132,7 +132,7 @@ export function ComplexityPlot(props: Props) {
             y1={padding}
             x2={padding}
             y2={height - padding}
-            stroke="var(--dark-border)"
+            stroke="var(--ink)"
             stroke-width="2"
           />
 
@@ -140,14 +140,14 @@ export function ComplexityPlot(props: Props) {
           <path
             d={timePath()}
             fill="none"
-            stroke="var(--btn-green)"
+            stroke="var(--primary-green)"
             stroke-width="2.5"
           />
           {/* Space Line */}
           <path
             d={spacePath()}
             fill="none"
-            stroke="var(--btn-blue)"
+            stroke="var(--primary-blue)"
             stroke-width="2.5"
           />
 
@@ -159,22 +159,22 @@ export function ComplexityPlot(props: Props) {
                   cx={p.x}
                   cy={p.timeY}
                   r="5"
-                  fill="var(--btn-green)"
-                  stroke="var(--dark-border)"
+                  fill="var(--primary-green)"
+                  stroke="var(--ink)"
                   stroke-width="1"
                 />
                 <circle
                   cx={p.x}
                   cy={p.spaceY}
                   r="5"
-                  fill="var(--btn-blue)"
-                  stroke="var(--dark-border)"
+                  fill="var(--primary-blue)"
+                  stroke="var(--ink)"
                   stroke-width="1"
                 />
                 <text
                   x={p.x}
                   y={height - 10}
-                  fill="var(--dark-border)"
+                  fill="var(--ink)"
                   font-size="11"
                   font-family="var(--font-retro)"
                   text-anchor="middle"

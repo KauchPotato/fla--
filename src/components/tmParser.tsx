@@ -52,7 +52,7 @@ export const Parser = (props: ParserProps) => {
         width: "100%",
         border: "none",
         overflow: "hidden",
-        backgroundColor: "#9e7969",
+        backgroundColor: "var(--bg)",
         color: "white",
       },
 
@@ -184,32 +184,11 @@ export const Parser = (props: ParserProps) => {
   return (
     <main
       class="parser h-full flex flex-col"
-      style={{ "background-color": "#9e7969" }}
+      style={{ "background-color": "var(--bg)" }}
     >
-      {/* Title bar */}
-      <div
-        style={{
-          "background-color": "#4a3018",
-          color: "#f5e8c9",
-          padding: "8px 12px",
-          "font-family": "var(--font-retro)",
-          "font-size": "12px",
-          "letter-spacing": "1px",
-          display: "flex",
-          "justify-content": "space-between",
-          "align-items": "center",
-          "flex-shrink": 0,
-          "text-shadow": "1px 1px 0 #000",
-        }}
-      >
-        <span>CODE</span>
-        <span style={{ "font-size": "9px", opacity: 0.7 }}>
-          define your machine
-        </span>
-      </div>
       <section ref={editorElement} class="codeEditor flex-1 min-h-0" />
 
-      <button onClick={parse}>Parse</button>
+      <button style={{ "font-family": "var(--font-retro)" }} onClick={parse}>Parse</button>
 
       {error() && <p>{error()}</p>}
     </main>
