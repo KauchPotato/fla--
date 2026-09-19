@@ -19,6 +19,15 @@
   --btn-red: #d23c2a;
   --btn-yellow: #df9b22;
   --btn-blue: #376ec0;
+  --font-retro: 'Press Start 2P', monospace;
+  --accent-dark-red: #8a2018;
+  --editor-bg: #f8f9fa;
+  --editor-border: #ddd;
+  --text-dark: #333;
+  --tape-strip-bg: #3b2412;
+  --tape-cell-bg: #f8ead0;
+  --tape-head-gold: #ffd700;
+  --editor-panel-bg: #9e7969;
 }
 
 html,
@@ -108,7 +117,7 @@ body {
 }
 
 .pixel-btn {
-  font-family: "Press Start 2P", monospace;
+  font-family: var(--font-retro);
   font-size: 10px;
   color: white;
   padding: 10px 4px;
@@ -182,4 +191,27 @@ body {
   color: #ffd700;
   font-size: 14px;
   text-shadow: 1px 1px 0 #000;
+}
+
+/* Shared base classes — components override sizes via inline style */
+.retro-btn {
+  font-family: var(--font-retro);
+  border: none;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  transition: background-color 0.15s;
+}
+
+.retro-input {
+  font-family: var(--font-retro);
+  border: 2px solid var(--dark-border);
+  background: var(--panel-bg);
+  outline: none;
+  color: var(--dark-border);
+}
+
+/* Editor surface — used by DiagramView container */
+.editor-surface {
+  background-color: var(--editor-bg);
+  border-color: var(--editor-border);
 }

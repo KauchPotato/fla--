@@ -928,7 +928,7 @@ export default function DiagramView(props: {
   };
 
   return (
-    <div class="diagram-container relative w-full h-full overflow-hidden bg-[#f8f9fa] border border-[#ddd] rounded" ref={container} onContextMenu={handleContextMenu}>
+    <div class="diagram-container relative w-full h-full overflow-hidden rounded" style={{ "background-color": "var(--editor-bg)", border: "1px solid var(--editor-border)" }} ref={container} onContextMenu={handleContextMenu}>
       <canvas
         ref={canvas}
         class="block cursor-crosshair touch-none"
@@ -949,8 +949,8 @@ export default function DiagramView(props: {
           width: "28px",
           height: "28px",
           padding: 0,
-          border: "2px solid var(--dark-border, #4a3018)",
-          "background-color": showGrid() ? "var(--panel-bg, #f5e8c9)" : "var(--frame-bg, #e3d3b5)",
+          border: "2px solid var(--dark-border)",
+          "background-color": showGrid() ? "var(--panel-bg)" : "var(--frame-bg)",
           cursor: "pointer",
           display: "flex",
           "align-items": "center",
@@ -960,10 +960,10 @@ export default function DiagramView(props: {
         }}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <line x1="5" y1="1" x2="5" y2="15" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
-          <line x1="11" y1="1" x2="11" y2="15" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
-          <line x1="1" y1="5" x2="15" y2="5" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
-          <line x1="1" y1="11" x2="15" y2="11" stroke="var(--dark-border, #4a3018)" stroke-width="1" />
+          <line x1="5" y1="1" x2="5" y2="15" stroke="var(--dark-border)" stroke-width="1" />
+          <line x1="11" y1="1" x2="11" y2="15" stroke="var(--dark-border)" stroke-width="1" />
+          <line x1="1" y1="5" x2="15" y2="5" stroke="var(--dark-border)" stroke-width="1" />
+          <line x1="1" y1="11" x2="15" y2="11" stroke="var(--dark-border)" stroke-width="1" />
         </svg>
       </button>
 
@@ -978,8 +978,8 @@ export default function DiagramView(props: {
           width: "28px",
           height: "28px",
           padding: 0,
-          border: "2px solid var(--dark-border, #4a3018)",
-          "background-color": "var(--frame-bg, #e3d3b5)",
+          border: "2px solid var(--dark-border)",
+          "background-color": "var(--frame-bg)",
           cursor: "pointer",
           display: "flex",
           "align-items": "center",
@@ -989,12 +989,12 @@ export default function DiagramView(props: {
         }}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect x="3" y="3" width="10" height="10" rx="1" stroke="var(--dark-border, #4a3018)" stroke-width="1.2" fill="none" stroke-dasharray="2 1" />
-          <circle cx="6" cy="7" r="1.5" fill="var(--dark-border, #4a3018)" />
-          <circle cx="10" cy="6" r="1.5" fill="var(--dark-border, #4a3018)" />
-          <circle cx="9" cy="11" r="1.5" fill="var(--dark-border, #4a3018)" />
-          <line x1="6" y1="7" x2="10" y2="6" stroke="var(--dark-border, #4a3018)" stroke-width="0.8" />
-          <line x1="10" y1="6" x2="9" y2="11" stroke="var(--dark-border, #4a3018)" stroke-width="0.8" />
+          <rect x="3" y="3" width="10" height="10" rx="1" stroke="var(--dark-border)" stroke-width="1.2" fill="none" stroke-dasharray="2 1" />
+          <circle cx="6" cy="7" r="1.5" fill="var(--dark-border)" />
+          <circle cx="10" cy="6" r="1.5" fill="var(--dark-border)" />
+          <circle cx="9" cy="11" r="1.5" fill="var(--dark-border)" />
+          <line x1="6" y1="7" x2="10" y2="6" stroke="var(--dark-border)" stroke-width="0.8" />
+          <line x1="10" y1="6" x2="9" y2="11" stroke="var(--dark-border)" stroke-width="0.8" />
         </svg>
       </button>
 
@@ -1009,8 +1009,8 @@ export default function DiagramView(props: {
           width: "28px",
           height: "28px",
           padding: 0,
-          border: "2px solid var(--dark-border, #4a3018)",
-          "background-color": "var(--frame-bg, #e3d3b5)",
+          border: "2px solid var(--dark-border)",
+          "background-color": "var(--frame-bg)",
           cursor: "pointer",
           display: "flex",
           "align-items": "center",
@@ -1020,10 +1020,10 @@ export default function DiagramView(props: {
         }}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M4 8a4 4 0 0 1 7-2.6" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" />
-          <path d="M12 8a4 4 0 0 1-7 2.6" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" />
-          <polyline points="11,3 11,5.5 8.5,5.5" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-          <polyline points="5,13 5,10.5 7.5,10.5" stroke="var(--dark-border, #4a3018)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M4 8a4 4 0 0 1 7-2.6" stroke="var(--dark-border)" stroke-width="1.3" fill="none" stroke-linecap="round" />
+          <path d="M12 8a4 4 0 0 1-7 2.6" stroke="var(--dark-border)" stroke-width="1.3" fill="none" stroke-linecap="round" />
+          <polyline points="11,3 11,5.5 8.5,5.5" stroke="var(--dark-border)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <polyline points="5,13 5,10.5 7.5,10.5" stroke="var(--dark-border)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
 
@@ -1033,16 +1033,16 @@ export default function DiagramView(props: {
           style={{
             left: contextMenu()!.x + "px",
             top: contextMenu()!.y + "px",
-            "background-color": "var(--panel-bg, #f5e8c9)",
-            border: "3px solid var(--dark-border, #4a3018)",
+            "background-color": "var(--panel-bg)",
+            border: "3px solid var(--dark-border)",
             "box-shadow": "4px 4px 0 rgba(0,0,0,0.3)",
-            "font-family": "'Press Start 2P', monospace",
+            "font-family": "var(--font-retro)",
           }}
         >
           <div
             style={{
-              "background-color": "var(--dark-border, #4a3018)",
-              color: "var(--panel-bg, #f5e8c9)",
+              "background-color": "var(--dark-border)",
+              color: "var(--panel-bg)",
               padding: "6px 10px",
               "font-size": "8px",
               "letter-spacing": "1px",
@@ -1052,16 +1052,16 @@ export default function DiagramView(props: {
           </div>
           {contextMenu()!.type === "state" ? (
             <>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetAccept}>Set Accept</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetReject}>Set Reject</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleRename}>Rename</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleCreateSelfLoop}>Self-Loop</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red, #d23c2a)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteState}>Delete</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetAccept}>Set Accept</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetReject}>Set Reject</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleRename}>Rename</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleCreateSelfLoop}>Self-Loop</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteState}>Delete</div>
             </>
           ) : (
             <>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleEditTransition}>Edit</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red, #d23c2a)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteArrow}>Delete</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleEditTransition}>Edit</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteArrow}>Delete</div>
             </>
           )}
         </div>
@@ -1076,18 +1076,18 @@ export default function DiagramView(props: {
             top: "50%",
             transform: "translate(-50%, -50%)",
             "z-index": 1000,
-            "background-color": "var(--panel-bg, #f5e8c9)",
-            border: "4px solid var(--dark-border, #4a3018)",
+            "background-color": "var(--panel-bg)",
+            border: "4px solid var(--dark-border)",
             "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)",
             padding: "0",
             "min-width": "320px",
-            "font-family": "'Press Start 2P', monospace",
+            "font-family": "var(--font-retro)",
           }}
         >
           <div
             style={{
-              "background-color": "var(--dark-border, #4a3018)",
-              color: "var(--panel-bg, #f5e8c9)",
+              "background-color": "var(--dark-border)",
+              color: "var(--panel-bg)",
               padding: "8px 12px",
               "font-size": "10px",
               "letter-spacing": "1px",
@@ -1100,7 +1100,7 @@ export default function DiagramView(props: {
           >
             <span>RENAME STATE</span>
             <button
-              style={{ background: "none", border: "none", color: "var(--panel-bg, #f5e8c9)", "font-family": "'Press Start 2P', monospace", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              style={{ background: "none", border: "none", color: "var(--panel-bg)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
               onClick={() => setRenameDialog(null)}
             >
               {"\u00d7"}
@@ -1109,13 +1109,13 @@ export default function DiagramView(props: {
           <div style={{ padding: "16px", cursor: "default" }}>
             <input
               type="text"
-              style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--dark-border, #4a3018)", "background-color": "white", "font-family": "'Press Start 2P', monospace", "font-size": "10px", color: "var(--dark-border, #4a3018)", "box-sizing": "border-box" }}
+              style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--dark-border)", "background-color": "white", "font-family": "var(--font-retro)", "font-size": "10px", color: "var(--dark-border)", "box-sizing": "border-box" }}
               value={renameDialog()!.label}
               onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
             />
             <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
-              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--btn-green, #4d9a38)", cursor: "pointer" }} onClick={handleSaveRename}>Save</button>
-              <button style={{ "font-family": "'Press Start 2P', monospace", "font-size": "9px", color: "var(--dark-border, #4a3018)", padding: "8px 16px", border: "3px solid var(--dark-border, #4a3018)", "box-shadow": "0 3px 0 var(--dark-border, #4a3018)", "background-color": "var(--frame-bg, #e3d3b5)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
+              <button style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--dark-border)", "box-shadow": "0 3px 0 var(--dark-border)", "background-color": "var(--btn-green)", cursor: "pointer" }} onClick={handleSaveRename}>Save</button>
+              <button style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--dark-border)", padding: "8px 16px", border: "3px solid var(--dark-border)", "box-shadow": "0 3px 0 var(--dark-border)", "background-color": "var(--frame-bg)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
             </div>
           </div>
         </div>
@@ -1130,18 +1130,18 @@ export default function DiagramView(props: {
             top: "50%",
             transform: "translate(-50%, -50%)",
             "z-index": 1000,
-            "background-color": "var(--panel-bg, #f5e8c9)",
-            border: "4px solid var(--dark-border, #4a3018)",
+            "background-color": "var(--panel-bg)",
+            border: "4px solid var(--dark-border)",
             "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)",
             padding: "0",
             "min-width": "340px",
-            "font-family": "'Press Start 2P', monospace",
+            "font-family": "var(--font-retro)",
           }}
         >
           <div
             style={{
-              "background-color": "var(--dark-border, #4a3018)",
-              color: "var(--panel-bg, #f5e8c9)",
+              "background-color": "var(--dark-border)",
+              color: "var(--panel-bg)",
               padding: "8px 12px",
               "font-size": "10px",
               "letter-spacing": "1px",
@@ -1154,7 +1154,7 @@ export default function DiagramView(props: {
           >
             <span>EDIT TRANSITION</span>
             <button
-              style={{ background: "none", border: "none", color: "var(--panel-bg, #f5e8c9)", "font-family": "'Press Start 2P', monospace", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              style={{ background: "none", border: "none", color: "var(--panel-bg)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
               onClick={() => setEditDialog(null)}
             >
               {"\u00d7"}

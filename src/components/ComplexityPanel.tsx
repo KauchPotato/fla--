@@ -4,14 +4,6 @@ import { toEngineMachine } from "./Editor";
 import { ComplexityPlot, type TestResultData } from "./ComplexityPlot";
 import type { TestCase } from "./TestModal";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnBlue = "var(--btn-blue, #376ec0)";
-const editorBg = "#9e7969";
-
 interface ComplexityPanelProps {
   testCases: TestCase[];
   singleInput: string;
@@ -49,15 +41,15 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
   return (
     <div
       class="flex flex-col h-full overflow-hidden"
-      style={{ "background-color": editorBg }}
+      style={{ "background-color": "var(--editor-panel-bg)" }}
     >
       {/* Title bar */}
       <div
         style={{
-          "background-color": darkBorder,
+          "background-color": "var(--dark-border)",
           color: "#f5e8c9",
           padding: "8px 12px",
-          "font-family": retroFont,
+          "font-family": "var(--font-retro)",
           "font-size": "12px",
           "letter-spacing": "1px",
           display: "flex",
@@ -82,7 +74,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
               display: "flex",
               "align-items": "center",
               "justify-content": "center",
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "10px",
               color: "white",
               opacity: 0.5,
@@ -101,8 +93,8 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
           {/* Results table */}
           <div
             style={{
-              border: `3px solid ${darkBorder}`,
-              "background-color": frameBg,
+              border: "3px solid var(--dark-border)",
+              "background-color": "var(--frame-bg)",
               overflow: "hidden",
             }}
           >
@@ -110,16 +102,16 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
               style={{
                 width: "100%",
                 "border-collapse": "collapse",
-                "font-family": retroFont,
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
-                color: darkBorder,
+                color: "var(--dark-border)",
               }}
             >
               <thead>
                 <tr
                   style={{
-                    "background-color": panelBg,
-                    "border-bottom": `2px solid ${darkBorder}`,
+                    "background-color": "var(--panel-bg)",
+                    "border-bottom": "2px solid var(--dark-border)",
                   }}
                 >
                   <th style={{ padding: "8px 10px", "text-align": "left" }}>
@@ -141,7 +133,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                   {(r) => (
                     <tr
                       style={{
-                        "border-bottom": `1px solid rgba(74,48,24,0.15)`,
+                        "border-bottom": "1px solid rgba(74,48,24,0.15)",
                       }}
                     >
                       <td
@@ -155,7 +147,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                       <td
                         style={{
                           padding: "8px 10px",
-                          color: btnGreen,
+                          color: "var(--btn-green)",
                           "font-weight": "bold",
                         }}
                       >
@@ -164,7 +156,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                       <td
                         style={{
                           padding: "8px 10px",
-                          color: btnBlue,
+                          color: "var(--btn-blue)",
                           "font-weight": "bold",
                         }}
                       >

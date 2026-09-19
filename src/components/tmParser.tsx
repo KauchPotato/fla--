@@ -192,7 +192,7 @@ export const Parser = (props: ParserProps) => {
           "background-color": "#4a3018",
           color: "#f5e8c9",
           padding: "8px 12px",
-          "font-family": "'Press Start 2P', monospace",
+          "font-family": "var(--font-retro)",
           "font-size": "12px",
           "letter-spacing": "1px",
           display: "flex",

@@ -4,7 +4,6 @@ import type { ComplexityMetrics } from "../engine/simulator";
 import { machine, setVariant, setTapeCount } from "../store/machineStore";
 import type { State, Transition, Variant } from "../engine/types";
 import { isMultiTapeVariant } from "../engine/tmUtils";
-import { formatTransitionLabel } from "../engine/tmUtils";
 
 export interface ToolbarProps {
   complexity?: ComplexityMetrics | null;
@@ -34,22 +33,13 @@ export interface ToolbarProps {
   onBack?: () => void;
 }
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnRed = "var(--btn-red, #d23c2a)";
-const btnYellow = "var(--btn-yellow, #df9b22)";
-const btnBlue = "var(--btn-blue, #376ec0)";
-
 const btnBase: Record<string, string> = {
-  "font-family": retroFont,
+  "font-family": "var(--font-retro)",
   "font-size": "11px",
   color: "white",
   padding: "8px 12px",
-  border: `3px solid ${darkBorder}`,
-  "box-shadow": `0 3px 0 ${darkBorder}`,
+  border: "3px solid var(--dark-border)",
+  "box-shadow": "0 3px 0 var(--dark-border)",
   cursor: "pointer",
   "text-shadow": "1px 1px 0 #000",
   "white-space": "nowrap",
@@ -57,11 +47,11 @@ const btnBase: Record<string, string> = {
 
 const inputStyle: Record<string, string> = {
   padding: "6px 8px",
-  border: `3px solid ${darkBorder}`,
+  border: "3px solid var(--dark-border)",
   "background-color": "white",
-  "font-family": retroFont,
+  "font-family": "var(--font-retro)",
   "font-size": "11px",
-  color: darkBorder,
+  color: "var(--dark-border)",
   "box-sizing": "border-box",
   outline: "none",
 };
@@ -310,16 +300,16 @@ export default function Toolbar(props: ToolbarProps) {
     <div
       class="flex items-center gap-3 px-4 py-2 flex-wrap"
       style={{
-        "background-color": frameBg,
-        "border-bottom": `4px solid ${darkBorder}`,
-        "font-family": retroFont,
+        "background-color": "var(--frame-bg)",
+        "border-bottom": "4px solid var(--dark-border)",
+        "font-family": "var(--font-retro)",
       }}
     >
       <Show when={props.onBack}>
         <button
           style={{
             ...btnBase,
-            "background-color": btnRed,
+            "background-color": "var(--btn-red)",
             "font-size": "13px",
           }}
           onClick={props.onBack}
@@ -334,9 +324,9 @@ export default function Toolbar(props: ToolbarProps) {
         fallback={
           <button
             style={{
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "12px",
-              color: darkBorder,
+              color: "var(--dark-border)",
               "font-weight": "bold",
               background: "none",
               border: "none",
@@ -381,15 +371,15 @@ export default function Toolbar(props: ToolbarProps) {
         <button
           style={{
             ...btnBase,
-            "background-color": props.testMode ? btnRed : frameBg,
-            color: props.testMode ? "white" : darkBorder,
+            "background-color": props.testMode ? "var(--btn-red)" : "var(--frame-bg)",
+            color: props.testMode ? "white" : "var(--dark-border)",
             "text-shadow": props.testMode ? "1px 1px 0 #000" : "none",
             border: props.testMode
-              ? `3px solid #8a2018`
-              : `3px solid ${darkBorder}`,
+              ? "3px solid var(--accent-dark-red)"
+              : "3px solid var(--dark-border)",
             "box-shadow": props.testMode
-              ? `0 3px 0 #8a2018, inset 0 0 8px rgba(0,0,0,0.2)`
-              : `0 3px 0 ${darkBorder}`,
+              ? "0 3px 0 var(--accent-dark-red), inset 0 0 8px rgba(0,0,0,0.2)"
+              : "0 3px 0 var(--dark-border)",
             "font-size": "10px",
             padding: "6px 10px",
           }}
@@ -404,7 +394,7 @@ export default function Toolbar(props: ToolbarProps) {
           <button
             style={{
               ...btnBase,
-              "background-color": btnBlue,
+              "background-color": "var(--btn-blue)",
               "font-size": "10px",
               padding: "6px 10px",
             }}
@@ -416,11 +406,11 @@ export default function Toolbar(props: ToolbarProps) {
         ) : (
           <label
             class="flex items-center gap-1"
-            style={{ "font-size": "10px", color: darkBorder }}
+            style={{ "font-size": "10px", color: "var(--dark-border)" }}
           >
             <span style={{ "white-space": "nowrap" }}>INPUT</span>
             <input
-              style={{ ...inputStyle, width: "80px", "font-family": retroFont }}
+              style={{ ...inputStyle, width: "80px", "font-family": "var(--font-retro)" }}
               value={props.input}
               onInput={(e) => props.onInputChange(e.currentTarget.value)}
               placeholder="1011"
@@ -434,10 +424,10 @@ export default function Toolbar(props: ToolbarProps) {
             style={{
               ...btnBase,
               "background-color": props.paused
-                ? btnYellow
+                ? "var(--btn-yellow)"
                 : props.playing
-                  ? btnRed
-                  : btnGreen,
+                  ? "var(--btn-red)"
+                  : "var(--btn-green)",
               "min-width": "36px",
               "text-align": "center",
             }}
@@ -457,14 +447,14 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <>
               <button
-                style={{ ...btnBase, "background-color": btnYellow }}
+                style={{ ...btnBase, "background-color": "var(--btn-yellow)" }}
                 onClick={props.onStep}
                 title="Step"
               >
                 {"\u25B8"}
               </button>
               <button
-                style={{ ...btnBase, "background-color": btnBlue }}
+                style={{ ...btnBase, "background-color": "var(--btn-blue)" }}
                 onClick={props.onReset}
                 title="Reset"
               >
@@ -477,12 +467,12 @@ export default function Toolbar(props: ToolbarProps) {
         {!props.testMode && (
           <label
             class="flex items-center gap-1"
-            style={{ "font-size": "10px", color: darkBorder }}
+            style={{ "font-size": "10px", color: "var(--dark-border)" }}
           >
             <span style={{ "white-space": "nowrap" }}>SPD</span>
             <input
               class="h-1 cursor-pointer"
-              style={{ width: "60px", "accent-color": darkBorder }}
+              style={{ width: "60px", "accent-color": "var(--dark-border)" }}
               type="range"
               min={1}
               max={20}
@@ -496,7 +486,7 @@ export default function Toolbar(props: ToolbarProps) {
               style={{
                 "min-width": "32px",
                 "text-align": "right",
-                "font-family": retroFont,
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
               }}
             >
@@ -509,8 +499,8 @@ export default function Toolbar(props: ToolbarProps) {
           <button
             style={{
               ...btnBase,
-              "background-color": props.dynamicMode ? btnBlue : frameBg,
-              color: props.dynamicMode ? "white" : darkBorder,
+              "background-color": props.dynamicMode ? "var(--btn-blue)" : "var(--frame-bg)",
+              color: props.dynamicMode ? "white" : "var(--dark-border)",
               "text-shadow": props.dynamicMode ? "1px 1px 0 #000" : "none",
             }}
             onClick={props.onDynamicToggle}
@@ -524,8 +514,8 @@ export default function Toolbar(props: ToolbarProps) {
           <button
             style={{
               ...btnBase,
-              "background-color": props.hasResults ? btnBlue : frameBg,
-              color: props.hasResults ? "white" : darkBorder,
+              "background-color": props.hasResults ? "var(--btn-blue)" : "var(--frame-bg)",
+              color: props.hasResults ? "white" : "var(--dark-border)",
               "text-shadow": props.hasResults ? "1px 1px 0 #000" : "none",
               cursor: props.hasResults ? "pointer" : "default",
               opacity: props.hasResults ? 1 : 0.5,
@@ -540,21 +530,21 @@ export default function Toolbar(props: ToolbarProps) {
         <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
           <span
             style={{
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "10px",
-              color: darkBorder,
+              color: "var(--dark-border)",
             }}
           >
             MODE
           </span>
           <select
             style={{
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "10px",
               padding: "4px 6px",
-              background: panelBg,
-              color: "#333",
-              border: `1px solid ${darkBorder}`,
+              background: "var(--panel-bg)",
+              color: "var(--text-dark)",
+              border: "1px solid var(--dark-border)",
               "border-radius": "2px",
               cursor: "pointer",
             }}
@@ -572,9 +562,9 @@ export default function Toolbar(props: ToolbarProps) {
           <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
             <span
               style={{
-                "font-family": retroFont,
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
-                color: darkBorder,
+                color: "var(--dark-border)",
               }}
             >
               TAPES
@@ -584,13 +574,13 @@ export default function Toolbar(props: ToolbarProps) {
               min={2}
               max={10}
               style={{
-                "font-family": retroFont,
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
                 width: "36px",
                 padding: "4px",
-                background: panelBg,
-                color: "#333",
-                border: `1px solid ${darkBorder}`,
+                background: "var(--panel-bg)",
+                color: "var(--text-dark)",
+                border: "1px solid var(--dark-border)",
                 "border-radius": "2px",
                 "text-align": "center",
               }}
@@ -605,7 +595,7 @@ export default function Toolbar(props: ToolbarProps) {
         style={{
           width: "2px",
           height: "24px",
-          "background-color": darkBorder,
+          "background-color": "var(--dark-border)",
           "flex-shrink": 0,
         }}
       />
@@ -617,11 +607,11 @@ export default function Toolbar(props: ToolbarProps) {
             style={{
               ...btnBase,
               "background-color": props.saving
-                ? frameBg
+                ? "var(--frame-bg)"
                 : props.saved
-                  ? btnGreen
-                  : btnBlue,
-              color: props.saving ? darkBorder : "white",
+                  ? "var(--btn-green)"
+                  : "var(--btn-blue)",
+              color: props.saving ? "var(--dark-border)" : "white",
               cursor: props.saving ? "wait" : "pointer",
               "text-shadow": props.saving ? "none" : "1px 1px 0 #000",
             }}
@@ -632,13 +622,13 @@ export default function Toolbar(props: ToolbarProps) {
           </button>
         </Show>
         <button
-          style={{ ...btnBase, "background-color": btnYellow }}
+          style={{ ...btnBase, "background-color": "var(--btn-yellow)" }}
           onClick={handleSaveJSON}
         >
           JSON
         </button>
         <button
-          style={{ ...btnBase, "background-color": btnGreen }}
+          style={{ ...btnBase, "background-color": "var(--btn-green)" }}
           onClick={handleExportPNG}
         >
           PNG

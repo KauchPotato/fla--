@@ -764,7 +764,7 @@ export default function Editor() {
           ref={(el: HTMLDivElement) => (dividerEl = el)}
           style={{
             width: "6px",
-            "background-color": "var(--dark-border, #4a3018)",
+            "background-color": "var(--dark-border)",
             cursor: "col-resize",
             "flex-shrink": 0,
             transition: "background-color 0.15s",
@@ -772,11 +772,11 @@ export default function Editor() {
           onMouseDown={handleDividerMouseDown}
           onMouseEnter={() => {
             if (dividerEl)
-              dividerEl.style.backgroundColor = "var(--btn-blue, #376ec0)";
+              dividerEl.style.backgroundColor = "var(--btn-blue)";
           }}
           onMouseLeave={() => {
             if (dividerEl)
-              dividerEl.style.backgroundColor = "var(--dark-border, #4a3018)";
+              dividerEl.style.backgroundColor = "var(--dark-border)";
           }}
         />
         <div

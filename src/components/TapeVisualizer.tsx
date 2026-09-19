@@ -2,16 +2,8 @@ import { For, Show, createSignal } from "solid-js";
 import type { Configuration } from "../engine/types";
 import { machine } from "../store/machineStore";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const activeRed = "var(--active-red, #c84630)";
-const tapeStripBg = "#3b2412";
-const tapeCellBg = "#f8ead0";
-
-const MIN_HEIGHT = 90; // ~1 tape
-const MAX_HEIGHT = 400; // ~4 tapes
+const MIN_HEIGHT = 90;
+const MAX_HEIGHT = 400;
 
 type TapeVisualizerProps = {
   config?: Configuration;
@@ -53,9 +45,9 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
   return (
     <div
       style={{
-        "background-color": frameBg,
-        border: `3px solid ${darkBorder}`,
-        "font-family": retroFont,
+        "background-color": "var(--frame-bg)",
+        border: "3px solid var(--dark-border)",
+        "font-family": "var(--font-retro)",
         "flex-shrink": 0,
         display: "flex",
         "flex-direction": "column",
@@ -69,7 +61,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           "justify-content": "space-between",
           padding: "8px 10px",
           "font-size": "10px",
-          color: darkBorder,
+          color: "var(--dark-border)",
           "flex-shrink": 0,
         }}
       >
@@ -78,8 +70,8 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
         </span>
         <span
           style={{
-            "background-color": darkBorder,
-            color: panelBg,
+            "background-color": "var(--dark-border)",
+            color: "var(--panel-bg)",
             padding: "3px 8px",
             "font-size": "10px",
             "letter-spacing": "0.5px",
@@ -93,7 +85,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
       <div
         style={{
           height: "6px",
-          "background-color": darkBorder,
+          "background-color": "var(--dark-border)",
           cursor: "ns-resize",
           "flex-shrink": 0,
           opacity: 0.5,
@@ -124,7 +116,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                 "align-items": "center",
                 "justify-content": "center",
                 "font-size": "10px",
-                color: darkBorder,
+                color: "var(--dark-border)",
                 opacity: 0.5,
               }}
             >
@@ -149,7 +141,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                     <div
                       style={{
                         "font-size": "8px",
-                        color: darkBorder,
+                        color: "var(--dark-border)",
                         "margin-bottom": "2px",
                         "letter-spacing": "0.5px",
                       }}
@@ -164,8 +156,8 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                       gap: "3px",
                       "overflow-x": "auto",
                       padding: "12px 4px 6px 4px",
-                      "background-color": tapeStripBg,
-                      border: `2px solid ${darkBorder}`,
+                      "background-color": "var(--tape-strip-bg)",
+                      border: "2px solid var(--dark-border)",
                     }}
                   >
                     <For each={cells()}>
@@ -185,7 +177,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                                 height: "10px",
                                 "margin-bottom": "2px",
                                 opacity: isHead() ? 1 : 0,
-                                color: "#ffd700",
+                                color: "var(--tape-head-gold)",
                                 "font-size": "14px",
                                 "text-shadow": "1px 1px 0 #000",
                                 "line-height": "1",
@@ -202,14 +194,16 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                                 display: "flex",
                                 "align-items": "center",
                                 "justify-content": "center",
-                                "font-family": retroFont,
+                                "font-family": "var(--font-retro)",
                                 "font-size": "14px",
                                 "font-weight": "bold",
-                                border: `2px solid ${darkBorder}`,
+                                border: "2px solid var(--dark-border)",
                                 "background-color": isHead()
-                                  ? activeRed
-                                  : tapeCellBg,
-                                color: isHead() ? "white" : darkBorder,
+                                  ? "var(--active-red)"
+                                  : "var(--tape-cell-bg)",
+                                color: isHead()
+                                  ? "white"
+                                  : "var(--dark-border)",
                                 "text-shadow": isHead()
                                   ? "1px 1px 0 #000"
                                   : "none",
@@ -225,11 +219,11 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                             {/* Cell index */}
                             <span
                               style={{
-                                "font-family": retroFont,
+                                "font-family": "var(--font-retro)",
                                 "font-size": "8px",
                                 "margin-top": "1px",
                                 color: isHead()
-                                  ? "#ffd700"
+                                  ? "var(--tape-head-gold)"
                                   : "rgba(248,234,208,0.4)",
                                 "font-weight": isHead() ? "bold" : "normal",
                               }}

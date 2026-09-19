@@ -9,13 +9,6 @@ import {
 import TransitionForm, { TransitionFormData } from "./TransitionForm";
 import { formatTransitionLabel } from "../engine/tmUtils";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnBlue = "var(--btn-blue, #376ec0)";
-
 export default function TransitionPanel() {
   const states = () => machine.states;
   const transitions = () => machine.transitions;
@@ -70,18 +63,18 @@ export default function TransitionPanel() {
         "flex-direction": "column",
         height: "100%",
         overflow: "hidden",
-        "background-color": panelBg,
-        "font-family": retroFont,
+        "background-color": "var(--panel-bg)",
+        "font-family": "var(--font-retro)",
       }}
     >
       {/* Title bar */}
       <div
         style={{
-          "background-color": darkBorder,
+          "background-color": "var(--dark-border)",
           color: "#f5e8c9",
           padding: "8px 12px",
           "font-size": "12px",
-          "font-family": retroFont,
+          "font-family": "var(--font-retro)",
           "letter-spacing": "1px",
           display: "flex",
           "justify-content": "space-between",
@@ -100,7 +93,7 @@ export default function TransitionPanel() {
       <div
         style={{
           padding: "8px",
-          "border-bottom": `3px solid ${darkBorder}`,
+          "border-bottom": "3px solid var(--dark-border)",
           "flex-shrink": 0,
         }}
       >
@@ -125,7 +118,7 @@ export default function TransitionPanel() {
           "min-height": 0,
           "overflow-y": "auto",
           "scrollbar-width": "thin",
-          "scrollbar-color": `${darkBorder} ${frameBg}`,
+          "scrollbar-color": "var(--dark-border) var(--frame-bg)",
         }}
       >
         <For
@@ -136,7 +129,7 @@ export default function TransitionPanel() {
                 padding: "16px",
                 "text-align": "center",
                 "font-size": "8px",
-                color: darkBorder,
+                color: "var(--dark-border)",
                 opacity: 0.5,
                 "line-height": 1.8,
               }}
@@ -155,9 +148,9 @@ export default function TransitionPanel() {
                   "align-items": "center",
                   padding: "6px 8px",
                   "border-bottom": `1px solid rgba(74,48,24,0.15)`,
-                  "background-color": isEditing() ? frameBg : "transparent",
+                  "background-color": isEditing() ? "var(--frame-bg)" : "transparent",
                   "border-left": isEditing()
-                    ? `3px solid ${btnBlue}`
+                    ? "3px solid var(--btn-blue)"
                     : "3px solid transparent",
                   cursor: "pointer",
                   gap: "6px",
@@ -169,12 +162,12 @@ export default function TransitionPanel() {
                   style={{
                     "font-size": "8px",
                     "font-weight": "bold",
-                    color: darkBorder,
+                    color: "var(--dark-border)",
                     "white-space": "nowrap",
                   }}
                 >
                   {states().find((s) => s.id === t.curr_state)?.label ?? "?"}
-                  <span style={{ color: btnBlue, margin: "0 3px" }}>
+                  <span style={{ color: "var(--btn-blue)", margin: "0 3px" }}>
                     {"\u2192"}
                   </span>
                   {states().find((s) => s.id === t.next_state)?.label ?? "?"}
@@ -185,9 +178,9 @@ export default function TransitionPanel() {
                   style={{
                     "font-size": "7px",
                     "font-family": "monospace",
-                    color: darkBorder,
+                    color: "var(--dark-border)",
                     opacity: 0.7,
-                    "background-color": frameBg,
+                    "background-color": "var(--frame-bg)",
                     padding: "2px 4px",
                     overflow: "hidden",
                     "text-overflow": "ellipsis",
@@ -203,13 +196,13 @@ export default function TransitionPanel() {
                   style={{
                     background: "none",
                     border: "none",
-                    color: darkBorder,
+                    color: "var(--dark-border)",
                     opacity: 0.3,
                     cursor: "pointer",
                     "font-size": "14px",
                     "line-height": 1,
                     padding: "0 2px",
-                    "font-family": retroFont,
+                    "font-family": "var(--font-retro)",
                     "flex-shrink": 0,
                   }}
                   onClick={(e) => {

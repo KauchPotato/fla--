@@ -1,13 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import type { ComplexityMetrics } from "../engine/simulator";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnBlue = "var(--btn-blue, #376ec0)";
-
 export interface TestResultData {
   input: string;
   n: number;
@@ -64,7 +57,7 @@ export function ComplexityPlot(props: Props) {
   return (
     <div
       style={{
-        border: `3px solid ${darkBorder}`,
+        border: "3px solid var(--dark-border)",
         "background-color": "white",
         padding: "10px",
       }}
@@ -76,17 +69,17 @@ export function ComplexityPlot(props: Props) {
           "justify-content": "space-between",
           "align-items": "center",
           "margin-bottom": "8px",
-          "font-family": retroFont,
+          "font-family": "var(--font-retro)",
           "font-size": "10px",
-          color: darkBorder,
+          color: "var(--dark-border)",
         }}
       >
         <span style={{ "font-weight": "bold" }}>COMPLEXITY PLOT</span>
         <div style={{ display: "flex", gap: "12px" }}>
-          <span style={{ color: btnGreen, "font-weight": "bold" }}>
+          <span style={{ color: "var(--btn-green)", "font-weight": "bold" }}>
             {"\u25CF"} TIME T(n)
           </span>
-          <span style={{ color: btnBlue, "font-weight": "bold" }}>
+          <span style={{ color: "var(--btn-blue)", "font-weight": "bold" }}>
             {"\u25CF"} SPACE S(n)
           </span>
         </div>
@@ -97,9 +90,9 @@ export function ComplexityPlot(props: Props) {
         fallback={
           <div
             style={{
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "10px",
-              color: darkBorder,
+              color: "var(--dark-border)",
               opacity: 0.5,
               padding: "24px",
               "text-align": "center",
@@ -121,7 +114,7 @@ export function ComplexityPlot(props: Props) {
             y={padding}
             width={width - 2 * padding}
             height={height - 2 * padding}
-            fill={frameBg}
+            fill="var(--frame-bg)"
             opacity={0.3}
           />
 
@@ -131,7 +124,7 @@ export function ComplexityPlot(props: Props) {
             y1={height - padding}
             x2={width - padding}
             y2={height - padding}
-            stroke={darkBorder}
+            stroke="var(--dark-border)"
             stroke-width="2"
           />
           <line
@@ -139,7 +132,7 @@ export function ComplexityPlot(props: Props) {
             y1={padding}
             x2={padding}
             y2={height - padding}
-            stroke={darkBorder}
+            stroke="var(--dark-border)"
             stroke-width="2"
           />
 
@@ -147,14 +140,14 @@ export function ComplexityPlot(props: Props) {
           <path
             d={timePath()}
             fill="none"
-            stroke={btnGreen}
+            stroke="var(--btn-green)"
             stroke-width="2.5"
           />
           {/* Space Line */}
           <path
             d={spacePath()}
             fill="none"
-            stroke={btnBlue}
+            stroke="var(--btn-blue)"
             stroke-width="2.5"
           />
 
@@ -166,24 +159,24 @@ export function ComplexityPlot(props: Props) {
                   cx={p.x}
                   cy={p.timeY}
                   r="5"
-                  fill={btnGreen}
-                  stroke={darkBorder}
+                  fill="var(--btn-green)"
+                  stroke="var(--dark-border)"
                   stroke-width="1"
                 />
                 <circle
                   cx={p.x}
                   cy={p.spaceY}
                   r="5"
-                  fill={btnBlue}
-                  stroke={darkBorder}
+                  fill="var(--btn-blue)"
+                  stroke="var(--dark-border)"
                   stroke-width="1"
                 />
                 <text
                   x={p.x}
                   y={height - 10}
-                  fill={darkBorder}
+                  fill="var(--dark-border)"
                   font-size="11"
-                  font-family={retroFont}
+                  font-family="var(--font-retro)"
                   text-anchor="middle"
                 >
                   n={p.n}

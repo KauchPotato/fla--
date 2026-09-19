@@ -72,7 +72,7 @@ export default function Home() {
             class="font-bold"
             style={{
               color: "var(--dark-border)",
-              "font-family": "'Press Start 2P', monospace",
+              "font-family": "var(--font-retro)",
               "font-size": "14px"
             }}
           >
@@ -97,7 +97,7 @@ export default function Home() {
               class="flex-1 outline-none"
               style={{
                 border: "none",
-                "font-family": "'Press Start 2P', monospace",
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
                 color: "var(--dark-border)"
               }}
@@ -137,7 +137,7 @@ export default function Home() {
                 "background-color": "var(--btn-blue)",
                 "border-color": "var(--dark-border)",
                 color: "white",
-                "font-family": "'Press Start 2P', monospace",
+                "font-family": "var(--font-retro)",
                 "font-size": "12px"
               }}
             >
@@ -154,7 +154,7 @@ export default function Home() {
             class="mb-4 text-center"
             style={{
               color: "var(--dark-border)",
-              "font-family": "'Press Start 2P', monospace",
+              "font-family": "var(--font-retro)",
               "font-size": "11px"
             }}
           >
@@ -180,7 +180,7 @@ export default function Home() {
                 class="text-center"
                 style={{
                   color: "var(--dark-border)",
-                  "font-family": "'Press Start 2P', monospace",
+                  "font-family": "var(--font-retro)",
                   "font-size": "8px"
                 }}
               >
@@ -206,7 +206,7 @@ export default function Home() {
                     class="text-center"
                     style={{
                       color: "var(--dark-border)",
-                      "font-family": "'Press Start 2P', monospace",
+                      "font-family": "var(--font-retro)",
                       "font-size": "8px"
                     }}
                   >
@@ -225,7 +225,7 @@ export default function Home() {
               <h2
                 style={{
                   color: "var(--dark-border)",
-                  "font-family": "'Press Start 2P', monospace",
+                  "font-family": "var(--font-retro)",
                   "font-size": "11px"
                 }}
               >
@@ -277,7 +277,7 @@ export default function Home() {
                     <span
                       style={{
                         color: "var(--dark-border)",
-                        "font-family": "'Press Start 2P', monospace",
+                        "font-family": "var(--font-retro)",
                         "font-size": "9px"
                       }}
                     >
@@ -295,7 +295,7 @@ export default function Home() {
                         class="mb-2"
                         style={{
                           color: "var(--dark-border)",
-                          "font-family": "'Press Start 2P', monospace",
+                          "font-family": "var(--font-retro)",
                           "font-size": "9px"
                         }}
                       >
@@ -381,7 +381,7 @@ export default function Home() {
                 class="mb-3"
                 style={{
                   color: "var(--dark-border)",
-                  "font-family": "'Press Start 2P', monospace",
+                  "font-family": "var(--font-retro)",
                   "font-size": "12px"
                 }}
               >
