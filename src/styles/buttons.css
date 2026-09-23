@@ -85,3 +85,8 @@
 .retro-btn-welcome:hover {
   background: var(--primary-red-hover);
 }
+
+.retro-theme-toggle:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}

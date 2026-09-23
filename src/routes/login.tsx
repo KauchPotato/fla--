@@ -1,6 +1,7 @@
 import { createSignal, onMount, Show } from "solid-js";
 import type { Component } from "solid-js";
 import { authClient } from "~/lib/auth-client";
+import ThemeToggle from "~/components/ThemeToggle";
 
 function getRedirectTarget(): string {
   const raw = new URLSearchParams(window.location.search).get("redirect") || "/";
@@ -66,6 +67,9 @@ const LoginPage: Component = () => {
           width: "100%",
         }}
       >
+        <div class="flex justify-end mb-4">
+          <ThemeToggle />
+        </div>
         <h1>FLA-- TM Editor</h1>
         <hr class="retro-separator" />
 
@@ -83,7 +87,7 @@ const LoginPage: Component = () => {
             class="retro-bordered"
             style={{
               "background-color": "var(--accent-yellow)",
-              color: "var(--ink)",
+              color: "var(--text)",
               padding: "0.75rem",
               "margin-bottom": "1rem",
               "font-family": "var(--font-retro)",
@@ -103,7 +107,7 @@ const LoginPage: Component = () => {
                 class="retro-btn-base w-full"
                 style={{
                   "background-color": "var(--surface-light)",
-                  color: "var(--ink)",
+                  color: "var(--text)",
                   "text-shadow": "none",
                   padding: "1rem",
                   "font-size": "12px",
@@ -128,7 +132,7 @@ const LoginPage: Component = () => {
                 class="retro-btn-base w-full"
                 style={{
                   "background-color": "var(--surface-light)",
-                  color: "var(--ink)",
+                  color: "var(--text)",
                   "text-shadow": "none",
                   padding: "1rem",
                   "font-size": "12px",
@@ -165,7 +169,7 @@ const LoginPage: Component = () => {
                 class="retro-btn-base w-full"
                 style={{
                   "background-color": "var(--primary-blue)",
-                  color: "var(--surface-light)",
+                  color: "var(--light-text)",
                   "text-shadow": "none",
                   padding: "1rem",
                   "font-size": "12px",
@@ -185,7 +189,7 @@ const LoginPage: Component = () => {
             style={{
               "font-family": "var(--font-retro)",
               "font-size": "10px",
-              color: "var(--ink)",
+              color: "var(--text)",
               padding: "2rem",
             }}
           >

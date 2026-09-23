@@ -117,7 +117,7 @@ export default function TransitionPanel() {
                 padding: "16px",
                 "text-align": "center",
                 "font-size": "10px",
-                color: "var(--ink)",
+                color: "var(--text)",
                 opacity: 0.5,
                 "line-height": 1.8,
               }}
@@ -150,12 +150,12 @@ export default function TransitionPanel() {
                   style={{
                     "font-size": "12px",
                     "font-weight": "bold",
-                    color: "var(--ink)",
+                    color: "var(--text)",
                     "white-space": "nowrap",
                   }}
                 >
                   {states().find((s) => s.id === t.curr_state)?.label ?? "?"}
-                  <span style={{ color: "var(--primary-blue)", margin: "0 3px" }}>
+                  <span style={{ color: "var(--text-blue)", margin: "0 3px" }}>
                     {"\u2192"}
                   </span>
                   {states().find((s) => s.id === t.next_state)?.label ?? "?"}
@@ -166,7 +166,7 @@ export default function TransitionPanel() {
                   style={{
                     "font-size": "11px",
                     "font-family": "monospace",
-                    color: "var(--ink)",
+                    color: "var(--text)",
                     opacity: 0.8,
                     "background-color": "var(--frame-bg)",
                     padding: "3px 6px",
@@ -184,7 +184,7 @@ export default function TransitionPanel() {
                   style={{
                     background: "none",
                     border: "none",
-                    color: "var(--ink)",
+                    color: "var(--text)",
                     opacity: 0.6,
                     cursor: "pointer",
                     "font-size": "14px",

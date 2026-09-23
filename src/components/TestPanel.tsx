@@ -145,7 +145,7 @@ export default function TestPanel(props: TestPanelProps) {
               "font-family": "var(--font-retro)",
               "font-size": "9px",
               color:
-                passedCount() === props.testResults!.length ? "var(--primary-green)" : "var(--primary-red)",
+                passedCount() === props.testResults!.length ? "var(--text-green)" : "var(--text-red)",
             }}
           >
             {passedCount()}/{props.testResults!.length} passed

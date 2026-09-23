@@ -52,10 +52,10 @@ export interface TestModalProps {
 const inputStyle: Record<string, string> = {
   padding: "6px 8px",
   border: "3px solid var(--ink)",
-  "background-color": "white",
+  "background-color": "var(--input-bg)",
   "font-family": "var(--font-retro)",
   "font-size": "9px",
-  color: "var(--ink)",
+  color: "var(--text)",
   "box-sizing": "border-box",
   outline: "none",
 };
@@ -179,7 +179,7 @@ export default function TestModal(props: TestModalProps) {
       <div
         style={{
           "background-color": "var(--ink)",
-          color: "var(--surface)",
+          color: "var(--text-on-ink)",
           padding: "8px 12px",
           "font-size": "10px",
           "letter-spacing": "1px",
@@ -196,7 +196,7 @@ export default function TestModal(props: TestModalProps) {
           style={{
             background: "none",
             border: "none",
-            color: "var(--surface)",
+            color: "var(--text-on-ink)",
             "font-family": "var(--font-retro)",
             "font-size": "20px",
             cursor: "pointer",
@@ -216,7 +216,7 @@ export default function TestModal(props: TestModalProps) {
               {/* Add new test case form */}
               <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
                 <div style={{ display: "flex", gap: "8px", "align-items": "end" }}>
-                  <label style={{ "font-size": "8px", color: "var(--ink)", display: "flex", "flex-direction": "column", gap: "4px", flex: 1 }}>
+                  <label style={{ "font-size": "8px", color: "var(--text)", display: "flex", "flex-direction": "column", gap: "4px", flex: 1 }}>
                     <span>NAME</span>
                     <input
                       style={{ ...inputStyle, width: "100%" }}
@@ -226,7 +226,7 @@ export default function TestModal(props: TestModalProps) {
                       spellcheck={false}
                     />
                   </label>
-                  <label style={{ "font-size": "8px", color: "var(--ink)", display: "flex", "flex-direction": "column", gap: "4px", flex: 1 }}>
+                  <label style={{ "font-size": "8px", color: "var(--text)", display: "flex", "flex-direction": "column", gap: "4px", flex: 1 }}>
                     <span>INPUT</span>
                     <input
                       style={{ ...inputStyle, width: "100%" }}
@@ -236,7 +236,7 @@ export default function TestModal(props: TestModalProps) {
                       spellcheck={false}
                     />
                   </label>
-                  <label style={{ "font-size": "8px", color: "var(--ink)", display: "flex", "flex-direction": "column", gap: "4px", flex: 1 }}>
+                  <label style={{ "font-size": "8px", color: "var(--text)", display: "flex", "flex-direction": "column", gap: "4px", flex: 1 }}>
                     <span>OUTPUT</span>
                     <input
                       style={{ ...inputStyle, width: "100%" }}
@@ -246,7 +246,7 @@ export default function TestModal(props: TestModalProps) {
                       spellcheck={false}
                     />
                   </label>
-                  <label style={{ "font-size": "8px", color: "var(--ink)", display: "flex", "flex-direction": "column", gap: "4px" }}>
+                  <label style={{ "font-size": "8px", color: "var(--text)", display: "flex", "flex-direction": "column", gap: "4px" }}>
                     <span>EXPECT</span>
                     <select
                       style={{ ...inputStyle, width: "80px" }}
@@ -259,7 +259,7 @@ export default function TestModal(props: TestModalProps) {
                       <option value="cut">CUT</option>
                     </select>
                   </label>
-                  <label style={{ "font-size": "8px", color: "var(--ink)", display: "flex", "flex-direction": "column", gap: "4px" }}>
+                  <label style={{ "font-size": "8px", color: "var(--text)", display: "flex", "flex-direction": "column", gap: "4px" }}>
                     <span>LIMIT</span>
                     <input
                       style={{ ...inputStyle, width: "60px" }}
@@ -285,7 +285,7 @@ export default function TestModal(props: TestModalProps) {
                 <For
                   each={cases()}
                   fallback={
-                    <div style={{ padding: "20px", "text-align": "center", color: "var(--ink)", opacity: 0.5, "font-size": "8px" }}>
+                    <div style={{ padding: "20px", "text-align": "center", color: "var(--text)", opacity: 0.5, "font-size": "8px" }}>
                       No test cases yet. Add one above.
                     </div>
                   }
@@ -301,7 +301,7 @@ export default function TestModal(props: TestModalProps) {
                         "background-color": "rgba(255,255,255,0.3)",
                       }}
                     >
-                      <span style={{ "font-size": "8px", color: "var(--ink)", opacity: 0.6, "min-width": "20px" }}>
+                      <span style={{ "font-size": "8px", color: "var(--text)", opacity: 0.6, "min-width": "20px" }}>
                         {idx() + 1}.
                       </span>
                       <input
@@ -336,7 +336,7 @@ export default function TestModal(props: TestModalProps) {
                         style={{
                           background: "none",
                           border: "none",
-                          color: "var(--primary-red)",
+                          color: "var(--text-red)",
                           "font-size": "14px",
                           cursor: "pointer",
                           "font-family": "var(--font-retro)",
@@ -370,7 +370,7 @@ export default function TestModal(props: TestModalProps) {
               <For
                 each={props.testResults || []}
                 fallback={
-                  <div style={{ padding: "20px", "text-align": "center", color: "var(--ink)", opacity: 0.5, "font-size": "8px" }}>
+                  <div style={{ padding: "20px", "text-align": "center", color: "var(--text)", opacity: 0.5, "font-size": "8px" }}>
                     No results yet.
                   </div>
                 }
@@ -386,19 +386,19 @@ export default function TestModal(props: TestModalProps) {
                       "background-color": result.passed ? "rgba(77,154,56,0.1)" : "rgba(210,60,42,0.1)",
                     }}
                   >
-                    <span style={{ "font-size": "8px", color: "var(--ink)", opacity: 0.6, "min-width": "20px" }}>
+                    <span style={{ "font-size": "8px", color: "var(--text)", opacity: 0.6, "min-width": "20px" }}>
                       {idx() + 1}.
                     </span>
-                    <span style={{ "font-size": "9px", color: "var(--ink)", flex: 1, "font-weight": "bold" }}>
+                    <span style={{ "font-size": "9px", color: "var(--text)", flex: 1, "font-weight": "bold" }}>
                       {result.testCase.name}
                     </span>
-                    <span style={{ "font-size": "8px", color: "var(--ink)", opacity: 0.7 }}>
+                    <span style={{ "font-size": "8px", color: "var(--text)", opacity: 0.7 }}>
                       in: {result.testCase.input}
                     </span>
                     <span
                       style={{
                         "font-size": "8px",
-                        color: result.passed ? "var(--primary-green)" : "var(--primary-red)",
+                        color: result.passed ? "var(--text-green)" : "var(--text-red)",
                         "font-weight": "bold",
                         "min-width": "50px",
                         "text-align": "center",
@@ -406,13 +406,13 @@ export default function TestModal(props: TestModalProps) {
                     >
                       {result.passed ? "PASS" : "FAIL"}
                     </span>
-                    <span style={{ "font-size": "7px", color: "var(--ink)", opacity: 0.6, "min-width": "60px" }}>
+                    <span style={{ "font-size": "7px", color: "var(--text)", opacity: 0.6, "min-width": "60px" }}>
                       exp: {result.testCase.expected}
                     </span>
-                    <span style={{ "font-size": "7px", color: "var(--ink)", opacity: 0.6, "min-width": "60px" }}>
+                    <span style={{ "font-size": "7px", color: "var(--text)", opacity: 0.6, "min-width": "60px" }}>
                       got: {result.actualResult || "?"}
                     </span>
-                    <span style={{ "font-size": "7px", color: "var(--ink)", opacity: 0.5 }}>
+                    <span style={{ "font-size": "7px", color: "var(--text)", opacity: 0.5 }}>
                       {result.steps} steps
                     </span>
                     <button
@@ -437,7 +437,7 @@ export default function TestModal(props: TestModalProps) {
               {/* Debugging controls */}
               {props.debugging && (
                 <div style={{ "margin-top": "12px", "border-top": "3px solid var(--ink)", "padding-top": "12px", display: "flex", "flex-direction": "column", gap: "8px" }}>
-                  <div style={{ "font-size": "9px", color: "var(--ink)", "letter-spacing": "1px" }}>DEBUGGING</div>
+                  <div style={{ "font-size": "9px", color: "var(--text)", "letter-spacing": "1px" }}>DEBUGGING</div>
                   <div class="flex gap-2 items-center">
                     <button
                       style={{ ...btnBase, "background-color": props.paused ? "var(--accent-yellow)" : props.playing ? "var(--primary-red)" : "var(--primary-green)", "min-width": "36px", "text-align": "center" }}
@@ -452,7 +452,7 @@ export default function TestModal(props: TestModalProps) {
                     <button style={{ ...btnBase, "background-color": "var(--primary-blue)" }} onClick={props.onReset} title="Reset">
                       {"\u21BA"}
                     </button>
-                    <label class="flex items-center gap-1" style={{ "font-size": "8px", color: "var(--ink)" }}>
+                    <label class="flex items-center gap-1" style={{ "font-size": "8px", color: "var(--text)" }}>
                       <span>SPD</span>
                       <input
                         class="h-1 cursor-pointer"
@@ -470,7 +470,7 @@ export default function TestModal(props: TestModalProps) {
                       style={{
                         ...btnBase,
                         "background-color": props.dynamicMode ? "var(--primary-blue)" : "var(--frame-bg)",
-                        color: props.dynamicMode ? "white" : "var(--ink)",
+                        color: props.dynamicMode ? "white" : "var(--text)",
                         "text-shadow": props.dynamicMode ? "1px 1px 0 var(--black)" : "none",
                         "font-size": "8px",
                         padding: "6px 10px",

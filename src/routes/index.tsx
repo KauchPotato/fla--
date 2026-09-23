@@ -1,6 +1,7 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import MachineThumbnail from "~/components/MachineThumbnail";
+import ThemeToggle from "~/components/ThemeToggle";
 import { examples } from "~/lib/examples";
 
 type FileRow = {
@@ -61,7 +62,7 @@ export default function Home() {
             FLA--
           </div>
           <div class="retro-search-bar flex items-center gap-2">
-            <span style={{ color: "var(--ink)", opacity: 0.5 }}>🔍</span>
+            <span style={{ color: "var(--text)", opacity: 0.5 }}>🔍</span>
             <input
               type="text"
               placeholder="Search"
@@ -72,30 +73,33 @@ export default function Home() {
         </div>
 
         {/* Right: User Actions */}
-        <Show
-          when={isLoggedIn()}
-          fallback={
-            <button
-              class="retro-btn-base retro-btn-auth retro-btn-signin"
-              onClick={() => (window.location.href = "/login?redirect=/")}
-            >
-              SIGN IN
-            </button>
-          }
-        >
-          <div class="flex items-center gap-4">
-            <button
-              class="retro-btn-base retro-btn-auth retro-btn-signout"
-              onClick={() => authClient.signOut()}
-              title={session().data?.user?.email}
-            >
-              SIGN OUT
-            </button>
-            <div class="retro-avatar w-10 h-10 flex items-center justify-center">
-              {userInitial()}
+        <div class="flex items-center gap-3">
+          <ThemeToggle />
+          <Show
+            when={isLoggedIn()}
+            fallback={
+              <button
+                class="retro-btn-base retro-btn-auth retro-btn-signin"
+                onClick={() => (window.location.href = "/login?redirect=/")}
+              >
+                SIGN IN
+              </button>
+            }
+          >
+            <div class="flex items-center gap-4">
+              <button
+                class="retro-btn-base retro-btn-auth retro-btn-signout"
+                onClick={() => authClient.signOut()}
+                title={session().data?.user?.email}
+              >
+                SIGN OUT
+              </button>
+              <div class="retro-avatar w-10 h-10 flex items-center justify-center">
+                {userInitial()}
+              </div>
             </div>
-          </div>
-        </Show>
+          </Show>
+        </div>
       </header>
 
       <div style={{ "max-width": "56rem", "margin": "0 auto", "padding": "0 1.5rem 2rem" }}>
@@ -110,7 +114,7 @@ export default function Home() {
                 Recent documents
               </h2>
               <div class="flex items-center gap-3">
-                <span style={{ color: "var(--ink)", "font-size": "12px" }}>
+                <span style={{ color: "var(--text)", "font-size": "12px" }}>
                   Owned by anyone
                 </span>
                 <button
@@ -151,7 +155,7 @@ export default function Home() {
                       <p class="retro-text retro-status-text mb-2">
                         NO DOCUMENTS YET
                       </p>
-                      <p style={{ color: "var(--ink)", opacity: 0.7, "font-size": "14px" }}>
+                      <p style={{ color: "var(--text)", opacity: 0.7, "font-size": "14px" }}>
                         Create one above to get started!
                       </p>
                     </div>

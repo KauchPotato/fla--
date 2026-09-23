@@ -66,7 +66,7 @@ export default function CodeEditor(props: CodeEditorProps) {
           style={{
             ...tabBase,
             "background-color": mode() === "code" ? "var(--tab-active)" : "transparent",
-            color: mode() === "code" ? "white" : "black",
+            color: mode() === "code" ? "white" : "var(--tab-text)",
             border: mode() === "code" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "code"
@@ -87,7 +87,7 @@ export default function CodeEditor(props: CodeEditorProps) {
             ...tabBase,
             "background-color":
               mode() === "transitions" ? "var(--tab-active)" : "transparent",
-            color: mode() === "transitions" ? "white" : "black",
+            color: mode() === "transitions" ? "white" : "var(--tab-text)",
             border: mode() === "transitions" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "transitions"
@@ -107,7 +107,7 @@ export default function CodeEditor(props: CodeEditorProps) {
           style={{
             ...tabBase,
             "background-color": mode() === "tests" ? "var(--tab-active)" : "transparent",
-            color: mode() === "tests" ? "white" : "black",
+            color: mode() === "tests" ? "white" : "var(--tab-text)",
             border: mode() === "tests" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "tests"
@@ -128,7 +128,7 @@ export default function CodeEditor(props: CodeEditorProps) {
             ...tabBase,
             "background-color":
               mode() === "complexity" ? "var(--tab-active)" : "transparent",
-            color: mode() === "complexity" ? "white" : "black",
+            color: mode() === "complexity" ? "white" : "var(--tab-text)",
             border: mode() === "complexity" ? "3px solid var(--tab-active)" : "none",
             "border-right":
               mode() === "complexity"

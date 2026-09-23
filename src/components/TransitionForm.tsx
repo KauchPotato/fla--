@@ -8,8 +8,8 @@ const inputStyle = {
   "font-size": "11px",
   padding: "5px 6px",
   border: "3px solid var(--ink)",
-  "background-color": "white",
-  color: "var(--ink)",
+  "background-color": "var(--input-bg)",
+  color: "var(--text)",
   "text-align": "center" as const,
   outline: "none",
   width: "100%",
@@ -24,7 +24,7 @@ const selectStyle = {
 const labelStyle = {
   "font-family": "var(--font-retro)",
   "font-size": "10px",
-  color: "var(--ink)",
+  color: "var(--text)",
   "font-weight": "bold",
   "text-transform": "uppercase" as const,
   "letter-spacing": "0.5px",
@@ -230,7 +230,7 @@ export default function TransitionForm(props: TransitionFormProps) {
         <div
           style={{
             "font-size": "9px",
-            color: "var(--primary-red)",
+            color: "var(--text-red)",
             padding: "4px 6px",
             border: "2px solid var(--primary-red)",
             "background-color": "rgba(211,47,47,0.08)",
@@ -264,7 +264,7 @@ export default function TransitionForm(props: TransitionFormProps) {
             style={{
               "font-family": "var(--font-retro)",
               "font-size": "11px",
-              color: "var(--ink)",
+              color: "var(--text)",
               padding: "6px 12px",
               border: "4px solid var(--ink)",
               "box-shadow": "6px 4px 0 var(--shadow)",

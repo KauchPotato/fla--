@@ -19,12 +19,12 @@ export function ComplexityDisplay(props: Props) {
             padding: "4px 8px",
             "font-family": "var(--font-retro)",
             "font-size": "9px",
-            color: "var(--ink)",
+            color: "var(--text)",
           }}
         >
           <span>
             T(n):{" "}
-            <span style={{ color: "var(--primary-green)", "font-weight": "bold" }}>
+            <span style={{ color: "var(--text-green)", "font-weight": "bold" }}>
               {c().timeComplexity}
             </span>
           </span>
@@ -38,14 +38,14 @@ export function ComplexityDisplay(props: Props) {
           />
           <span>
             S(n):{" "}
-            <span style={{ color: "var(--primary-blue)", "font-weight": "bold" }}>
+            <span style={{ color: "var(--text-blue)", "font-weight": "bold" }}>
               {c().spaceComplexity}
             </span>
           </span>
           <Show when={c().haltedByStepLimit}>
             <span
               style={{
-                color: "var(--primary-red)",
+                color: "var(--text-red)",
                 "font-weight": "bold",
                 border: "1px solid var(--primary-red)",
                 padding: "1px 4px",

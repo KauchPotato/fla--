@@ -63,7 +63,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                 "border-collapse": "collapse",
                 "font-family": "var(--font-retro)",
                 "font-size": "10px",
-                color: "var(--ink)",
+                color: "var(--text)",
               }}
             >
               <thead>
@@ -109,7 +109,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                       <td
                         style={{
                           padding: "8px 10px",
-                          color: "var(--primary-green)",
+                          color: "var(--text-green)",
                           "font-weight": "bold",
                         }}
                       >
@@ -118,7 +118,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                       <td
                         style={{
                           padding: "8px 10px",
-                          color: "var(--primary-blue)",
+                          color: "var(--text-blue)",
                           "font-weight": "bold",
                         }}
                       >

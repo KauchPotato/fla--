@@ -953,7 +953,7 @@ export default function DiagramView(props: {
           height: "32px",
           padding: 0,
           border: "3px solid var(--ink)",
-          "background-color": showGrid() ? "var(--accent-yellow)" : "var(--surface)",
+          "background-color": showGrid() ? "var(--accent-yellow)" : "var(--diagram-control-bg)",
           "box-shadow": "4px 3px 0 var(--shadow)",
           cursor: "pointer",
           display: "flex",
@@ -984,7 +984,7 @@ export default function DiagramView(props: {
           height: "32px",
           padding: 0,
           border: "3px solid var(--ink)",
-          "background-color": "var(--surface)",
+          "background-color": "var(--diagram-control-bg)",
           "box-shadow": "4px 3px 0 var(--shadow)",
           cursor: "pointer",
           display: "flex",
@@ -1017,7 +1017,7 @@ export default function DiagramView(props: {
           height: "32px",
           padding: 0,
           border: "3px solid var(--ink)",
-          "background-color": "var(--surface)",
+          "background-color": "var(--diagram-control-bg)",
           "box-shadow": "4px 3px 0 var(--shadow)",
           cursor: "pointer",
           display: "flex",
@@ -1050,7 +1050,7 @@ export default function DiagramView(props: {
           <div
             style={{
               "background-color": "var(--ink)",
-              color: "var(--surface)",
+              color: "var(--text-on-ink)",
               padding: "6px 10px",
               "font-size": "8px",
               "letter-spacing": "1px",
@@ -1060,16 +1060,16 @@ export default function DiagramView(props: {
           </div>
           {contextMenu()!.type === "state" ? (
             <>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--ink)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetAccept}>Set Accept</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--ink)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetReject}>Set Reject</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--ink)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleRename}>Rename</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--ink)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleCreateSelfLoop}>Self-Loop</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--primary-red)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteState}>Delete</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--text)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetAccept}>Set Accept</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--text)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetReject}>Set Reject</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--text)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleRename}>Rename</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--text)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleCreateSelfLoop}>Self-Loop</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--text-red)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteState}>Delete</div>
             </>
           ) : (
             <>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--ink)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleEditTransition}>Edit</div>
-              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--primary-red)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteArrow}>Delete</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--text)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleEditTransition}>Edit</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--text-red)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteArrow}>Delete</div>
             </>
           )}
         </div>
@@ -1095,7 +1095,7 @@ export default function DiagramView(props: {
           <div
             style={{
               "background-color": "var(--ink)",
-              color: "var(--surface)",
+              color: "var(--text-on-ink)",
               padding: "8px 12px",
               "font-size": "10px",
               "letter-spacing": "1px",
@@ -1108,7 +1108,7 @@ export default function DiagramView(props: {
           >
             <span>RENAME STATE</span>
             <button
-              style={{ background: "none", border: "none", color: "var(--surface)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              style={{ background: "none", border: "none", color: "var(--text-on-ink)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
               onClick={() => setRenameDialog(null)}
             >
               {"\u00d7"}
@@ -1117,13 +1117,13 @@ export default function DiagramView(props: {
           <div style={{ padding: "16px", cursor: "default" }}>
             <input
               type="text"
-              style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--ink)", "background-color": "white", "font-family": "var(--font-retro)", "font-size": "10px", color: "var(--ink)", "box-sizing": "border-box" }}
+              style={{ display: "block", width: "100%", padding: "8px", "margin-top": "8px", border: "3px solid var(--ink)", "background-color": "var(--input-bg)", "font-family": "var(--font-retro)", "font-size": "10px", color: "var(--text)", "box-sizing": "border-box" }}
               value={renameDialog()!.label}
               onInput={(e) => setRenameDialog({ ...renameDialog()!, label: e.currentTarget.value })}
             />
             <div class="flex gap-2 justify-end" style={{ "margin-top": "16px" }}>
               <button style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "white", padding: "8px 16px", border: "3px solid var(--ink)", "box-shadow": "0 3px 0 var(--ink)", "background-color": "var(--primary-green)", cursor: "pointer" }} onClick={handleSaveRename}>Save</button>
-              <button style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--ink)", padding: "8px 16px", border: "3px solid var(--ink)", "box-shadow": "0 3px 0 var(--ink)", "background-color": "var(--frame-bg)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
+              <button style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--text)", padding: "8px 16px", border: "3px solid var(--ink)", "box-shadow": "0 3px 0 var(--ink)", "background-color": "var(--frame-bg)", cursor: "pointer" }} onClick={() => setRenameDialog(null)}>Cancel</button>
             </div>
           </div>
         </div>
@@ -1149,7 +1149,7 @@ export default function DiagramView(props: {
           <div
             style={{
               "background-color": "var(--ink)",
-              color: "var(--surface)",
+              color: "var(--text-on-ink)",
               padding: "8px 12px",
               "font-size": "10px",
               "letter-spacing": "1px",
@@ -1162,7 +1162,7 @@ export default function DiagramView(props: {
           >
             <span>EDIT TRANSITION</span>
             <button
-              style={{ background: "none", border: "none", color: "var(--surface)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              style={{ background: "none", border: "none", color: "var(--text-on-ink)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
               onClick={() => setEditDialog(null)}
             >
               {"\u00d7"}

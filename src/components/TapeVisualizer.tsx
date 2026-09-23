@@ -66,7 +66,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           "justify-content": "space-between",
           padding: "8px 10px",
           "font-size": "14px",
-          color: "var(--ink)",
+          color: "var(--text)",
           "background-color": "var(--accent-yellow)",
           "border-bottom": "4px solid var(--ink)",
           "box-shadow": "6px 4px 0 var(--shadow)",
@@ -94,7 +94,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           <span
           style={{
             "background-color": "var(--surface-light)",
-            color: "var(--primary-red)",
+            color: "var(--text-red)",
             padding: "3px 8px",
             "font-size": "10px",
             "letter-spacing": "0.5px",
@@ -131,7 +131,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                 "align-items": "center",
                 "justify-content": "center",
                 "font-size": "10px",
-                color: "var(--ink)",
+                color: "var(--text)",
                 opacity: 0.5,
               }}
             >
@@ -156,7 +156,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                     <div
                       style={{
                         "font-size": "8px",
-                        color: "var(--ink)",
+                        color: "var(--text)",
                         "margin-bottom": "2px",
                         "letter-spacing": "0.5px",
                       }}
@@ -218,7 +218,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                                   : "var(--surface)",
                                 color: isHead()
                                   ? "white"
-                                  : "var(--ink)",
+                                  : "var(--text)",
                                 "text-shadow": isHead()
                                   ? "1px 1px 0 var(--black)"
                                   : "none",

@@ -1,6 +1,6 @@
 /* Utility classes for deduplication */
 .retro-text {
-  color: var(--ink);
+  color: var(--text);
   font-family: var(--font-retro);
 }
 
@@ -17,5 +17,5 @@
   border: 2px solid var(--ink);
   background: var(--surface);
   outline: none;
-  color: var(--ink);
+  color: var(--text);
 }

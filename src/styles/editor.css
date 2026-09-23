@@ -9,7 +9,7 @@
 .panel-title {
   display: inline-block;
   background-color: var(--ink);
-  color: var(--surface-light);
+  color: var(--light-text);
   padding: 6px 12px;
   font-size: 11px;
   margin-bottom: 12px;

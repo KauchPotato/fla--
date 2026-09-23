@@ -1,5 +1,6 @@
 import { Show, createSignal } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
+import ThemeToggle from "./ThemeToggle";
 import type { ComplexityMetrics } from "../engine/simulator";
 import { machine, setVariant, setTapeCount } from "../store/machineStore";
 import type { State, Transition, Variant } from "../engine/types";
@@ -53,10 +54,10 @@ const btnBaseNoShadow: Record<string, string> = {
 const inputStyle: Record<string, string> = {
   padding: "6px 8px",
   border: "4px solid var(--ink)",
-  "background-color": "white",
+  "background-color": "var(--input-bg)",
   "font-family": "var(--font-retro)",
   "font-size": "11px",
-  color: "var(--ink)",
+  color: "var(--text)",
   "box-sizing": "border-box",
   outline: "none",
 };
@@ -319,7 +320,7 @@ export default function Toolbar(props: ToolbarProps) {
         <button
           style={{
             ...btnBase,
-            "background-color": "rgb(223 155 34 / 70%)",
+            "background-color": "var(--brand-bg)",
             "font-size": "14px",
             "font-weight": "bold",
           }}
@@ -337,7 +338,7 @@ export default function Toolbar(props: ToolbarProps) {
             style={{
               "font-family": "var(--font-retro)",
               "font-size": "12px",
-              color: "var(--ink)",
+              color: "var(--text)",
               "font-weight": "bold",
               background: "var(--surface-light)",
               border: "4px solid var(--ink)",
@@ -385,7 +386,7 @@ export default function Toolbar(props: ToolbarProps) {
             "font-family": "var(--font-retro)",
             "font-size": "10px",
             "background-color": "var(--surface-light)",
-            color: "var(--ink)",
+            color: "var(--text)",
             "text-shadow": "none",
             border: "4px solid var(--ink)",
             "box-shadow": "none",
@@ -427,7 +428,7 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <label
               class="flex items-center gap-1"
-              style={{ "font-size": "10px", color: "var(--ink)" }}
+              style={{ "font-size": "10px", color: "var(--text)" }}
             >
               <span style={{ "white-space": "nowrap" }}>INPUT</span>
               <input
@@ -485,7 +486,7 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <label
               class="flex items-center gap-1"
-              style={{ "font-size": "10px", color: "var(--ink)" }}
+              style={{ "font-size": "10px", color: "var(--text)" }}
             >
               <span style={{ "white-space": "nowrap" }}>SPD</span>
               <input
@@ -538,7 +539,7 @@ export default function Toolbar(props: ToolbarProps) {
             style={{
               ...btnBase,
               "background-color": props.dynamicMode ? "var(--primary-blue)" : "var(--frame-bg)",
-              color: props.dynamicMode ? "white" : "var(--ink)",
+              color: props.dynamicMode ? "white" : "var(--text)",
               "text-shadow": props.dynamicMode ? "1px 1px 0 var(--black)" : "none",
             }}
             onClick={props.onDynamicToggle}
@@ -555,7 +556,7 @@ export default function Toolbar(props: ToolbarProps) {
               "font-size": "10px",
               padding: "4px 6px",
               background: "var(--surface-light)",
-              color: "var(--ink)",
+              color: "var(--text)",
               border: "4px solid var(--ink)",
               "border-radius": "0",
               cursor: "pointer",
@@ -576,7 +577,7 @@ export default function Toolbar(props: ToolbarProps) {
               style={{
                 "font-family": "var(--font-retro)",
                 "font-size": "10px",
-                color: "var(--ink)",
+                color: "var(--text)",
               }}
             >
               TAPES
@@ -591,7 +592,7 @@ export default function Toolbar(props: ToolbarProps) {
                 width: "36px",
                 padding: "4px",
                 background: "var(--surface)",
-                color: "var(--ink)",
+                color: "var(--text)",
                 border: "1px solid var(--ink)",
                 "border-radius": "2px",
                 "text-align": "center",
@@ -613,7 +614,7 @@ export default function Toolbar(props: ToolbarProps) {
       />
 
       <ComplexityDisplay complexity={props.complexity} />
-      <div class="flex gap-2 ml-auto">
+      <div class="flex items-center gap-2 ml-auto">
         <div
           style={{
             background: "var(--surface-light)",
@@ -633,7 +634,7 @@ export default function Toolbar(props: ToolbarProps) {
                   : props.saved
                     ? "var(--primary-green)"
                     : "var(--primary-blue)",
-                color: props.saving ? "var(--ink)" : "white",
+                color: props.saving ? "var(--text)" : "white",
                 cursor: props.saving ? "wait" : "pointer",
                 "text-shadow": props.saving ? "none" : "1px 1px 0 var(--black)",
                 border: "3px solid var(--ink)",
@@ -657,6 +658,9 @@ export default function Toolbar(props: ToolbarProps) {
             PNG
           </button>
         </div>
+      </div>
+      <div class="ml-auto">
+        <ThemeToggle />
       </div>
     </div>
   );
