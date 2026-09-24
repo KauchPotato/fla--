@@ -657,7 +657,7 @@ export default function DiagramView(props: {
 
     // Draw states
     for (const state of store.states) {
-      ctx.strokeStyle = state.isAccept ? "#2a9d2a" : state.isReject ? "#d32f2f" : "#333";
+      ctx.strokeStyle = state.isAccept ? "#2a9d2a" : state.isReject ? "#d32f2f" : state.isHalt ? "#2979ff" : "#333";
       ctx.fillStyle = "#fff";
       ctx.lineWidth = 2;
 
@@ -666,10 +666,18 @@ export default function DiagramView(props: {
       ctx.fill();
       ctx.stroke();
 
-      if (state.isAccept) {
+      if (state.isAccept || state.isHalt) {
         ctx.beginPath();
         ctx.arc(state.x, state.y, STATE_RADIUS - 5, 0, Math.PI * 2);
         ctx.stroke();
+      }
+
+      if (state.isHalt) {
+        ctx.fillStyle = "#2979ff";
+        ctx.font = "bold 10px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("H", state.x + STATE_RADIUS - 8, state.y - STATE_RADIUS + 10);
       }
 
       if (state.isReject) {
@@ -829,7 +837,16 @@ export default function DiagramView(props: {
     const menu = contextMenu();
     if (menu && menu.type === "state") {
       updateState(menu.targetId, { isReject: true, isAccept: false });
-      
+
+    }
+    setContextMenu(null);
+  };
+
+  const handleSetHalt = () => {
+    const menu = contextMenu();
+    if (menu && menu.type === "state") {
+      updateState(menu.targetId, { isHalt: true, isAccept: false, isReject: false });
+
     }
     setContextMenu(null);
   };
@@ -1054,6 +1071,7 @@ export default function DiagramView(props: {
             <>
               <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetAccept}>Set Accept</div>
               <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetReject}>Set Reject</div>
+              <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "#2979ff", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(41,121,255,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleSetHalt}>Set Halt</div>
               <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleRename}>Rename</div>
               <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--dark-border, #4a3018)", "border-bottom": "1px solid rgba(74,48,24,0.15)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(74,48,24,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleCreateSelfLoop}>Self-Loop</div>
               <div class="px-3 py-2 cursor-pointer select-none" style={{ "font-size": "10px", color: "var(--btn-red, #d23c2a)" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(210,60,42,0.1)")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")} onClick={handleDeleteState}>Delete</div>

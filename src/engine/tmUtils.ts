@@ -20,12 +20,17 @@ export function normalizeVariant(v: string): Variant {
     v === "single-tape" ||
     v === "multi-tape" ||
     v === "multi-step" ||
-    v === "multi-tape-multi-step"
+    v === "multi-tape-multi-step" ||
+    v === "computational"
   ) {
     return v;
   }
   // Legacy / default
   return "single-tape";
+}
+
+export function isComputationalVariant(variant: Variant): boolean {
+  return variant === "computational";
 }
 
 export function isMultiTapeVariant(variant: Variant): boolean {
