@@ -3,19 +3,13 @@ import type { State } from "../engine/types";
 import { BLANK } from "../engine/types";
 import { isValidMoveSequence } from "../engine/tmUtils";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-
 const inputStyle = {
-  "font-family": retroFont,
-  "font-size": "8px",
+  "font-family": "var(--font-retro)",
+  "font-size": "11px",
   padding: "5px 6px",
-  border: `2px solid ${darkBorder}`,
-  "background-color": "white",
-  color: darkBorder,
+  border: "3px solid var(--ink)",
+  "background-color": "var(--input-bg)",
+  color: "var(--text)",
   "text-align": "center" as const,
   outline: "none",
   width: "100%",
@@ -28,13 +22,13 @@ const selectStyle = {
 };
 
 const labelStyle = {
-  "font-family": retroFont,
-  "font-size": "7px",
-  color: darkBorder,
-  opacity: 0.7,
+  "font-family": "var(--font-retro)",
+  "font-size": "10px",
+  color: "var(--text)",
+  "font-weight": "bold",
   "text-transform": "uppercase" as const,
   "letter-spacing": "0.5px",
-  "margin-bottom": "2px",
+  "margin-bottom": "3px",
   display: "block",
 };
 
@@ -153,7 +147,7 @@ export default function TransitionForm(props: TransitionFormProps) {
         display: "flex",
         "flex-direction": "column",
         gap: "6px",
-        "font-family": retroFont,
+        "font-family": "var(--font-retro)",
       }}
     >
       {/* From / To row */}
@@ -235,10 +229,10 @@ export default function TransitionForm(props: TransitionFormProps) {
       {error() && (
         <div
           style={{
-            "font-size": "7px",
-            color: "var(--btn-red, #d32f2f)",
+            "font-size": "9px",
+            color: "var(--text-red)",
             padding: "4px 6px",
-            border: `2px solid var(--btn-red, #d32f2f)`,
+            border: "2px solid var(--primary-red)",
             "background-color": "rgba(211,47,47,0.08)",
           }}
         >
@@ -251,15 +245,15 @@ export default function TransitionForm(props: TransitionFormProps) {
         <button
           type="submit"
           style={{
-            "font-family": retroFont,
-            "font-size": "8px",
+            "font-family": "var(--font-retro)",
+            "font-size": "11px",
             color: "white",
             padding: "6px 12px",
-            border: `3px solid ${darkBorder}`,
-            "box-shadow": `0 3px 0 ${darkBorder}`,
-            "background-color": btnGreen,
+            border: "4px solid var(--ink)",
+            "box-shadow": "6px 4px 0 var(--shadow)",
+            "background-color": "var(--primary-red)",
             cursor: "pointer",
-            "text-shadow": "1px 1px 0 #000",
+            "text-shadow": "1px 1px 0 var(--black)",
           }}
         >
           {props.submitLabel}
@@ -268,13 +262,13 @@ export default function TransitionForm(props: TransitionFormProps) {
           <button
             type="button"
             style={{
-              "font-family": retroFont,
-              "font-size": "8px",
-              color: darkBorder,
+              "font-family": "var(--font-retro)",
+              "font-size": "11px",
+              color: "var(--text)",
               padding: "6px 12px",
-              border: `3px solid ${darkBorder}`,
-              "box-shadow": `0 3px 0 ${darkBorder}`,
-              "background-color": frameBg,
+              border: "4px solid var(--ink)",
+              "box-shadow": "6px 4px 0 var(--shadow)",
+              "background-color": "var(--frame-bg)",
               cursor: "pointer",
             }}
             onClick={props.onCancel}

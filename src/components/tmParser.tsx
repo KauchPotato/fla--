@@ -52,7 +52,7 @@ export const Parser = (props: ParserProps) => {
         width: "100%",
         border: "none",
         overflow: "hidden",
-        backgroundColor: "#9e7969",
+        backgroundColor: "var(--bg)",
         color: "white",
       },
 
@@ -63,36 +63,36 @@ export const Parser = (props: ParserProps) => {
 
       ".cm-content": {
         padding: "8px",
-        caretColor: "#f4a261",
+        caretColor: "var(--code-caret)",
       },
 
       ".cm-gutters": {
-        backgroundColor: "#836150",
-        color: "#d9c8b8",
+        backgroundColor: "var(--code-gutter-bg)",
+        color: "var(--code-gutter-text)",
         border: "none",
         paddingRight: "8px",
       },
 
       ".cm-activeLineGutter": {
-        backgroundColor: "#2a211d",
-        color: "#d9b8a5",
+        backgroundColor: "var(--code-active-gutter-bg)",
+        color: "var(--code-active-gutter-text)",
       },
 
       ".cm-activeLine": {
-        backgroundColor: "rgba(38, 32, 29, 0.4)",
+        backgroundColor: "var(--code-active-line)",
       },
 
       ".cm-focused .cm-selectionBackground, .cm-selectionBackground": {
-        backgroundColor: "#7a5540 !important",
+        backgroundColor: "var(--code-selection) !important",
       },
 
       ".cm-cursor": {
-        borderLeftColor: "#f4a261",
+        borderLeftColor: "var(--code-caret)",
       },
 
       ".cm-matchingBracket": {
-        backgroundColor: "#4a3429",
-        outline: "1px solid #a66a4c",
+        backgroundColor: "var(--code-bracket-bg)",
+        outline: "1px solid var(--code-bracket-border)",
       },
     });
 
@@ -184,32 +184,11 @@ export const Parser = (props: ParserProps) => {
   return (
     <main
       class="parser h-full flex flex-col"
-      style={{ "background-color": "#9e7969" }}
+      style={{ "background-color": "var(--bg)" }}
     >
-      {/* Title bar */}
-      <div
-        style={{
-          "background-color": "#4a3018",
-          color: "#f5e8c9",
-          padding: "8px 12px",
-          "font-family": "'Press Start 2P', monospace",
-          "font-size": "12px",
-          "letter-spacing": "1px",
-          display: "flex",
-          "justify-content": "space-between",
-          "align-items": "center",
-          "flex-shrink": 0,
-          "text-shadow": "1px 1px 0 #000",
-        }}
-      >
-        <span>CODE</span>
-        <span style={{ "font-size": "9px", opacity: 0.7 }}>
-          define your machine
-        </span>
-      </div>
       <section ref={editorElement} class="codeEditor flex-1 min-h-0" />
 
-      <button onClick={parse}>Parse</button>
+      <button style={{ "font-family": "var(--font-retro)" }} onClick={parse}>Parse</button>
 
       {error() && <p>{error()}</p>}
     </main>

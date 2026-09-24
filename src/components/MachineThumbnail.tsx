@@ -308,7 +308,7 @@ function ThumbnailFallback() {
   return (
     <div
       class="w-full h-full flex flex-col justify-center gap-1 opacity-50"
-      style={{ "font-size": "9px", color: "var(--dark-border)" }}
+      style={{ "font-size": "9px", color: "var(--ink)" }}
     >
       <div>Document content...</div>
       <div>Preview text here</div>

@@ -2,16 +2,8 @@ import { For, Show, createSignal } from "solid-js";
 import type { Configuration } from "../engine/types";
 import { machine } from "../store/machineStore";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const activeRed = "var(--active-red, #c84630)";
-const tapeStripBg = "#3b2412";
-const tapeCellBg = "#f8ead0";
-
-const MIN_HEIGHT = 90; // ~1 tape
-const MAX_HEIGHT = 400; // ~4 tapes
+const MIN_HEIGHT = 90;
+const MAX_HEIGHT = 400;
 
 type TapeVisualizerProps = {
   config?: Configuration;
@@ -20,11 +12,13 @@ type TapeVisualizerProps = {
 
 export const TapeVisualizer = (props: TapeVisualizerProps) => {
   const [height, setHeight] = createSignal(MIN_HEIGHT);
+  const [dragging, setDragging] = createSignal(false);
   let startY = 0;
   let startHeight = MIN_HEIGHT;
 
   function onResizeStart(e: MouseEvent) {
     e.preventDefault();
+    setDragging(true);
     startY = e.clientY;
     startHeight = height();
     document.body.style.cursor = "ns-resize";
@@ -38,6 +32,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
       setHeight(newH);
     };
     const onUp = () => {
+      setDragging(false);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
       document.removeEventListener("mousemove", onMove);
@@ -53,9 +48,11 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
   return (
     <div
       style={{
-        "background-color": frameBg,
-        border: `3px solid ${darkBorder}`,
-        "font-family": retroFont,
+        "background-color": "var(--surface)",
+        "border-left": "3px solid var(--ink)",
+        "border-bottom": "3px solid var(--ink)",
+        "border-top": "6px solid var(--ink)",
+        "font-family": "var(--font-retro)",
         "flex-shrink": 0,
         display: "flex",
         "flex-direction": "column",
@@ -68,38 +65,48 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           "align-items": "center",
           "justify-content": "space-between",
           padding: "8px 10px",
-          "font-size": "10px",
-          color: darkBorder,
+          "font-size": "14px",
+          color: "var(--text)",
+          "background-color": "var(--accent-yellow)",
+          "border-bottom": "4px solid var(--ink)",
+          "box-shadow": "6px 4px 0 var(--shadow)",
           "flex-shrink": 0,
+          cursor: "ns-resize",
         }}
+        onMouseDown={onResizeStart}
       >
-        <span style={{ "font-weight": "bold", "letter-spacing": "0.5px" }}>
+        <span style={{ "font-weight": "bold", "letter-spacing": "0.5px", color: "white" }}>
           TAPE
         </span>
-        <span
+        <div style={{ display: "flex", "align-items": "center", gap: "8px", flex: 1, "margin-left": "16px" }}>
+          <div
+            style={{
+              flex: 1,
+              "min-width": "40px",
+              height: "4px",
+              "border-top": "2px solid rgba(255,255,255,0.4)",
+              "border-bottom": "2px solid rgba(255,255,255,0.4)",
+            }}
+          />
+          <span style={{ "font-weight": "bold", "letter-spacing": "0.5px", color: "white", "font-size": "10px" }}>
+            STATE:
+          </span>
+          <span
           style={{
-            "background-color": darkBorder,
-            color: panelBg,
+            "background-color": "var(--surface-light)",
+            color: "var(--text-red)",
             padding: "3px 8px",
             "font-size": "10px",
             "letter-spacing": "0.5px",
+            "font-weight": "bold",
+            border: "2px solid var(--ink)",
+            "box-shadow": "inset 3px 3px 0 var(--shadow)",
           }}
         >
           {props.currentState || "q0"}
         </span>
+        </div>
       </div>
-
-      {/* Resize handle (top edge) */}
-      <div
-        style={{
-          height: "6px",
-          "background-color": darkBorder,
-          cursor: "ns-resize",
-          "flex-shrink": 0,
-          opacity: 0.5,
-        }}
-        onMouseDown={onResizeStart}
-      />
 
       {/* Tapes container */}
       <div
@@ -124,7 +131,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                 "align-items": "center",
                 "justify-content": "center",
                 "font-size": "10px",
-                color: darkBorder,
+                color: "var(--text)",
                 opacity: 0.5,
               }}
             >
@@ -149,7 +156,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                     <div
                       style={{
                         "font-size": "8px",
-                        color: darkBorder,
+                        color: "var(--text)",
                         "margin-bottom": "2px",
                         "letter-spacing": "0.5px",
                       }}
@@ -164,8 +171,8 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                       gap: "3px",
                       "overflow-x": "auto",
                       padding: "12px 4px 6px 4px",
-                      "background-color": tapeStripBg,
-                      border: `2px solid ${darkBorder}`,
+                      "background-color": "var(--tape-strip-bg)",
+                      border: "2px solid var(--ink)",
                     }}
                   >
                     <For each={cells()}>
@@ -185,9 +192,9 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                                 height: "10px",
                                 "margin-bottom": "2px",
                                 opacity: isHead() ? 1 : 0,
-                                color: "#ffd700",
+                                color: "var(--tape-head-gold)",
                                 "font-size": "14px",
-                                "text-shadow": "1px 1px 0 #000",
+                                "text-shadow": "1px 1px 0 var(--black)",
                                 "line-height": "1",
                               }}
                             >
@@ -202,16 +209,18 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                                 display: "flex",
                                 "align-items": "center",
                                 "justify-content": "center",
-                                "font-family": retroFont,
+                                "font-family": "var(--font-retro)",
                                 "font-size": "14px",
                                 "font-weight": "bold",
-                                border: `2px solid ${darkBorder}`,
+                                border: "2px solid var(--ink)",
                                 "background-color": isHead()
-                                  ? activeRed
-                                  : tapeCellBg,
-                                color: isHead() ? "white" : darkBorder,
+                                  ? "var(--primary-red)"
+                                  : "var(--surface)",
+                                color: isHead()
+                                  ? "white"
+                                  : "var(--text)",
                                 "text-shadow": isHead()
-                                  ? "1px 1px 0 #000"
+                                  ? "1px 1px 0 var(--black)"
                                   : "none",
                               }}
                             >
@@ -225,12 +234,10 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
                             {/* Cell index */}
                             <span
                               style={{
-                                "font-family": retroFont,
+                                "font-family": "var(--font-retro)",
                                 "font-size": "8px",
                                 "margin-top": "1px",
-                                color: isHead()
-                                  ? "#ffd700"
-                                  : "rgba(248,234,208,0.4)",
+                                color: "white",
                                 "font-weight": isHead() ? "bold" : "normal",
                               }}
                             >

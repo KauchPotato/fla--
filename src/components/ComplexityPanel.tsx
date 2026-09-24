@@ -4,14 +4,6 @@ import { toEngineMachine } from "./Editor";
 import { ComplexityPlot, type TestResultData } from "./ComplexityPlot";
 import type { TestCase } from "./TestModal";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnBlue = "var(--btn-blue, #376ec0)";
-const editorBg = "#9e7969";
-
 interface ComplexityPanelProps {
   testCases: TestCase[];
   singleInput: string;
@@ -49,51 +41,10 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
   return (
     <div
       class="flex flex-col h-full overflow-hidden"
-      style={{ "background-color": editorBg }}
+      style={{ "background-color": "var(--bg)" }}
     >
-      {/* Title bar */}
-      <div
-        style={{
-          "background-color": darkBorder,
-          color: "#f5e8c9",
-          padding: "8px 12px",
-          "font-family": retroFont,
-          "font-size": "12px",
-          "letter-spacing": "1px",
-          display: "flex",
-          "justify-content": "space-between",
-          "align-items": "center",
-          "flex-shrink": 0,
-          "text-shadow": "1px 1px 0 #000",
-        }}
-      >
-        <span>COMPLEXITY</span>
-        <span style={{ "font-size": "9px", opacity: 0.7 }}>
-          T(n) &amp; S(n) analysis
-        </span>
-      </div>
-
       <Show
         when={results().length > 0}
-        fallback={
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              "align-items": "center",
-              "justify-content": "center",
-              "font-family": retroFont,
-              "font-size": "10px",
-              color: "white",
-              opacity: 0.5,
-              padding: "16px",
-              "text-align": "center",
-              "line-height": 1.8,
-            }}
-          >
-            Define test cases in the TESTS tab to see complexity analysis.
-          </div>
-        }
       >
         <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 p-3">
           <ComplexityPlot data={results()} />
@@ -101,8 +52,8 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
           {/* Results table */}
           <div
             style={{
-              border: `3px solid ${darkBorder}`,
-              "background-color": frameBg,
+              border: "3px solid var(--ink)",
+              "background-color": "var(--frame-bg)",
               overflow: "hidden",
             }}
           >
@@ -110,16 +61,18 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
               style={{
                 width: "100%",
                 "border-collapse": "collapse",
-                "font-family": retroFont,
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
-                color: darkBorder,
+                color: "var(--text)",
               }}
             >
               <thead>
                 <tr
                   style={{
-                    "background-color": panelBg,
-                    "border-bottom": `2px solid ${darkBorder}`,
+                    "background-color": "var(--primary-red)",
+                    "border-bottom": "2px solid var(--ink)",
+                    color: "white",
+                    "text-shadow": "1px 1px 0 var(--black)",
                   }}
                 >
                   <th style={{ padding: "8px 10px", "text-align": "left" }}>
@@ -141,7 +94,8 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                   {(r) => (
                     <tr
                       style={{
-                        "border-bottom": `1px solid rgba(74,48,24,0.15)`,
+                        "border-bottom": "1px solid rgba(74,48,24,0.15)",
+                        "background-color": "var(--surface-light)",
                       }}
                     >
                       <td
@@ -155,7 +109,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                       <td
                         style={{
                           padding: "8px 10px",
-                          color: btnGreen,
+                          color: "var(--text-green)",
                           "font-weight": "bold",
                         }}
                       >
@@ -164,7 +118,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                       <td
                         style={{
                           padding: "8px 10px",
-                          color: btnBlue,
+                          color: "var(--text-blue)",
                           "font-weight": "bold",
                         }}
                       >
