@@ -100,6 +100,11 @@ export function stepAll(
 ): Configuration[] {
   if (config.halted) return [];
 
+  const currentState = machine.states.find((s) => s.id === config.stateId);
+  if (currentState?.isHalt) {
+    return [{ ...config, halted: true }];
+  }
+
   const readSymbols = config.tapes.map(readSymbol);
   const matches = machine.transitions.filter(
     (t) =>
@@ -127,7 +132,7 @@ export function stepAll(
       stateId: t.next_state,
       tapes: newTapes,
       step: config.step + 1,
-      halted: false,
+      halted: !!state?.isHalt,
       accepted: !!state?.isAccept,
       lastTransitionId: t.id,
     };

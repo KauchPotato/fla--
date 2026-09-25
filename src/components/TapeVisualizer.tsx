@@ -1,6 +1,8 @@
 import { For, Show, createSignal } from "solid-js";
 import type { Configuration } from "../engine/types";
 import { machine } from "../store/machineStore";
+import { isComputationalVariant } from "../engine/tmUtils";
+import { validateComputational } from "../engine/computational";
 
 const MIN_HEIGHT = 90;
 const MAX_HEIGHT = 400;
@@ -44,6 +46,32 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
 
   const tapes = () => props.config?.tapes ?? [];
   const multiTape = () => tapes().length > 1;
+  const computational = () => isComputationalVariant(machine.variant);
+
+  const validationErrors = () => {
+    if (!computational()) return [];
+    return validateComputational({
+      states: machine.states,
+      transitions: machine.transitions,
+      tape: [],
+      inputAlphabet: machine.inputAlphabet,
+      tapeAlphabet: machine.tapeAlphabet,
+      variant: machine.variant,
+      tapeCount: machine.tapeCount,
+    });
+  };
+
+  // Tape content at halt is the machine's answer
+  const outputString = () => {
+    const tape = props.config?.tapes[0];
+    if (!tape) return "";
+    let start = 0;
+    let end = tape.content.length;
+    while (start < end && tape.content[start] === "_") start++;
+    while (end > start && tape.content[end - 1] === "_") end--;
+    if (start === end) return "␣";
+    return tape.content.slice(start, end).join("");
+  };
 
   return (
     <div
@@ -107,6 +135,25 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
         </span>
         </div>
       </div>
+
+      <Show when={computational() && validationErrors().length > 0}>
+        <div
+          style={{
+            padding: "4px 10px",
+            "font-size": "8px",
+            "line-height": "1.6",
+            color: "var(--text-red)",
+            background: "rgba(210,60,42,0.08)",
+            "border-top": "1px solid rgba(210,60,42,0.3)",
+            "flex-shrink": 0,
+          }}
+        >
+          {validationErrors().map((e) => (
+            <div>{"\u26A0"} {e}</div>
+          ))}
+        </div>
+      </Show>
+
 
       {/* Tapes container */}
       <div
@@ -254,6 +301,35 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           </For>
         </Show>
       </div>
+
+      {/* Output strip: tape content at halt is the machine's answer */}
+      <Show when={computational() && props.config?.halted}>
+        <div
+          style={{
+            padding: "6px 10px",
+            "font-size": "9px",
+            color: darkBorder,
+            background: "rgba(77,154,56,0.12)",
+            "border-top": `2px solid ${darkBorder}`,
+            "flex-shrink": 0,
+            "letter-spacing": "0.5px",
+            display: "flex",
+            "align-items": "center",
+            gap: "8px",
+          }}
+        >
+          <span style={{ "font-weight": "bold" }}>OUTPUT:</span>
+          <span
+            style={{
+              color: "var(--btn-green, #4d9a38)",
+              "font-weight": "bold",
+              "word-break": "break-all",
+            }}
+          >
+            {outputString()}
+          </span>
+        </div>
+      </Show>
     </div>
   );
 };

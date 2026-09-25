@@ -4,7 +4,8 @@ export type Variant =
   | "single-tape"
   | "multi-tape"
   | "multi-step"
-  | "multi-tape-multi-step";
+  | "multi-tape-multi-step"
+  | "computational";
 
 export interface State {
   id: string;
@@ -14,6 +15,9 @@ export interface State {
   isStart: boolean;
   isReject: boolean;
   isAccept: boolean;
+  /** Computational machines halt when they enter this state; the tape at
+   *  that moment is the machine's output. */
+  isHalt?: boolean;
 }
 
 export interface Transition {

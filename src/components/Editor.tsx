@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, createEffect } from "solid-js";
+import { createSignal, onCleanup, onMount, createEffect, untrack } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
@@ -25,19 +25,14 @@ const PENDING_SAVE_KEY = "fla-pending-machine";
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
 export function toEngineMachine(): TuringMachine {
   return {
-    states: machine.states.map((s) => ({
-      ...s,
-      isHalt: false,
-    })),
-    transitions: machine.transitions.map((t) => ({
-      ...t,
-    })),
+    states: machine.states.map((s) => ({ ...s })),
+    transitions: machine.transitions.map((t) => ({ ...t })),
     tape: [],
     inputAlphabet: machine.inputAlphabet,
     tapeAlphabet: machine.tapeAlphabet,
     variant: machine.variant,
     tapeCount: machine.tapeCount,
-  } as unknown as TuringMachine;
+  };
 }
 
 function serializeMachine(): string {
@@ -148,11 +143,17 @@ export default function Editor() {
   // Auto-load palindrome example when switching to multi-tape variant
   createEffect(() => {
     const v = machine.variant;
-    if (v === "multi-tape" || v === "multi-tape-multi-step") {
-      if (examples["multitape-copy"]) {
-        deserializeMachine(examples["multitape-copy"]);
+    untrack(() => {
+      if (v === "multi-tape" || v === "multi-tape-multi-step") {
+        if (examples["multitape-copy"]) {
+          deserializeMachine(examples["multitape-copy"]);
+        }
+      } else if (v === "computational") {
+        if (examples["computational-increment"]) {
+          deserializeMachine(examples["computational-increment"]);
+        }
       }
-    }
+    });
   });
 
   function restorePendingSave(): boolean {

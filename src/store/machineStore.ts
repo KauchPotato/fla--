@@ -9,7 +9,9 @@ import {
   normalizeTransition,
   normalizeVariant,
   isMultiTapeVariant,
+  isComputationalVariant,
 } from "../engine/tmUtils";
+import { validateComputational } from "../engine/computational";
 
 export interface MachineData {
   states: State[];
@@ -119,6 +121,7 @@ function updateFromSource(text: string) {
         isStart: s.isStart || false,
         isAccept: s.isAccept || false,
         isReject: s.isReject || false,
+        isHalt: s.isHalt || false,
       };
     });
 
@@ -176,7 +179,11 @@ function updateFromSource(text: string) {
     if (newStates.length > 0 && !newStates.some((s) => s.isStart)) {
       errors.push("No start state defined");
     }
-    if (newStates.length > 0 && !newStates.some((s) => s.isAccept)) {
+    if (isComputationalVariant(variant)) {
+      if (newStates.length > 0 && !newStates.some((s) => s.isHalt)) {
+        errors.push("No halt state defined");
+      }
+    } else if (newStates.length > 0 && !newStates.some((s) => s.isAccept)) {
       errors.push("No accept state defined");
     }
     if (skipped > 0) {
@@ -195,6 +202,20 @@ function updateFromSource(text: string) {
         m.tapeCount = tapeCount;
       })
     );
+
+    if (isComputationalVariant(variant)) {
+      errors.push(
+        ...validateComputational({
+          states: newStates,
+          transitions: newTransitions,
+          tape: [],
+          inputAlphabet: tm.inputAlphabet || [],
+          tapeAlphabet: tm.tapeAlphabet || ["_"],
+          variant,
+          tapeCount,
+        })
+      );
+    }
 
     if (errors.length > 0) {
       setParseError(errors.join(" | "));
@@ -307,6 +328,7 @@ function loadMachine(data: {
         isStart: s.isStart || false,
         isAccept: s.isAccept || false,
         isReject: s.isReject || false,
+        isHalt: s.isHalt || false,
       }));
       m.transitions = data.transitions.map((t: any) => {
         const input = Array.isArray(t.input) ? t.input : [t.input];
