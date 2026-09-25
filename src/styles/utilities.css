@@ -1,0 +1,21 @@
+/* Utility classes for deduplication */
+.retro-text {
+  color: var(--text);
+  font-family: var(--font-retro);
+}
+
+.retro-bordered {
+  border: 4px solid var(--ink);
+}
+
+.retro-shadow-flat {
+  box-shadow: 6px 4px 0 var(--shadow);
+}
+
+.retro-input {
+  font-family: var(--font-retro);
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  outline: none;
+  color: var(--text);
+}

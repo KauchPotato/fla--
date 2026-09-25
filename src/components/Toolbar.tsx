@@ -1,10 +1,10 @@
 import { Show, createSignal } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
+import ThemeToggle from "./ThemeToggle";
 import type { ComplexityMetrics } from "../engine/simulator";
 import { machine, setVariant, setTapeCount } from "../store/machineStore";
 import type { State, Transition, Variant } from "../engine/types";
 import { isMultiTapeVariant } from "../engine/tmUtils";
-import { formatTransitionLabel } from "../engine/tmUtils";
 
 export interface ToolbarProps {
   complexity?: ComplexityMetrics | null;
@@ -34,34 +34,30 @@ export interface ToolbarProps {
   onBack?: () => void;
 }
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const panelBg = "var(--panel-bg, #f5e8c9)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnRed = "var(--btn-red, #d23c2a)";
-const btnYellow = "var(--btn-yellow, #df9b22)";
-const btnBlue = "var(--btn-blue, #376ec0)";
-
 const btnBase: Record<string, string> = {
-  "font-family": retroFont,
+  "font-family": "var(--font-retro)",
   "font-size": "11px",
   color: "white",
-  padding: "8px 12px",
-  border: `3px solid ${darkBorder}`,
-  "box-shadow": `0 3px 0 ${darkBorder}`,
+  padding: "6px 10px",
+  border: "4px solid var(--ink)",
+  "box-shadow": "6px 4px 0 var(--shadow)",
   cursor: "pointer",
-  "text-shadow": "1px 1px 0 #000",
+  "text-shadow": "1px 1px 0 var(--black)",
   "white-space": "nowrap",
+};
+
+const btnBaseNoShadow: Record<string, string> = {
+  ...btnBase,
+  "box-shadow": "none",
 };
 
 const inputStyle: Record<string, string> = {
   padding: "6px 8px",
-  border: `3px solid ${darkBorder}`,
-  "background-color": "white",
-  "font-family": retroFont,
+  border: "4px solid var(--ink)",
+  "background-color": "var(--input-bg)",
+  "font-family": "var(--font-retro)",
   "font-size": "11px",
-  color: darkBorder,
+  color: "var(--text)",
   "box-sizing": "border-box",
   outline: "none",
 };
@@ -308,19 +304,25 @@ export default function Toolbar(props: ToolbarProps) {
 
   return (
     <div
-      class="flex items-center gap-3 px-4 py-2 flex-wrap"
+      class="flex items-center gap-3 flex-wrap"
       style={{
-        "background-color": frameBg,
-        "border-bottom": `4px solid ${darkBorder}`,
-        "font-family": retroFont,
+        "background-color": "var(--primary-red)",
+        "border-bottom": "7px solid var(--ink)",
+        "border-right": "7px solid var(--ink)",
+        "font-family": "var(--font-retro)",
+        "font-size": "0.8rem",
+        "box-shadow": "0px 14px 0 var(--shadow)",
+        "z-index": 10,
+        padding: "0.5rem",
       }}
     >
       <Show when={props.onBack}>
         <button
           style={{
             ...btnBase,
-            "background-color": btnRed,
-            "font-size": "13px",
+            "background-color": "var(--brand-bg)",
+            "font-size": "14px",
+            "font-weight": "bold",
           }}
           onClick={props.onBack}
           title="Back to home"
@@ -334,15 +336,16 @@ export default function Toolbar(props: ToolbarProps) {
         fallback={
           <button
             style={{
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "12px",
-              color: darkBorder,
+              color: "var(--text)",
               "font-weight": "bold",
-              background: "none",
-              border: "none",
+              background: "var(--surface-light)",
+              border: "4px solid var(--ink)",
+              "box-shadow": "6px 4px 0 var(--shadow)",
               cursor: "pointer",
               "white-space": "nowrap",
-              padding: "4px 8px",
+              padding: "6px 10px",
             }}
             onClick={() => {
               setNameInput(props.filename || "Untitled");
@@ -380,18 +383,16 @@ export default function Toolbar(props: ToolbarProps) {
         {/* Mode toggle */}
         <button
           style={{
-            ...btnBase,
-            "background-color": props.testMode ? btnRed : frameBg,
-            color: props.testMode ? "white" : darkBorder,
-            "text-shadow": props.testMode ? "1px 1px 0 #000" : "none",
-            border: props.testMode
-              ? `3px solid #8a2018`
-              : `3px solid ${darkBorder}`,
-            "box-shadow": props.testMode
-              ? `0 3px 0 #8a2018, inset 0 0 8px rgba(0,0,0,0.2)`
-              : `0 3px 0 ${darkBorder}`,
+            "font-family": "var(--font-retro)",
             "font-size": "10px",
+            "background-color": "var(--surface-light)",
+            color: "var(--text)",
+            "text-shadow": "none",
+            border: "4px solid var(--ink)",
+            "box-shadow": "none",
             padding: "6px 10px",
+            cursor: "pointer",
+            "white-space": "nowrap",
           }}
           onClick={() => props.onTestModeToggle()}
           title="Switch between Single Input and I/O Testing"
@@ -399,47 +400,57 @@ export default function Toolbar(props: ToolbarProps) {
           {props.testMode ? "I/O TESTING" : "SINGLE INPUT"} {"\u21C4"}
         </button>
 
-        {/* Input field or Edit Test Cases button */}
-        {props.testMode ? (
+        <div
+          style={{
+            background: "var(--surface-light)",
+            border: "4px solid var(--ink)",
+            "box-shadow": "6px 4px 0 var(--shadow)",
+            padding: "4px",
+            display: "flex",
+            gap: "4px",
+          }}
+        >
+          {props.testMode && (
+            <button
+              style={{
+                ...btnBaseNoShadow,
+                "background-color": "var(--primary-blue)",
+                "font-size": "10px",
+                padding: "6px 10px",
+                border: "3px solid var(--ink)",
+              }}
+              onClick={props.onEditTestCases}
+              title="Edit test cases"
+            >
+              EDIT TESTS
+            </button>
+          )}
+          {!props.testMode && (
+            <label
+              class="flex items-center gap-1"
+              style={{ "font-size": "10px", color: "var(--text)" }}
+            >
+              <span style={{ "white-space": "nowrap" }}>INPUT</span>
+              <input
+                style={{ ...inputStyle, width: "80px", "font-family": "var(--font-retro)" }}
+                value={props.input}
+                onInput={(e) => props.onInputChange(e.currentTarget.value)}
+                placeholder="1011"
+                spellcheck={false}
+              />
+            </label>
+          )}
           <button
             style={{
-              ...btnBase,
-              "background-color": btnBlue,
-              "font-size": "10px",
-              padding: "6px 10px",
-            }}
-            onClick={props.onEditTestCases}
-            title="Edit test cases"
-          >
-            EDIT TESTS
-          </button>
-        ) : (
-          <label
-            class="flex items-center gap-1"
-            style={{ "font-size": "10px", color: darkBorder }}
-          >
-            <span style={{ "white-space": "nowrap" }}>INPUT</span>
-            <input
-              style={{ ...inputStyle, width: "80px", "font-family": retroFont }}
-              value={props.input}
-              onInput={(e) => props.onInputChange(e.currentTarget.value)}
-              placeholder="1011"
-              spellcheck={false}
-            />
-          </label>
-        )}
-
-        <div class="flex gap-1">
-          <button
-            style={{
-              ...btnBase,
+              ...btnBaseNoShadow,
               "background-color": props.paused
-                ? btnYellow
+                ? "var(--accent-yellow)"
                 : props.playing
-                  ? btnRed
-                  : btnGreen,
+                  ? "var(--primary-red)"
+                  : "var(--primary-green)",
               "min-width": "36px",
               "text-align": "center",
+              border: "3px solid var(--ink)",
             }}
             onClick={props.onPlay}
             title={
@@ -457,14 +468,14 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <>
               <button
-                style={{ ...btnBase, "background-color": btnYellow }}
+                style={{ ...btnBaseNoShadow, "background-color": "var(--accent-yellow)", border: "3px solid var(--ink)" }}
                 onClick={props.onStep}
                 title="Step"
               >
                 {"\u25B8"}
               </button>
               <button
-                style={{ ...btnBase, "background-color": btnBlue }}
+                style={{ ...btnBaseNoShadow, "background-color": "var(--primary-blue)", border: "3px solid var(--ink)" }}
                 onClick={props.onReset}
                 title="Reset"
               >
@@ -472,46 +483,64 @@ export default function Toolbar(props: ToolbarProps) {
               </button>
             </>
           )}
-        </div>
-
-        {!props.testMode && (
-          <label
-            class="flex items-center gap-1"
-            style={{ "font-size": "10px", color: darkBorder }}
-          >
-            <span style={{ "white-space": "nowrap" }}>SPD</span>
-            <input
-              class="h-1 cursor-pointer"
-              style={{ width: "60px", "accent-color": darkBorder }}
-              type="range"
-              min={1}
-              max={20}
-              step={1}
-              value={props.speed}
-              onInput={(e) =>
-                props.onSpeedChange(Number(e.currentTarget.value))
-              }
-            />
-            <span
-              style={{
-                "min-width": "32px",
-                "text-align": "right",
-                "font-family": retroFont,
-                "font-size": "10px",
-              }}
+          {!props.testMode && (
+            <label
+              class="flex items-center gap-1"
+              style={{ "font-size": "10px", color: "var(--text)" }}
             >
-              {props.speed}/s
-            </span>
-          </label>
-        )}
+              <span style={{ "white-space": "nowrap" }}>SPD</span>
+              <input
+                class="speed-slider cursor-pointer"
+                style={{
+                  width: "60px",
+                  "--slider-progress": `${((props.speed - 1) / 19) * 100}%`,
+                } as any}
+                type="range"
+                min={1}
+                max={20}
+                step={1}
+                value={props.speed}
+                onInput={(e) =>
+                  props.onSpeedChange(Number(e.currentTarget.value))
+                }
+              />
+              <span
+                style={{
+                  "min-width": "32px",
+                  "text-align": "right",
+                  "font-family": "var(--font-retro)",
+                  "font-size": "10px",
+                }}
+              >
+                {props.speed}/s
+              </span>
+            </label>
+          )}
+          {props.testMode && (
+            <button
+              style={{
+                ...btnBaseNoShadow,
+                "background-color": props.hasResults ? "var(--primary-blue)" : "#999",
+                color: props.hasResults ? "white" : "var(--ink)",
+                "text-shadow": props.hasResults ? "1px 1px 0 var(--black)" : "none",
+                cursor: props.hasResults ? "pointer" : "default",
+                border: "3px solid var(--ink)",
+              }}
+              onClick={props.onViewResults}
+              title="View test results"
+            >
+              RESULTS
+            </button>
+          )}
+        </div>
 
         {!props.testMode && (
           <button
             style={{
               ...btnBase,
-              "background-color": props.dynamicMode ? btnBlue : frameBg,
-              color: props.dynamicMode ? "white" : darkBorder,
-              "text-shadow": props.dynamicMode ? "1px 1px 0 #000" : "none",
+              "background-color": props.dynamicMode ? "var(--primary-blue)" : "var(--frame-bg)",
+              color: props.dynamicMode ? "white" : "var(--text)",
+              "text-shadow": props.dynamicMode ? "1px 1px 0 var(--black)" : "none",
             }}
             onClick={props.onDynamicToggle}
             title="Dynamic camera mode"
@@ -520,42 +549,16 @@ export default function Toolbar(props: ToolbarProps) {
           </button>
         )}
 
-        {props.testMode && (
-          <button
-            style={{
-              ...btnBase,
-              "background-color": props.hasResults ? btnBlue : frameBg,
-              color: props.hasResults ? "white" : darkBorder,
-              "text-shadow": props.hasResults ? "1px 1px 0 #000" : "none",
-              cursor: props.hasResults ? "pointer" : "default",
-              opacity: props.hasResults ? 1 : 0.5,
-            }}
-            onClick={props.onViewResults}
-            title="View test results"
-          >
-            RESULTS
-          </button>
-        )}
-
         <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
-          <span
-            style={{
-              "font-family": retroFont,
-              "font-size": "10px",
-              color: darkBorder,
-            }}
-          >
-            MODE
-          </span>
           <select
             style={{
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "10px",
               padding: "4px 6px",
-              background: panelBg,
-              color: "#333",
-              border: `1px solid ${darkBorder}`,
-              "border-radius": "2px",
+              background: "var(--surface-light)",
+              color: "var(--text)",
+              border: "4px solid var(--ink)",
+              "border-radius": "0",
               cursor: "pointer",
             }}
             value={machine.variant}
@@ -573,9 +576,9 @@ export default function Toolbar(props: ToolbarProps) {
           <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
             <span
               style={{
-                "font-family": retroFont,
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
-                color: darkBorder,
+                color: "var(--text)",
               }}
             >
               TAPES
@@ -585,13 +588,13 @@ export default function Toolbar(props: ToolbarProps) {
               min={2}
               max={10}
               style={{
-                "font-family": retroFont,
+                "font-family": "var(--font-retro)",
                 "font-size": "10px",
                 width: "36px",
                 padding: "4px",
-                background: panelBg,
-                color: "#333",
-                border: `1px solid ${darkBorder}`,
+                background: "var(--surface)",
+                color: "var(--text)",
+                border: "1px solid var(--ink)",
                 "border-radius": "2px",
                 "text-align": "center",
               }}
@@ -606,44 +609,59 @@ export default function Toolbar(props: ToolbarProps) {
         style={{
           width: "2px",
           height: "24px",
-          "background-color": darkBorder,
+          "background-color": "var(--ink)",
           "flex-shrink": 0,
         }}
       />
 
       <ComplexityDisplay complexity={props.complexity} />
-      <div class="flex gap-2 ml-auto">
-        <Show when={props.onSave}>
+      <div class="flex items-center gap-2 ml-auto">
+        <div
+          style={{
+            background: "var(--surface-light)",
+            border: "4px solid var(--ink)",
+            "box-shadow": "6px 4px 0 var(--shadow)",
+            padding: "4px",
+            display: "flex",
+            gap: "4px",
+          }}
+        >
+          <Show when={props.onSave}>
+            <button
+              style={{
+                ...btnBaseNoShadow,
+                "background-color": props.saving
+                  ? "var(--frame-bg)"
+                  : props.saved
+                    ? "var(--primary-green)"
+                    : "var(--primary-blue)",
+                color: props.saving ? "var(--text)" : "white",
+                cursor: props.saving ? "wait" : "pointer",
+                "text-shadow": props.saving ? "none" : "1px 1px 0 var(--black)",
+                border: "3px solid var(--ink)",
+              }}
+              onClick={props.onSave}
+              disabled={props.saving}
+            >
+              {props.saving ? "..." : props.saved ? "SAVED" : "SAVE"}
+            </button>
+          </Show>
           <button
-            style={{
-              ...btnBase,
-              "background-color": props.saving
-                ? frameBg
-                : props.saved
-                  ? btnGreen
-                  : btnBlue,
-              color: props.saving ? darkBorder : "white",
-              cursor: props.saving ? "wait" : "pointer",
-              "text-shadow": props.saving ? "none" : "1px 1px 0 #000",
-            }}
-            onClick={props.onSave}
-            disabled={props.saving}
+            style={{ ...btnBaseNoShadow, "background-color": "var(--accent-yellow)", border: "3px solid var(--ink)" }}
+            onClick={handleSaveJSON}
           >
-            {props.saving ? "..." : props.saved ? "SAVED" : "SAVE"}
+            JSON
           </button>
-        </Show>
-        <button
-          style={{ ...btnBase, "background-color": btnYellow }}
-          onClick={handleSaveJSON}
-        >
-          JSON
-        </button>
-        <button
-          style={{ ...btnBase, "background-color": btnGreen }}
-          onClick={handleExportPNG}
-        >
-          PNG
-        </button>
+          <button
+            style={{ ...btnBaseNoShadow, "background-color": "var(--primary-green)", border: "3px solid var(--ink)" }}
+            onClick={handleExportPNG}
+          >
+            PNG
+          </button>
+        </div>
+      </div>
+      <div class="ml-auto">
+        <ThemeToggle />
       </div>
     </div>
   );

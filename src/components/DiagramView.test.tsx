@@ -131,10 +131,10 @@ describe("DiagramView Component", () => {
     expect(gridBtn.getAttribute("title")).toBe("Show grid");
   });
 
-  it("grid toggle button starts at 50% opacity (grid off)", () => {
+  it("grid toggle button starts dimmed when grid is off", () => {
     render(() => <DiagramView />, container);
     const gridBtn = container.querySelector(".diagram-container > button") as HTMLButtonElement;
-    expect(gridBtn.style.opacity).toBe("0.5");
+    expect(gridBtn.style.opacity).toBe("0.7");
   });
 
   it("grid toggle button contains an SVG icon", () => {
@@ -240,7 +240,7 @@ describe("DiagramView Component", () => {
     const gridBtn = container.querySelector(".diagram-container > button") as HTMLButtonElement;
 
     // Initially off
-    expect(gridBtn.style.opacity).toBe("0.5");
+    expect(gridBtn.style.opacity).toBe("0.7");
     expect(gridBtn.getAttribute("title")).toBe("Show grid");
 
     // Click to turn on
@@ -251,7 +251,7 @@ describe("DiagramView Component", () => {
     // Click again to turn off
     gridBtn.click();
     expect(gridBtn.getAttribute("title")).toBe("Show grid");
-    expect(gridBtn.style.opacity).toBe("0.5");
+    expect(gridBtn.style.opacity).toBe("0.7");
   });
 
   // --- Diagram container styling ---

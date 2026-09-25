@@ -1,0 +1,53 @@
+/* Global resets & defaults */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family:
+    "Press Start 2P", Gordita, Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans",
+    "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+/* Headings */
+h1 {
+  width: 100%;
+  padding: 1rem 2rem;
+  margin-bottom: 1.5rem;
+  box-sizing: border-box;
+
+  border: 7px solid var(--ink);
+  background-color: var(--accent-yellow);
+  color: white;
+
+  font-family: var(--font-retro);
+  font-size: 2rem;
+  font-weight: bold;
+  text-align: center;
+
+  box-shadow: 10px 14px 0 var(--shadow);
+}
+
+/* Dashed separator */
+.retro-separator {
+  border: none;
+  border-top: 8px dashed var(--ink);
+  margin: 1.5rem 0;
+}
