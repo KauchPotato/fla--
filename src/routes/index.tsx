@@ -102,7 +102,7 @@ export default function Home() {
         </div>
       </header>
 
-      <div style={{ "max-width": "56rem", "margin": "0 auto", "padding": "0 1.5rem 2rem" }}>
+      <div class="home-content" style={{ "max-width": "72rem", "margin": "0 auto", "padding": "0 1.5rem 2rem" }}>
         {/* Recent documents — only shown when logged in */}
         <Show when={isLoggedIn()}>
           <div class="retro-window">

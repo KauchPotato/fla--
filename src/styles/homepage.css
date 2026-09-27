@@ -7,6 +7,10 @@
 }
 
 /* Main Window */
+.home-content .retro-window {
+  width: 100%;
+}
+
 .retro-window {
   background-color: var(--surface);
   border-left: 12px solid var(--ink);
