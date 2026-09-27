@@ -1,3 +1,5 @@
+@import url('https://fonts.cdnfonts.com/css/lucida-console');
+
 /* Global resets & defaults */
 *,
 *::before,
@@ -17,8 +19,7 @@ body {
 
 body {
   font-family:
-    "Press Start 2P", Gordita, Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans",
-    "Helvetica Neue", sans-serif;
+    "Press Start 2P", "Lucida Console", Monaco, monospace;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 

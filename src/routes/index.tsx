@@ -226,7 +226,7 @@ export default function Home() {
                 >
                   <span style={{ "font-size": "40px", opacity: 0.3 }}>+</span>
                 </div>
-                <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
+                <span class="retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
                   NEW DOCUMENT
                 </span>
               </button>
@@ -242,7 +242,7 @@ export default function Home() {
                     >
                       <MachineThumbnail machine={json} />
                     </div>
-                    <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
+                    <span class="retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
                       {name}
                     </span>
                   </a>
@@ -257,7 +257,7 @@ export default function Home() {
               <p class="retro-text retro-welcome-title mb-3">
                 YOUR MACHINES LIVE HERE
               </p>
-              <p class="retro-text retro-welcome-text mb-8">
+              <p class="retro-welcome-text mb-8">
                 Sign in to view, save, and create machines.
               </p>
               <button

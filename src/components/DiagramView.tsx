@@ -1126,7 +1126,7 @@ export default function DiagramView(props: {
           >
             <span>RENAME STATE</span>
             <button
-              style={{ background: "none", border: "none", color: "var(--text-on-ink)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              style={{ background: "none", border: "none", color: "var(--text-on-ink)", "font-family": "var(--font-retro)", "font-size": "14px", cursor: "pointer", "line-height": 1 }}
               onClick={() => setRenameDialog(null)}
             >
               {"\u00d7"}
@@ -1180,7 +1180,7 @@ export default function DiagramView(props: {
           >
             <span>EDIT TRANSITION</span>
             <button
-              style={{ background: "none", border: "none", color: "var(--text-on-ink)", "font-family": "var(--font-retro)", "font-size": "20px", cursor: "pointer", "line-height": 1 }}
+              style={{ background: "none", border: "none", color: "var(--text-on-ink)", "font-family": "var(--font-retro)", "font-size": "14px", cursor: "pointer", "line-height": 1 }}
               onClick={() => setEditDialog(null)}
             >
               {"\u00d7"}

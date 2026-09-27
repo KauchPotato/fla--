@@ -3,7 +3,7 @@ import { source, updateFromSource } from "../store/machineStore";
 import { parse } from "../engine/compiler/parser";
 import { analyze } from "../engine/compiler/analyzer";
 import type { Diagnostic } from "../engine/compiler/parser";
-import type { SemanticDiagnostic } from "../engine/compiler/analyzer";
+import type { SemanticDiagnostic, QuickFix } from "../engine/compiler/analyzer";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
@@ -18,6 +18,7 @@ interface DiagnosticGroup {
   phase: string;
   diagnostics: AnyDiagnostic[];
   foundValues?: { value: string; line: number }[];
+  quickFix?: QuickFix;
 }
 
 function extractExpectedPattern(message: string): string | null {
@@ -58,6 +59,10 @@ function groupDiagnostics(diags: AnyDiagnostic[]): DiagnosticGroup[] {
         }
       }
     }
+
+    if ("quickFix" in diag && diag.quickFix && !group.quickFix) {
+      group.quickFix = diag.quickFix;
+    }
   }
 
   return Array.from(groups.values());
@@ -87,10 +92,24 @@ export default function CodeEditor(props: CodeEditorProps) {
     "code" | "transitions" | "tests" | "complexity"
   >("code");
   const diagnostics = createMemo(() => compileAndCollectDiagnostics(source()));
-  const groupedDiagnostics = createMemo(() => groupDiagnostics(diagnostics()));
+  const [errorGroupingEnabled, setErrorGroupingEnabled] = createSignal(true);
+  const groupedDiagnostics = createMemo(() => {
+    const diags = diagnostics();
+    if (!errorGroupingEnabled()) {
+      return diags.map(diag => ({
+        message: diag.message,
+        phase: diag.phase,
+        diagnostics: [diag],
+        quickFix: "quickFix" in diag ? diag.quickFix : undefined,
+      }));
+    }
+    return groupDiagnostics(diags);
+  });
   const [expandedGroups, setExpandedGroups] = createSignal<Set<string>>(new Set());
   const [editorApi, setEditorApi] = createSignal<{ goToLine: (line: number) => void } | null>(null);
-  const [errorPanelHeight, setErrorPanelHeight] = createSignal(30);
+  const [errorPanelHeight, setErrorPanelHeight] = createSignal(25);
+  const [pendingQuickFix, setPendingQuickFix] = createSignal<QuickFix | null>(null);
+  const [quickFixesEnabled, setQuickFixesEnabled] = createSignal(true);
   let isDragging = false;
   let containerRef: HTMLDivElement | undefined;
 
@@ -109,6 +128,36 @@ export default function CodeEditor(props: CodeEditorProps) {
     editorApi()?.goToLine(line);
   }
 
+  function handleQuickFixClick(quickFix: QuickFix) {
+    setPendingQuickFix(quickFix);
+  }
+
+  function applyQuickFix() {
+    const fix = pendingQuickFix();
+    if (!fix) return;
+
+    const src = source();
+    if (fix.type === "replace" && fix.fromOffset !== undefined && fix.toOffset !== undefined) {
+      const before = src.slice(0, fix.fromOffset);
+      const after = src.slice(fix.toOffset);
+      updateFromSource(before + fix.insertText + after);
+    } else if (fix.type === "insert-char" && fix.insertOffset !== undefined) {
+      const before = src.slice(0, fix.insertOffset);
+      const after = src.slice(fix.insertOffset);
+      updateFromSource(before + fix.insertText + after);
+    } else {
+      const lines = src.split("\n");
+      lines.splice(fix.insertLine, 0, fix.insertText);
+      updateFromSource(lines.join("\n"));
+    }
+    setPendingQuickFix(null);
+    handleGoToLine(fix.insertLine);
+  }
+
+  function cancelQuickFix() {
+    setPendingQuickFix(null);
+  }
+
   function handleDragStart(e: MouseEvent) {
     isDragging = true;
     e.preventDefault();
@@ -124,7 +173,7 @@ export default function CodeEditor(props: CodeEditorProps) {
     const containerHeight = containerRect.height;
     const mouseY = e.clientY - containerRect.top;
     const newHeightPercent = ((containerHeight - mouseY) / containerHeight) * 100;
-    const clampedHeight = Math.max(10, Math.min(70, newHeightPercent));
+    const clampedHeight = Math.max(10, Math.min(50, newHeightPercent));
     setErrorPanelHeight(clampedHeight);
   }
 
@@ -274,39 +323,12 @@ export default function CodeEditor(props: CodeEditorProps) {
           }}
         >
           <div class="w-1/4 h-full min-w-0 overflow-hidden flex flex-col" ref={(el) => (containerRef = el)}>
-            <div class="flex-1 min-h-0 overflow-hidden" style={{ height: `calc(100% - ${errorPanelHeight()}% - 8px)` }}>
+            <div class="flex-1 min-h-0 overflow-hidden" style={{ height: `calc(100% - ${errorPanelHeight()}%)` }}>
               <Parser
                 value={source()}
                 onChange={handleInput}
                 onReady={(api) => setEditorApi(api)}
                 diagnostics={diagnostics()}
-              />
-            </div>
-            <div
-              style={{
-                height: "8px",
-                cursor: "row-resize",
-                "background-color": "var(--surface)",
-                "border-top": "2px solid var(--ink)",
-                "border-bottom": "2px solid var(--ink)",
-                display: "flex",
-                "align-items": "center",
-                "justify-content": "center",
-                "flex-shrink": 0,
-                transition: "background-color 0.15s",
-              }}
-              onMouseDown={handleDragStart}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--surface-light)")}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "var(--surface)")}
-            >
-              <div
-                style={{
-                  width: "40px",
-                  height: "4px",
-                  "background-color": "var(--ink)",
-                  "border-radius": "2px",
-                  opacity: 0.6,
-                }}
               />
             </div>
             <section
@@ -327,14 +349,34 @@ export default function CodeEditor(props: CodeEditorProps) {
                   "font-size": "10px",
                   "border-bottom": "3px solid var(--ink)",
                   "background-color": "var(--surface)",
+                  display: "flex",
+                  "align-items": "center",
+                  "justify-content": "space-between",
+                  cursor: "row-resize",
                 }}
+                onMouseDown={handleDragStart}
               >
-                ERRORS ({diagnostics().length})
+                <span style={{ color: "var(--text)", "font-weight": "bold" }}>ERRORS ({diagnostics().length})</span>
+                <button
+                  onClick={() => setErrorGroupingEnabled(!errorGroupingEnabled())}
+                  style={{
+                    "background-color": errorGroupingEnabled() ? "var(--accent-yellow)" : "var(--success-green)",
+                    border: "3px solid var(--ink)",
+                    padding: "2px 6px",
+                    cursor: "pointer",
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--ink)",
+                  }}
+                  title={errorGroupingEnabled() ? "Ungroup errors" : "Group errors"}
+                >
+                  {errorGroupingEnabled() ? "GROUPED" : "LIST"}
+                </button>
               </h3>
               <div
                 class="flex-1 min-h-0 overflow-auto"
                 style={{
-                  "font-family": "JetBrains Mono, Consolas, monospace",
+                  "font-family": '"Lucida Console", Monaco, monospace',
                   "font-size": "11px",
                   "line-height": "1.4",
                 }}
@@ -342,7 +384,7 @@ export default function CodeEditor(props: CodeEditorProps) {
                 {diagnostics().length === 0 ? (
                   <div
                     style={{
-                      color: "var(--text-muted, #888)",
+                      color: "var(--text-muted)",
                       "font-style": "italic",
                       padding: "4px 8px",
                     }}
@@ -376,9 +418,9 @@ export default function CodeEditor(props: CodeEditorProps) {
                           >
                             <span
                               style={{
-                                color: "var(--danger-red, #c33)",
+                                color: "var(--danger-red)",
                                 "font-weight": "bold",
-                                "font-size": "12px",
+                                "font-size": "9px",
                                 "min-width": "14px",
                               }}
                             >
@@ -386,7 +428,7 @@ export default function CodeEditor(props: CodeEditorProps) {
                             </span>
                             <span
                               style={{
-                                color: "var(--ink)",
+                                color: "var(--text-muted)",
                                 "font-size": "10px",
                                 "min-width": "60px",
                               }}
@@ -395,13 +437,13 @@ export default function CodeEditor(props: CodeEditorProps) {
                                 ? `Lines ${Math.min(...group.diagnostics.map(d => d.line))}-${Math.max(...group.diagnostics.map(d => d.line))}`
                                 : `Line ${group.diagnostics[0].line}`}
                             </span>
-                            <span style={{ color: "var(--danger-red, #c33)", flex: 1, "font-weight": "bold" }}>
+                            <span style={{ color: "var(--text-red)", flex: 1, "font-weight": "bold" }}>
                               {group.message}
                             </span>
                             {count > 1 && (
                               <span
                                 style={{
-                                  "background-color": "var(--danger-red, #c33)",
+                                  "background-color": "var(--danger-red)",
                                   color: "var(--text-on-ink)",
                                   "border-radius": "10px",
                                   padding: "0 6px",
@@ -416,17 +458,38 @@ export default function CodeEditor(props: CodeEditorProps) {
                             )}
                             <span
                               style={{
-                                color: "var(--ink)",
+                                color: "var(--text-muted)",
                                 "font-size": "10px",
                                 "white-space": "nowrap",
                               }}
                             >
                               {group.phase}
                             </span>
+                            {quickFixesEnabled() && group.quickFix && (
+                              <button
+                                style={{
+                                  "background-color": "var(--accent-yellow)",
+                                  border: "2px solid var(--ink)",
+                                  padding: "2px 6px",
+                                  cursor: "pointer",
+                                  "font-size": "9px",
+                                  "line-height": "1",
+                                  transition: "transform 0.1s",
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleQuickFixClick(group.quickFix!);
+                                }}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                title={group.quickFix.title}
+                              >
+                                💡
+                              </button>
+                            )}
                             {count > 1 && (
                               <span
                                 style={{
-                                  color: "var(--text-muted, #888)",
+                                  color: "var(--text-muted)",
                                   "font-size": "10px",
                                   transition: "transform 0.15s",
                                   transform: isExpanded() ? "rotate(90deg)" : "rotate(0deg)",
@@ -455,13 +518,13 @@ export default function CodeEditor(props: CodeEditorProps) {
                                     >
                                       <span
                                         style={{
-                                          color: "var(--text-muted, #888)",
+                                          color: "var(--text-muted)",
                                           "white-space": "nowrap",
                                         }}
                                       >
                                         Line {fv.line}
                                       </span>
-                                      <span style={{ color: "var(--text)", flex: 1 }}>
+                                      <span style={{ color: "var(--text-red)", flex: 1, "font-weight": "bold" }}>
                                         found '{fv.value}'
                                       </span>
                                     </div>
@@ -485,7 +548,7 @@ export default function CodeEditor(props: CodeEditorProps) {
                                     >
                                       <span
                                         style={{
-                                          color: "var(--text-muted, #888)",
+                                          color: "var(--text-muted)",
                                           "white-space": "nowrap",
                                         }}
                                       >
@@ -529,6 +592,99 @@ export default function CodeEditor(props: CodeEditorProps) {
           </div>
         </div>
       </div>
+
+      {pendingQuickFix() && (
+        <div
+          style={{
+            position: "fixed",
+            inset: "0",
+            "background-color": "var(--shadow)",
+            display: "flex",
+            "align-items": "center",
+            "justify-content": "center",
+            "z-index": "1000",
+          }}
+          onClick={cancelQuickFix}
+        >
+          <div
+            style={{
+              "background-color": "var(--surface)",
+              border: "3px solid var(--ink)",
+              "box-shadow": "6px 4px 0 var(--shadow)",
+              padding: "16px",
+              "max-width": "500px",
+              "font-family": "var(--font-retro)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                "font-size": "11px",
+                "font-weight": "bold",
+                "margin-bottom": "12px",
+                color: "var(--text)",
+              }}
+            >
+              Apply Quick Fix?
+            </div>
+            <div
+              style={{
+                "font-size": "9px",
+                "margin-bottom": "16px",
+                color: "var(--text)",
+              }}
+            >
+              {pendingQuickFix()!.title}
+            </div>
+            <pre
+              style={{
+                "background-color": "var(--surface-light)",
+                border: "2px solid var(--ink)",
+                padding: "8px",
+                "font-size": "11px",
+                "font-family": "var(--font-mono)",
+                "max-height": "200px",
+                overflow: "auto",
+                "margin-bottom": "16px",
+                color: "var(--text)",
+              }}
+            >
+              {pendingQuickFix()!.insertText}
+            </pre>
+            <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
+              <button
+                style={{
+                  "font-family": "var(--font-retro)",
+                  "font-size": "11px",
+                  padding: "6px 12px",
+                  border: "2px solid var(--ink)",
+                  "background-color": "var(--surface)",
+                  cursor: "pointer",
+                  color: "var(--text)",
+                }}
+                onClick={cancelQuickFix}
+              >
+                Cancel
+              </button>
+              <button
+                style={{
+                  "font-family": "var(--font-retro)",
+                  "font-size": "11px",
+                  padding: "6px 12px",
+                  border: "2px solid var(--ink)",
+                  "background-color": "var(--success-green)",
+                  cursor: "pointer",
+                  color: "var(--text-on-ink)",
+                  "font-weight": "bold",
+                }}
+                onClick={applyQuickFix}
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

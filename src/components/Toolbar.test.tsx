@@ -134,9 +134,8 @@ describe("Toolbar Component", () => {
     expect(container.textContent).toContain("CAM ON");
   });
 
-  it("shows MODE selector with variant options", () => {
+  it("shows variant selector with variant options", () => {
     render(() => <Toolbar {...makeProps()} />, container);
-    expect(container.textContent).toContain("MODE");
     const select = container.querySelector("select");
     expect(select).toBeTruthy();
     const options = Array.from(select!.querySelectorAll("option"));

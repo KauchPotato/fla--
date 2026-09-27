@@ -40,12 +40,21 @@ import type { Token, TokenKind } from "./lexertokens";
 // and never returns undefined; the program is built best-effort even when
 // parts of it are malformed.
 
+export interface QuickFix {
+  title: string;
+  type: "insert-char" | "missing-transitions";
+  insertLine: number;
+  insertOffset?: number;
+  insertText: string;
+}
+
 export interface Diagnostic {
   phase: "lexer" | "parser";
   line: number;
   message: string;
   from: number;
   to: number;
+  quickFix?: QuickFix;
 }
 
 export interface ParseResult {
@@ -70,12 +79,57 @@ class Panic extends Error {}
 // function name minus the "make" prefix (makeinit -> init, etc.).
 const markerRoles = new Set(["makeinit", "makeaccept", "makereject", "makehalt"]);
 
+const VALID_FUNCTIONS = [
+  "setvariant",
+  "settapecount",
+  "setalpha",
+  "setblank",
+  "makestates",
+  "makeinit",
+  "makeaccept",
+  "makereject",
+  "makehalt",
+  "maketransitions",
+];
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1]
+        ? prev
+        : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
+function closestFunction(input: string): string | null {
+  const lower = input.toLowerCase();
+  let best: string | null = null;
+  let bestDist = Infinity;
+  for (const v of VALID_FUNCTIONS) {
+    const dist = levenshtein(lower, v);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = v;
+    }
+  }
+  if (best && bestDist <= 4) return best;
+  return null;
+}
+
 // Single entry point: lexes the source, runs the parser over the tokens, and
 // merges both diagnostic streams (lexer's span offsets are converted to line
 // numbers here so consumers only deal with one Diagnostic shape).
 export function parse(source: string): ParseResult {
   const lexerResult = lex(source);
-  const parser = new Parser(lexerResult.tokens, lexerResult.lineStarts);
+  const parser = new Parser(lexerResult.tokens, lexerResult.lineStarts, source);
   const program = parser.parseProgram();
   const diagnostics: Diagnostic[] = lexerResult.diagnostics.map((d) => ({
     phase: "lexer",
@@ -95,6 +149,7 @@ class Parser {
   constructor(
     private tokens: Token[],
     private lineStarts: number[],
+    private source: string,
   ) {}
 
   // Maps a source offset to a 1-based line number via binary search over the
@@ -186,7 +241,11 @@ class Parser {
         program.transitions.push(transition);
         this.expect("RightParen", "')'");
       } else {
-        this.error(`unknown function '${fn.text}'`, fn);
+        const suggestion = closestFunction(fn.text);
+        const msg = suggestion
+          ? `unknown function '${fn.text}'. Did you mean '${suggestion}'?`
+          : `unknown function '${fn.text}'`;
+        this.error(msg, fn);
         throw new Panic();
       }
     } catch (error) {
@@ -198,9 +257,11 @@ class Parser {
     if (this.at("Semicolon")) {
       this.pos++;
     } else if (this.at("EOF") || this.at("FunctionName")) {
-      this.error(`expected ';', found ${found(this.current())}`, this.current());
+      const current = this.current();
+      this.error(`expected ';', found ${found(current)}`, current);
     } else {
-      this.error(`expected ';', found ${found(this.current())}`, this.current());
+      const current = this.current();
+      this.error(`expected ';', found ${found(current)}`, current);
       this.synchronize();
     }
   }
@@ -225,7 +286,8 @@ class Parser {
         this.pos++;
         return args;
       }
-      this.error(`expected ',' or ')', found ${found(this.current())}`, this.current());
+      const current = this.current();
+      this.error(`expected ',' or ')', found ${found(current)}`, current);
       throw new Panic();
     }
   }
@@ -337,7 +399,8 @@ class Parser {
   // recursive-descent expectation used by every grammar rule.
   private expect(kind: TokenKind, what: string): Token {
     if (this.at(kind)) return this.advance();
-    this.error(`expected ${what}, found ${found(this.current())}`, this.current());
+    const current = this.current();
+    this.error(`expected ${what}, found ${found(current)}`, current);
     throw new Panic();
   }
 
@@ -380,19 +443,20 @@ class Parser {
     return { from, to, line: this.lineOf(from) };
   }
 
-  private error(message: string, token: Token): void {
-    this.errorAt(message, token.from, token.to);
+  private error(message: string, token: Token, quickFix?: QuickFix): void {
+    this.errorAt(message, token.from, token.to, quickFix);
   }
 
   // Takes raw offsets rather than a Token so spans that span several tokens
   // (e.g. an empty tuple `{}`) still get a precise diagnostic range.
-  private errorAt(message: string, from: number, to: number): void {
+  private errorAt(message: string, from: number, to: number, quickFix?: QuickFix): void {
     this.diagnostics.push({
       phase: "parser",
       line: this.lineOf(from),
       message,
       from,
       to,
+      quickFix,
     });
   }
 }

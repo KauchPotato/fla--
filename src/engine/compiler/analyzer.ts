@@ -17,12 +17,23 @@ import { BLANK } from "../types";
 // The analyzer produces diagnostics but does not block machine construction — validation errors
 // are reported but the machine can still be built from the recovered AST.
 
+export interface QuickFix {
+  title: string;
+  type: "insert-char" | "missing-transitions" | "replace";
+  insertLine: number;
+  insertOffset?: number;
+  insertText: string;
+  fromOffset?: number;
+  toOffset?: number;
+}
+
 export interface SemanticDiagnostic {
   phase: "semantic";
   line: number;
   message: string;
   from: number;
   to: number;
+  quickFix?: QuickFix;
 }
 
 export interface AnalysisResult {
@@ -36,6 +47,38 @@ const VALID_VARIANTS: ReadonlySet<string> = new Set([
   "multi-tape-multi-step",
   "computational",
 ]);
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1]
+        ? prev
+        : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
+function closestVariant(input: string): string | null {
+  const lower = input.toLowerCase();
+  let best: string | null = null;
+  let bestDist = Infinity;
+  for (const v of VALID_VARIANTS) {
+    const dist = levenshtein(lower, v);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = v;
+    }
+  }
+  if (best && bestDist <= 4) return best;
+  return null;
+}
 
 const VALID_DIR_CHARS: ReadonlySet<string> = new Set(["l", "r", "s"]);
 
@@ -87,9 +130,11 @@ function validateSettings(
   let variant: string | null = null;
   let variantCount = 0;
   let tapeCountCount = 0;
+  let hasVariantDeclaration = false;
 
   for (const setting of settings) {
     if (setting.kind === "variant") {
+      hasVariantDeclaration = true;
       variantCount++;
       if (variantCount > 1) {
         diags.push(diag(setting.loc, "duplicate 'setvariant'"));
@@ -100,7 +145,22 @@ function validateSettings(
         continue;
       }
       if (!VALID_VARIANTS.has(setting.args[0].text)) {
-        diags.push(diag(setting.args[0].loc, `unknown variant '${setting.args[0].text}'`));
+        const suggestion = closestVariant(setting.args[0].text);
+        const msg = suggestion
+          ? `unknown variant '${setting.args[0].text}'. Did you mean '${suggestion}'?`
+          : `unknown variant '${setting.args[0].text}'`;
+        const diagnostic = diag(setting.args[0].loc, msg);
+        if (suggestion) {
+          diagnostic.quickFix = {
+            title: `Replace with '${suggestion}'`,
+            type: "replace",
+            insertLine: setting.args[0].loc.line,
+            insertText: suggestion,
+            fromOffset: setting.args[0].loc.from,
+            toOffset: setting.args[0].loc.to,
+          };
+        }
+        diags.push(diagnostic);
       } else {
         variant = setting.args[0].text;
       }
@@ -124,6 +184,16 @@ function validateSettings(
         tapeCountLoc = setting.loc;
       }
     }
+  }
+
+  if (!hasVariantDeclaration) {
+    diags.push({
+      phase: "semantic",
+      line: 0,
+      message: "'setvariant' is required",
+      from: 0,
+      to: 0,
+    });
   }
 
   if (variant && MULTI_TAPE_VARIANTS.has(variant) && !tapeCountExplicit) {

@@ -149,6 +149,7 @@ export default function TransitionPanel() {
                 <span
                   style={{
                     "font-size": "12px",
+                    "font-family": '"Lucida Console", Monaco, monospace',
                     "font-weight": "bold",
                     color: "var(--text)",
                     "white-space": "nowrap",
@@ -165,7 +166,7 @@ export default function TransitionPanel() {
                 <span
                   style={{
                     "font-size": "11px",
-                    "font-family": "monospace",
+                    "font-family": '"Lucida Console", Monaco, monospace',
                     color: "var(--text)",
                     opacity: 0.8,
                     "background-color": "var(--frame-bg)",

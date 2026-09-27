@@ -22,7 +22,7 @@ describe("analyzer — ordering", () => {
   });
 
   it("accepts an empty program", () => {
-    expect(analyzeSource("").diagnostics).toHaveLength(3); // missing setalpha, setblank, and 2 states
+    expect(analyzeSource("").diagnostics).toHaveLength(4); // missing setvariant, setalpha, setblank, and 2 states
   });
 
   it("accepts settings with no declarations", () => {
@@ -30,7 +30,7 @@ describe("analyzer — ordering", () => {
   });
 
   it("accepts declarations with no settings", () => {
-    const diags = analyzeSource("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)");
+    const diags = analyzeSource("setvariant(single-tape);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)");
     expect(diags.diagnostics).toHaveLength(0);
   });
 
@@ -69,7 +69,7 @@ describe("analyzer — settings", () => {
   });
 
   it("rejects an unknown variant", () => {
-    expect(messages("setvariant(triple-tape)")).toContain("unknown variant 'triple-tape'");
+    expect(messages("setvariant(triple-tape)")).toContain("unknown variant 'triple-tape'. Did you mean 'single-tape'?");
   });
 
   it("rejects duplicate setvariant", () => {
@@ -85,7 +85,7 @@ describe("analyzer — settings", () => {
   });
 
   it("accepts a valid tape count", () => {
-    expect(messages("settapecount(3);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+    expect(messages("setvariant(multi-tape);settapecount(3);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("rejects non-numeric tape count", () => {
@@ -156,7 +156,7 @@ describe("analyzer — variant/tape-count cross-validation", () => {
   });
 
   it("allows settapecount with no variant (defaults to single-tape)", () => {
-    expect(messages("settapecount(2);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+    expect(messages("setvariant(multi-tape);settapecount(2);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("allows single-tape variant with no settapecount", () => {
@@ -168,7 +168,7 @@ describe("analyzer — variant/tape-count cross-validation", () => {
 
 describe("analyzer — declarations", () => {
   it("accepts a valid alphabet", () => {
-    expect(messages("makestates(q0,q1);setalpha(a,b,c);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+    expect(messages("setvariant(single-tape);makestates(q0,q1);setalpha(a,b,c);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("rejects duplicate setalpha", () => {
@@ -185,7 +185,7 @@ describe("analyzer — declarations", () => {
   });
 
   it("accepts valid makestates", () => {
-    expect(messages("makestates(q0,q1,q2);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1);maketransitions(q2,a->q0,a,R);maketransitions(q2,_->q0,_,R)")).toHaveLength(0);
+    expect(messages("setvariant(single-tape);makestates(q0,q1,q2);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1);maketransitions(q2,a->q0,a,R);maketransitions(q2,_->q0,_,R)")).toHaveLength(0);
   });
 
   it("rejects empty makestates", () => {
@@ -211,7 +211,7 @@ describe("analyzer — declarations", () => {
   });
 
   it("accepts valid markers", () => {
-    const src = "makestates(q0,q1,q2,q3);setalpha(a);setblank(_);makeinit(q0);makeaccept(q1);makereject(q2);makehalt(q3);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)";
+    const src = "setvariant(single-tape);makestates(q0,q1,q2,q3);setalpha(a);setblank(_);makeinit(q0);makeaccept(q1);makereject(q2);makehalt(q3);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)";
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -278,12 +278,12 @@ describe("analyzer — declarations", () => {
   });
 
   it("allows different states to have different markers", () => {
-    const src = "makestates(q0,q1,q2,q3);setalpha(a);setblank(_);makeinit(q0);makeaccept(q1);makereject(q2);makehalt(q3);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)";
+    const src = "setvariant(single-tape);makestates(q0,q1,q2,q3);setalpha(a);setblank(_);makeinit(q0);makeaccept(q1);makereject(q2);makehalt(q3);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)";
     expect(messages(src)).toHaveLength(0);
   });
 
   it("accepts setblank with one arg", () => {
-    expect(messages("makestates(q0,q1);setblank(_);setalpha(a);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+    expect(messages("setvariant(single-tape);makestates(q0,q1);setblank(_);setalpha(a);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("rejects duplicate setblank", () => {
@@ -313,7 +313,7 @@ describe("analyzer — declarations", () => {
   });
 
   it("accepts when both setalpha and setblank are present", () => {
-    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+    expect(messages("setvariant(single-tape);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("rejects when fewer than 2 states are declared", () => {
@@ -322,14 +322,14 @@ describe("analyzer — declarations", () => {
   });
 
   it("accepts when exactly 2 states are declared", () => {
-    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+    expect(messages("setvariant(single-tape);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 });
 
 // ─── Transitions ─────────────────────────────────────────────────────────────
 
 describe("analyzer — transitions", () => {
-  const validBase = "makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q1)";
+  const validBase = "setvariant(single-tape);makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q1)";
 
   it("accepts a valid single-tape transition", () => {
     const src = `${validBase};maketransitions(q0,a->q1,b,R);maketransitions(q0,b->q1,a,R);maketransitions(q0,_->q1,_,R)`;
@@ -342,7 +342,7 @@ describe("analyzer — transitions", () => {
   });
 
   it("accepts a custom blank symbol", () => {
-    const src = `setblank(#);makestates(q0,q1);setalpha(a,b);makeaccept(q1);maketransitions(q0,#->q1,#,R);maketransitions(q0,a->q1,a,R);maketransitions(q0,b->q1,b,R)`;
+    const src = "setvariant(single-tape);setblank(#);makestates(q0,q1);setalpha(a,b);makeaccept(q1);maketransitions(q0,#->q1,#,R);maketransitions(q0,a->q1,a,R);maketransitions(q0,b->q1,b,R)";
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -407,7 +407,7 @@ describe("analyzer — transitions", () => {
   });
 
   it("accepts valid multi-tape transition", () => {
-    const src = `settapecount(2);${validBase};maketransitions(q0,{a,a}->q1,{b,b},{R,L});maketransitions(q0,{a,b}->q1,{b,a},{R,L});maketransitions(q0,{a,_}->q1,{_,a},{R,R});maketransitions(q0,{b,a}->q1,{a,b},{L,R});maketransitions(q0,{b,b}->q1,{a,a},{L,R});maketransitions(q0,{b,_}->q1,{_,b},{R,L});maketransitions(q0,{_,a}->q1,{a,_},{L,R});maketransitions(q0,{_,b}->q1,{b,_},{L,R});maketransitions(q0,{_,_}->q1,{_,_},{R,R})`;
+    const src = `setvariant(multi-tape);settapecount(2);makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q1);maketransitions(q0,{a,a}->q1,{b,b},{R,L});maketransitions(q0,{a,b}->q1,{b,a},{R,L});maketransitions(q0,{a,_}->q1,{_,a},{R,R});maketransitions(q0,{b,a}->q1,{a,b},{L,R});maketransitions(q0,{b,b}->q1,{a,a},{L,R});maketransitions(q0,{b,_}->q1,{_,b},{R,L});maketransitions(q0,{_,a}->q1,{a,_},{L,R});maketransitions(q0,{_,b}->q1,{b,_},{L,R});maketransitions(q0,{_,_}->q1,{_,_},{R,R})`;
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -432,7 +432,7 @@ describe("analyzer — transitions", () => {
   });
 
   it("allows same read symbol from different states", () => {
-    const base = "makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q0)";
+    const base = "setvariant(single-tape);makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q0)";
     const src = `${base};maketransitions(q1,a->q0,b,L);maketransitions(q1,b->q0,a,L);maketransitions(q1,_->q0,_,L)`;
     expect(messages(src)).toHaveLength(0);
   });
@@ -453,7 +453,7 @@ describe("analyzer — transitions", () => {
   });
 
   it("allows transitions into terminal states", () => {
-    const src = `makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q1);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)`;
+    const src = `setvariant(single-tape);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q1);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)`;
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -475,7 +475,7 @@ describe("analyzer — diagnostic shape", () => {
   });
 
   it("includes line number and offsets", () => {
-    const diags = analyzeSource("makeinit(q9)").diagnostics;
+    const diags = analyzeSource("setvariant(single-tape);makeinit(q9)").diagnostics;
     expect(diags[0].line).toBe(1);
     expect(typeof diags[0].from).toBe("number");
     expect(typeof diags[0].to).toBe("number");

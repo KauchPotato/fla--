@@ -36,7 +36,7 @@ export default function ThemeToggle() {
         "white-space": "nowrap",
       }}
     >
-      DARK MODE
+      {dark() ? "]" : "●"}
     </button>
   );
 }

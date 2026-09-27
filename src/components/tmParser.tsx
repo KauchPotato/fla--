@@ -101,7 +101,7 @@ export const Parser = (props: ParserProps) => {
 
       ".cm-scroller": {
         overflow: "auto",
-        fontFamily: "JetBrains Mono, Consolas, monospace",
+        fontFamily: '"Lucida Console", Monaco, monospace',
       },
 
       ".cm-content": {

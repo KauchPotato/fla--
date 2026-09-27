@@ -30,6 +30,7 @@
 .retro-welcome-text {
   opacity: 0.8;
   font-size: 14px;
+  font-family: "Lucida Console", Monaco, monospace;
 }
 
 /* Document cards (NEW DOCUMENT, templates) */
@@ -53,7 +54,8 @@
 
 .retro-doc-card-label {
   color: white;
-  font-size: 8px;
+  font-size: 10px;
+  font-family: "Lucida Console", Monaco, monospace;
   text-shadow: 1px 1px 0 var(--black);
   text-align: center;
 }
@@ -84,10 +86,12 @@
   color: white;
   font-weight: bold;
   font-size: 12px;
+  font-family: "Lucida Console", Monaco, monospace;
 }
 
 .retro-file-card-meta {
   color: white;
   opacity: 0.6;
   font-size: 10px;
+  font-family: "Lucida Console", Monaco, monospace;
 }
