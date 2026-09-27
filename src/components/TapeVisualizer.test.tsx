@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render } from "solid-js/web";
+import { machine, setVariant } from "../store/machineStore";
 import { TapeVisualizer } from "./TapeVisualizer";
 
 describe("TapeVisualizer Component", () => {
@@ -57,5 +58,31 @@ describe("TapeVisualizer Component", () => {
     expect(tapeViewport).toBeTruthy();
     expect(container.textContent).toContain("TAPE 1");
     expect(container.textContent).toContain("TAPE 2");
+  });
+
+  it("renders the output of a halted computational machine", () => {
+    const previousVariant = machine.variant;
+    setVariant("computational");
+    try {
+      render(
+        () => (
+          <TapeVisualizer
+            config={{
+              tapes: [{ content: ["1", "0"], headIndex: 1 }],
+              step: 1,
+              halted: true,
+              accepted: false,
+              stateId: "qhalt",
+            }}
+          />
+        ),
+        container,
+      );
+
+      expect(container.textContent).toContain("OUTPUT:");
+      expect(container.textContent).toContain("10");
+    } finally {
+      setVariant(previousVariant);
+    }
   });
 });

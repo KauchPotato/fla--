@@ -320,9 +320,9 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           style={{
             padding: "6px 10px",
             "font-size": "9px",
-            color: darkBorder,
+            color: "var(--text-green)",
             background: "rgba(77,154,56,0.12)",
-            "border-top": `2px solid ${darkBorder}`,
+            "border-top": "2px solid var(--accept-green)",
             "flex-shrink": 0,
             "letter-spacing": "0.5px",
             display: "flex",
