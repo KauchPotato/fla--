@@ -28,6 +28,7 @@ export default defineConfig({
         "src/components/MachineThumbnail.tsx",
         "src/components/TestModal.tsx",
         "src/components/TestPanel.tsx",
+        "src/engine/compiler/lexerHighlighting.ts",
       ],
     },
   },

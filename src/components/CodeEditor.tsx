@@ -1,12 +1,61 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
-import { lex } from "../engine/compiler/lexer";
+import { parse } from "../engine/compiler/parser";
+import type { ParseResult } from "../engine/compiler/parser";
+import type { Declaration, Group, Loc, Setting, Transition } from "../engine/compiler/ast";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
 import type { TestCase } from "./TestModal";
 import type { MarkerTestResult } from "../engine/marker";
 import { ComplexityPanel } from "./ComplexityPanel";
+
+function formatLoc(loc: Loc): string {
+  return `[${loc.from},${loc.to}) L${loc.line}`;
+}
+
+function formatGroup(group: Group): string {
+  return group.kind === "tuple"
+    ? `{${group.elements.map((e) => e.text).join(",")}}`
+    : group.text;
+}
+
+function formatSetting(setting: Setting): string {
+  return `${setting.kind}(${setting.args.map((a) => a.text).join(",")}) ${formatLoc(setting.loc)}`;
+}
+
+function formatDeclaration(declaration: Declaration): string {
+  switch (declaration.kind) {
+    case "alphabet":
+      return `alphabet(${declaration.symbols.map((s) => s.text).join(",")}) ${formatLoc(declaration.loc)}`;
+    case "blank":
+      return `blank(${declaration.args.map((a) => a.text).join(",")}) ${formatLoc(declaration.loc)}`;
+    case "states":
+      return `states(${declaration.names.map((n) => n.name).join(",")}) ${formatLoc(declaration.loc)}`;
+    case "marker":
+      return `marker:${declaration.role}(${declaration.args.map((n) => n.name).join(",")}) ${formatLoc(declaration.loc)}`;
+  }
+}
+
+function formatTransition(transition: Transition): string {
+  const { from, read, to, write, move } = transition;
+  return `${from.name} ${formatGroup(read)} -> ${to.name} ${formatGroup(write)} ${formatGroup(move)} ${formatLoc(transition.loc)}`;
+}
+
+function formatParseResult({ program, diagnostics }: ParseResult): string {
+  const lines: string[] = [];
+  lines.push(`settings (${program.settings.length})`);
+  for (const setting of program.settings) lines.push(`  ${formatSetting(setting)}`);
+  lines.push(`declarations (${program.declarations.length})`);
+  for (const declaration of program.declarations) lines.push(`  ${formatDeclaration(declaration)}`);
+  lines.push(`transitions (${program.transitions.length})`);
+  for (const transition of program.transitions) lines.push(`  ${formatTransition(transition)}`);
+  lines.push(`diagnostics (${diagnostics.length})`);
+  for (const diagnostic of diagnostics) {
+    lines.push(`  L${diagnostic.line}|${diagnostic.phase}|${diagnostic.message}`);
+  }
+  return lines.join("\n");
+}
 
 export interface CodeEditorProps {
   testCases: TestCase[];
@@ -23,11 +72,7 @@ export default function CodeEditor(props: CodeEditorProps) {
   const [mode, setMode] = createSignal<
     "code" | "transitions" | "tests" | "complexity"
   >("code");
-  const tokenStream = createMemo(() =>
-    lex(source()).tokens
-      .map((token) => `${token.kind}(${JSON.stringify(token.text)}) [${token.from}, ${token.to})`)
-      .join("\n")
-  );
+  const parserOutput = createMemo(() => formatParseResult(parse(source())));
 
   createEffect(() => {
     source();
@@ -171,7 +216,7 @@ export default function CodeEditor(props: CodeEditorProps) {
               <Parser value={source()} onChange={handleInput} />
             </div>
             <section
-              aria-label="Lexer token stream"
+              aria-label="Parser output"
               class="flex flex-col min-h-0 shrink-0 m-2"
               style={{
                 height: "30%",
@@ -190,11 +235,11 @@ export default function CodeEditor(props: CodeEditorProps) {
                   "background-color": "var(--surface)",
                 }}
               >
-                TOKEN STREAM
+                PARSER OUTPUT
               </h3>
               <pre
                 tabIndex={0}
-                aria-label="Lexer tokens"
+                aria-label="Parser AST and diagnostics"
                 class="flex-1 min-h-0 overflow-auto"
                 style={{
                   margin: 0,
@@ -206,7 +251,7 @@ export default function CodeEditor(props: CodeEditorProps) {
                   "overflow-wrap": "anywhere",
                 }}
               >
-                {tokenStream()}
+                {parserOutput()}
               </pre>
             </section>
           </div>
