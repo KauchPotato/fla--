@@ -1,8 +1,9 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
 import { parse } from "../engine/compiler/parser";
-import type { ParseResult } from "../engine/compiler/parser";
-import type { Declaration, Group, Loc, Setting, Transition } from "../engine/compiler/ast";
+import { analyze } from "../engine/compiler/analyzer";
+import type { Diagnostic } from "../engine/compiler/parser";
+import type { SemanticDiagnostic } from "../engine/compiler/analyzer";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
@@ -10,51 +11,14 @@ import type { TestCase } from "./TestModal";
 import type { MarkerTestResult } from "../engine/marker";
 import { ComplexityPanel } from "./ComplexityPanel";
 
-function formatLoc(loc: Loc): string {
-  return `[${loc.from},${loc.to}) L${loc.line}`;
-}
+type AnyDiagnostic = Diagnostic | SemanticDiagnostic;
 
-function formatGroup(group: Group): string {
-  return group.kind === "tuple"
-    ? `{${group.elements.map((e) => e.text).join(",")}}`
-    : group.text;
-}
-
-function formatSetting(setting: Setting): string {
-  return `${setting.kind}(${setting.args.map((a) => a.text).join(",")}) ${formatLoc(setting.loc)}`;
-}
-
-function formatDeclaration(declaration: Declaration): string {
-  switch (declaration.kind) {
-    case "alphabet":
-      return `alphabet(${declaration.symbols.map((s) => s.text).join(",")}) ${formatLoc(declaration.loc)}`;
-    case "blank":
-      return `blank(${declaration.args.map((a) => a.text).join(",")}) ${formatLoc(declaration.loc)}`;
-    case "states":
-      return `states(${declaration.names.map((n) => n.name).join(",")}) ${formatLoc(declaration.loc)}`;
-    case "marker":
-      return `marker:${declaration.role}(${declaration.args.map((n) => n.name).join(",")}) ${formatLoc(declaration.loc)}`;
-  }
-}
-
-function formatTransition(transition: Transition): string {
-  const { from, read, to, write, move } = transition;
-  return `${from.name} ${formatGroup(read)} -> ${to.name} ${formatGroup(write)} ${formatGroup(move)} ${formatLoc(transition.loc)}`;
-}
-
-function formatParseResult({ program, diagnostics }: ParseResult): string {
-  const lines: string[] = [];
-  lines.push(`settings (${program.settings.length})`);
-  for (const setting of program.settings) lines.push(`  ${formatSetting(setting)}`);
-  lines.push(`declarations (${program.declarations.length})`);
-  for (const declaration of program.declarations) lines.push(`  ${formatDeclaration(declaration)}`);
-  lines.push(`transitions (${program.transitions.length})`);
-  for (const transition of program.transitions) lines.push(`  ${formatTransition(transition)}`);
-  lines.push(`diagnostics (${diagnostics.length})`);
-  for (const diagnostic of diagnostics) {
-    lines.push(`  L${diagnostic.line}|${diagnostic.phase}|${diagnostic.message}`);
-  }
-  return lines.join("\n");
+function compileAndCollectDiagnostics(src: string): AnyDiagnostic[] {
+  const parseResult = parse(src);
+  const { diagnostics: semanticDiags } = analyze(parseResult.program);
+  const all: AnyDiagnostic[] = [...parseResult.diagnostics, ...semanticDiags];
+  all.sort((a, b) => a.line - b.line || a.from - b.from);
+  return all;
 }
 
 export interface CodeEditorProps {
@@ -72,7 +36,7 @@ export default function CodeEditor(props: CodeEditorProps) {
   const [mode, setMode] = createSignal<
     "code" | "transitions" | "tests" | "complexity"
   >("code");
-  const parserOutput = createMemo(() => formatParseResult(parse(source())));
+  const diagnostics = createMemo(() => compileAndCollectDiagnostics(source()));
 
   createEffect(() => {
     source();
@@ -216,7 +180,7 @@ export default function CodeEditor(props: CodeEditorProps) {
               <Parser value={source()} onChange={handleInput} />
             </div>
             <section
-              aria-label="Parser output"
+              aria-label="Compiler errors"
               class="flex flex-col min-h-0 shrink-0 m-2"
               style={{
                 height: "30%",
@@ -235,24 +199,63 @@ export default function CodeEditor(props: CodeEditorProps) {
                   "background-color": "var(--surface)",
                 }}
               >
-                PARSER OUTPUT
+                ERRORS ({diagnostics().length})
               </h3>
-              <pre
-                tabIndex={0}
-                aria-label="Parser AST and diagnostics"
+              <div
                 class="flex-1 min-h-0 overflow-auto"
                 style={{
-                  margin: 0,
-                  padding: "8px",
                   "font-family": "JetBrains Mono, Consolas, monospace",
-                  "font-size": "12px",
-                  "line-height": "1.6",
-                  "white-space": "pre-wrap",
-                  "overflow-wrap": "anywhere",
+                  "font-size": "11px",
+                  "line-height": "1.4",
                 }}
               >
-                {parserOutput()}
-              </pre>
+                {diagnostics().length === 0 ? (
+                  <div
+                    style={{
+                      color: "var(--text-muted, #888)",
+                      "font-style": "italic",
+                      padding: "4px 8px",
+                    }}
+                  >
+                    No errors
+                  </div>
+                ) : (
+                  diagnostics().map((diag) => (
+                    <div
+                      style={{
+                        display: "flex",
+                        "align-items": "baseline",
+                        padding: "2px 8px",
+                        "gap": "8px",
+                        "border-bottom": "1px solid var(--ink)",
+                      }}
+                    >
+                      <span
+                        style={{
+                          color: "var(--danger-red, #c33)",
+                          "font-weight": "bold",
+                          "font-size": "12px",
+                          "min-width": "14px",
+                        }}
+                      >
+                        ✕
+                      </span>
+                      <span style={{ color: "var(--text)", flex: 1 }}>
+                        {diag.message}
+                      </span>
+                      <span
+                        style={{
+                          color: "var(--text-muted, #888)",
+                          "font-size": "10px",
+                          "white-space": "nowrap",
+                        }}
+                      >
+                        Ln {diag.line} · {diag.phase}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </section>
           </div>
 
