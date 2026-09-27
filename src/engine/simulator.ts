@@ -237,23 +237,48 @@ export interface TreeNode {
 export function buildComputationTree(
   machine: TuringMachine,
   input: string,
-  maxDepth = 50
+  maxDepth = 50,
+  maxNodes = 500
 ): TreeNode {
   const root: TreeNode = {
     config: initialConfiguration(machine, input),
     children: [],
   };
 
+  let nodeCount = 1;
+
   function expand(node: TreeNode, depth: number) {
-    if (depth >= maxDepth || node.config.halted) return;
+    if (depth >= maxDepth || node.config.halted || nodeCount >= maxNodes) return;
     const nexts = stepAll(machine, node.config);
     for (const n of nexts) {
+      if (nodeCount >= maxNodes) break;
       const child: TreeNode = { config: n, children: [] };
       node.children.push(child);
+      nodeCount++;
       expand(child, depth + 1);
     }
   }
 
   expand(root, 0);
   return root;
+}
+
+/** Returns true if any branch of the computation tree accepts (existential acceptance). */
+export function isAccepted(tree: TreeNode): boolean {
+  if (tree.config.accepted) return true;
+  return tree.children.some(isAccepted);
+}
+
+/** Flattens a computation tree into a linear array via breadth-first traversal. */
+export function bfsFlatten(tree: TreeNode): Configuration[] {
+  const result: Configuration[] = [];
+  const queue: TreeNode[] = [tree];
+  while (queue.length > 0) {
+    const node = queue.shift()!;
+    result.push(node.config);
+    for (const child of node.children) {
+      queue.push(child);
+    }
+  }
+  return result;
 }

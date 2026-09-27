@@ -1,7 +1,8 @@
 import { createSignal, onCleanup, onMount, createEffect, untrack } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
-import { initialConfiguration, step, run } from "../engine/simulator";
+import { initialConfiguration, step, run, buildComputationTree, isAccepted, bfsFlatten, computeComplexity, type TreeNode } from "../engine/simulator";
+import { isNondeterministicVariant } from "../engine/tmUtils";
 import { runTests } from "../engine/marker";
 import type { MarkerTestResult } from "../engine/marker";
 import {
@@ -140,6 +141,10 @@ export default function Editor() {
   let playIndex = 0;
   let stepPhase: "arrow" | "state" = "arrow";
 
+  // NTM tree state
+  let ntmTree: TreeNode | null = null;
+  let ntmStepIndex = 0;
+
   // Auto-load palindrome example when switching to multi-tape variant
   createEffect(() => {
     const v = machine.variant;
@@ -154,6 +159,14 @@ export default function Editor() {
         }
       }
     });
+  });
+
+  // Invalidate NTM tree cache when input or variant changes
+  createEffect(() => {
+    const _i = input();
+    const _v = machine.variant;
+    ntmTree = null;
+    ntmStepIndex = 0;
   });
 
   function restorePendingSave(): boolean {
@@ -291,6 +304,8 @@ export default function Editor() {
     setConfig(undefined);
     setComplexity(null);
     stepPhase = "arrow";
+    ntmTree = null;
+    ntmStepIndex = 0;
   }
 
   function handleRunAllTests() {
@@ -545,6 +560,31 @@ export default function Editor() {
   function handleStep() {
     stopPlaying();
     const engineMachine = toEngineMachine();
+
+    if (isNondeterministicVariant(machine.variant)) {
+      if (!ntmTree) {
+        ntmTree = buildComputationTree(engineMachine, input(), 20, 200);
+        playConfigs = bfsFlatten(ntmTree);
+        ntmStepIndex = 0;
+      }
+      if (ntmStepIndex < playConfigs.length) {
+        const cfg = playConfigs[ntmStepIndex];
+        const prev = ntmStepIndex > 0 ? playConfigs[ntmStepIndex - 1] : undefined;
+        if (stepPhase === "arrow") {
+          setActiveStateId(undefined);
+          setActiveTransitionId(transitionBetween(prev, cfg));
+          setConfig(cfg);
+          stepPhase = "state";
+        } else {
+          setActiveTransitionId(undefined);
+          setActiveStateId(cfg.stateId);
+          stepPhase = "arrow";
+          ntmStepIndex++;
+        }
+      }
+      return;
+    }
+
     const current = config() ?? initialConfiguration(engineMachine, input());
 
     if (stepPhase === "arrow") {
@@ -610,6 +650,32 @@ export default function Editor() {
     }
 
     const engineMachine = toEngineMachine();
+
+    // Nondeterministic mode: build computation tree and animate through BFS order
+    if (isNondeterministicVariant(machine.variant)) {
+      ntmTree = buildComputationTree(engineMachine, input(), 20, 200);
+      const configs = bfsFlatten(ntmTree);
+      const accepted = isAccepted(ntmTree);
+
+      // Compute complexity from the flattened configs
+      const complexity = computeComplexity(configs);
+      setComplexity(complexity);
+
+      if (configs.length <= 1) {
+        setConfig(configs[0]);
+        setActiveStateId(configs[0].stateId);
+        return;
+      }
+
+      playConfigs = configs;
+      playIndex = 0;
+      ntmStepIndex = 0;
+      stepPhase = "arrow";
+      setPlaying(true);
+      tick();
+      return;
+    }
+
     const result = run(engineMachine, input());
     setComplexity(result.complexity);
     setComplexity(result.complexity);
@@ -816,6 +882,8 @@ export default function Editor() {
             testResults={markerResults()}
             hasResults={testResults() !== undefined}
             singleInput={input()}
+            onSelectConfig={(cfg) => setConfig(cfg)}
+            highlightedConfig={config()}
           />
         </div>
       </div>

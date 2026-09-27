@@ -569,6 +569,7 @@ export default function Toolbar(props: ToolbarProps) {
             <option value="multi-step">MULTI STEP</option>
             <option value="multi-tape-multi-step">MULTI TAPE+STEP</option>
             <option value="computational">COMPUTATIONAL</option>
+            <option value="nondeterministic">NON-DETERMINISTIC</option>
           </select>
         </div>
 

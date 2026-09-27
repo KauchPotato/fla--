@@ -5,7 +5,8 @@ export type Variant =
   | "multi-tape"
   | "multi-step"
   | "multi-tape-multi-step"
-  | "computational";
+  | "computational"
+  | "nondeterministic";
 
 export interface State {
   id: string;
