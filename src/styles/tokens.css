@@ -1,3 +1,5 @@
+@import "./codeStyles.css";
+
 :root {
   /* Reds */
   --primary-red: #c84630;
@@ -55,15 +57,6 @@
   --input-bg: #fff;
   --brand-bg: rgb(223 155 34 / 70%);
   --filter-light: #f5e8c9;
-  --code-gutter-bg: #836150;
-  --code-gutter-text: #d9c8b8;
-  --code-active-gutter-bg: #2a211d;
-  --code-active-gutter-text: #d9b8a5;
-  --code-active-line: rgba(38, 32, 29, 0.4);
-  --code-selection: #7a5540;
-  --code-caret: #f4a261;
-  --code-bracket-bg: #4a3429;
-  --code-bracket-border: #a66a4c;
 }
 
 /* RGB555 channels expanded with round(channel * 255 / 31). */
@@ -98,13 +91,4 @@
   --input-bg: #210819;
   --brand-bg: var(--accent-yellow);
   --filter-light: #f7e6ef;
-  --code-gutter-bg: #311029;
-  --code-gutter-text: #d6b5c5;
-  --code-active-gutter-bg: #421931;
-  --code-active-gutter-text: var(--text);
-  --code-active-line: rgb(66 25 49 / 40%);
-  --code-selection: #522142;
-  --code-caret: #d6a542;
-  --code-bracket-bg: #421931;
-  --code-bracket-border: #944219;
 }

@@ -1,5 +1,6 @@
 export type TokenKind =
   | "Word"
+  | "FunctionName"
   | "LeftParen"
   | "RightParen"
   | "LeftBrace"
@@ -8,6 +9,8 @@ export type TokenKind =
   | "Arrow"
   | "Semicolon"
   | "Comment"
+  | "BlockComment"
+  | "CommentDelimiter"
   | "EOF";
 
 export interface Token {

@@ -1,7 +1,7 @@
 import "./tmParser.css";
-import turingParser from "../engine/parser";
+import { lexerHighlighting } from "../engine/compiler/lexerHighlighting";
 
-import { createEffect, createSignal, onMount, onCleanup } from "solid-js";
+import { createEffect, onMount, onCleanup } from "solid-js";
 import { indentWithTab } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import {
@@ -43,8 +43,6 @@ export const Parser = (props: ParserProps) => {
   let editorElement!: HTMLElement;
   let editorView: EditorView;
 
-  const [error, setError] = createSignal("");
-
   onMount(() => {
     const editorTheme = EditorView.theme({
       "&": {
@@ -53,7 +51,7 @@ export const Parser = (props: ParserProps) => {
         border: "none",
         overflow: "hidden",
         backgroundColor: "var(--bg)",
-        color: "white",
+        color: "var(--code-word)",
       },
 
       ".cm-scroller": {
@@ -101,6 +99,7 @@ export const Parser = (props: ParserProps) => {
         doc: props.value,
         extensions: [
           editorTheme,
+          lexerHighlighting,
 
           lineNumbers(),
           foldGutter(),
@@ -172,25 +171,12 @@ export const Parser = (props: ParserProps) => {
     editorView?.destroy();
   });
 
-  const parse = () => {
-    setError("");
-
-    const source = editorView.state.doc.toString();
-    const result = turingParser(source);
-
-    console.log(result);
-  };
-
   return (
     <main
       class="parser h-full flex flex-col"
-      style={{ "background-color": "var(--bg)" }}
+      style={{ "background-color": "var(--bg)", "min-height": "0" }}
     >
       <section ref={editorElement} class="codeEditor flex-1 min-h-0" />
-
-      <button style={{ "font-family": "var(--font-retro)" }} onClick={parse}>Parse</button>
-
-      {error() && <p>{error()}</p>}
     </main>
   );
 };
