@@ -85,6 +85,7 @@ export default function Editor() {
   const [paused, setPaused] = createSignal(false);
   const [dynamicMode, setDynamicMode] = createSignal(false);
   const [diagramHeight, setDiagramHeight] = createSignal(300);
+  const [diagramResetKey, setDiagramResetKey] = createSignal(0);
   let diagramStartY = 0;
   let diagramStartHeight = 300;
 
@@ -140,15 +141,11 @@ export default function Editor() {
   let playIndex = 0;
   let stepPhase: "arrow" | "state" = "arrow";
 
-  // Auto-load palindrome example when switching to multi-tape variant
+  // Load the computational starter for its dedicated machine variant.
   createEffect(() => {
     const v = machine.variant;
     untrack(() => {
-      if (v === "multi-tape" || v === "multi-tape-multi-step") {
-        if (examples["multitape-copy"]) {
-          deserializeMachine(examples["multitape-copy"]);
-        }
-      } else if (v === "computational") {
+      if (v === "computational") {
         if (examples["computational-increment"]) {
           deserializeMachine(examples["computational-increment"]);
         }
@@ -286,6 +283,7 @@ export default function Editor() {
 
   function handleReset() {
     stopPlaying();
+    setDiagramResetKey((key) => key + 1);
     setActiveStateId(undefined);
     setActiveTransitionId(undefined);
     setConfig(undefined);
@@ -494,21 +492,13 @@ export default function Editor() {
           return;
         }
         const interval = 1000 / speed();
-        if (stepPhase === "arrow") {
-          const cur = origPlayConfigs[playIndex];
-          setActiveStateId(undefined);
-          setActiveTransitionId(
-            transitionBetween(origPlayConfigs[playIndex - 1], cur),
-          );
-          setConfig(cur);
-          stepPhase = "state";
-        } else {
-          const cur = origPlayConfigs[playIndex];
-          setActiveTransitionId(undefined);
-          setActiveStateId(cur.stateId);
-          stepPhase = "arrow";
-          playIndex++;
-        }
+        const cur = origPlayConfigs[playIndex];
+        setConfig(cur);
+        setActiveStateId(cur.stateId);
+        setActiveTransitionId(
+          transitionBetween(origPlayConfigs[playIndex - 1], cur),
+        );
+        playIndex++;
         playHandle = window.setTimeout(runAnim, interval);
       };
       runAnim();
@@ -545,25 +535,27 @@ export default function Editor() {
   function handleStep() {
     stopPlaying();
     const engineMachine = toEngineMachine();
-    const current = config() ?? initialConfiguration(engineMachine, input());
-
-    if (stepPhase === "arrow") {
-      const next = step(engineMachine, current);
-      if (next) {
-        const transId = transitionBetween(current, next);
-        setActiveStateId(undefined);
-        setActiveTransitionId(transId);
-        setConfig(next);
-        stepPhase = "state";
-      } else {
-        setActiveTransitionId(undefined);
-        setConfig({ ...current, halted: true });
-      }
-    } else {
+    const configured = config();
+    if (!configured) {
+      const initial = initialConfiguration(engineMachine, input());
+      setConfig(initial);
+      setActiveStateId(initial.stateId);
       setActiveTransitionId(undefined);
-      setActiveStateId(current.stateId);
       stepPhase = "arrow";
+      return;
     }
+
+    const next = step(engineMachine, configured);
+    if (next) {
+      setConfig(next);
+      setActiveStateId(next.stateId);
+      setActiveTransitionId(transitionBetween(configured, next));
+    } else {
+      setConfig({ ...configured, halted: true });
+      setActiveStateId(configured.stateId);
+      setActiveTransitionId(undefined);
+    }
+    stepPhase = "arrow";
   }
 
   function tick() {
@@ -574,19 +566,11 @@ export default function Editor() {
     }
     const interval = 1000 / speed();
 
-    if (stepPhase === "arrow") {
-      const cur = playConfigs[playIndex];
-      setActiveStateId(undefined);
-      setActiveTransitionId(transitionBetween(playConfigs[playIndex - 1], cur));
-      setConfig(cur);
-      stepPhase = "state";
-    } else {
-      const cur = playConfigs[playIndex];
-      setActiveTransitionId(undefined);
-      setActiveStateId(cur.stateId);
-      stepPhase = "arrow";
-      playIndex++;
-    }
+    const cur = playConfigs[playIndex];
+    setConfig(cur);
+    setActiveStateId(cur.stateId);
+    setActiveTransitionId(transitionBetween(playConfigs[playIndex - 1], cur));
+    playIndex++;
     playHandle = window.setTimeout(tick, interval);
   }
 
@@ -773,6 +757,7 @@ export default function Editor() {
               currentStateId={activeStateId()}
               activeTransitionId={activeTransitionId()}
               dynamicMode={dynamicMode()}
+              resetKey={diagramResetKey()}
               testResults={computeTestLeds()}
             />
           </div>

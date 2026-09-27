@@ -23,8 +23,10 @@ export interface State {
 export interface Transition {
   id: string;
   curr_state: string;
+  fromPort?: number;
   input: string[]; // one read symbol per tape
   next_state: string;
+  toPort?: number;
   output: string[]; // one write symbol per tape
   direction: string[]; // one move sequence per tape, e.g. "R", "RR", "S"
 }

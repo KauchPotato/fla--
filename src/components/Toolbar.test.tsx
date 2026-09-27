@@ -401,6 +401,21 @@ describe("Toolbar Component", () => {
 
   // --- PNG export ---
 
+  it("resets simulation and offers all three PNG export choices", () => {
+    const onReset = vi.fn();
+    render(() => <Toolbar {...makeProps({ onReset })} />, container);
+    const pngBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.trim() === "PNG",
+    );
+    pngBtn!.click();
+
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(container.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(container.textContent).toContain("DIAGRAM ONLY");
+    expect(container.textContent).toContain("INSTRUCTION TABLE ONLY");
+    expect(container.textContent).toContain("BOTH TOGETHER");
+  });
+
   it("PNG button triggers canvas export and download", () => {
     const origCreate = document.createElement.bind(document);
     const origQuery = document.querySelector.bind(document);
@@ -446,6 +461,10 @@ describe("Toolbar Component", () => {
       b.textContent?.trim() === "PNG",
     );
     pngBtn!.click();
+    const diagramOption = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.trim() === "DIAGRAM ONLY",
+    );
+    diagramOption!.click();
 
     expect(mockExportToDataURL).toHaveBeenCalledWith("image/png");
     expect(clickSpy).toHaveBeenCalled();
@@ -460,7 +479,11 @@ describe("Toolbar Component", () => {
     const pngBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.trim() === "PNG",
     );
-    expect(() => pngBtn!.click()).not.toThrow();
+    pngBtn!.click();
+    const tableOption = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.trim() === "INSTRUCTION TABLE ONLY",
+    );
+    expect(() => tableOption!.click()).not.toThrow();
 
     vi.restoreAllMocks();
   });

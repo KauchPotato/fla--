@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal } from "solid-js";
 import type { Configuration } from "../engine/types";
 import { machine } from "../store/machineStore";
 import { isComputationalVariant } from "../engine/tmUtils";
@@ -6,6 +6,7 @@ import { validateComputational } from "../engine/computational";
 
 const MIN_HEIGHT = 90;
 const MAX_HEIGHT = 400;
+const TAPE_ROW_HEIGHT = 88;
 
 type TapeVisualizerProps = {
   config?: Configuration;
@@ -47,6 +48,17 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
   const tapes = () => props.config?.tapes ?? [];
   const multiTape = () => tapes().length > 1;
   const computational = () => isComputationalVariant(machine.variant);
+  let lastAutoTapeCount = -1;
+
+  createEffect(() => {
+    const count = tapes().length;
+    if (count === lastAutoTapeCount) return;
+    lastAutoTapeCount = count;
+    const targetHeight = count === 0
+      ? MIN_HEIGHT
+      : Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, count * TAPE_ROW_HEIGHT));
+    setHeight(targetHeight);
+  });
 
   const validationErrors = () => {
     if (!computational()) return [];

@@ -136,7 +136,7 @@ export default function TestPanel(props: TestPanelProps) {
           onClick={props.onRunTests}
           disabled={parsedCases().length === 0}
         >
-          RUN TESTS
+          RUN TESTS ({parsedCases().length})
         </button>
 
         <Show when={props.testResults && props.testResults.length > 0}>

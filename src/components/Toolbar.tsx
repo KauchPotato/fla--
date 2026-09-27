@@ -65,6 +65,12 @@ const inputStyle: Record<string, string> = {
 export default function Toolbar(props: ToolbarProps) {
   const [editingName, setEditingName] = createSignal(false);
   const [nameInput, setNameInput] = createSignal(props.filename || "Untitled");
+  const [pngDialogOpen, setPngDialogOpen] = createSignal(false);
+
+  const handlePNGButton = () => {
+    props.onReset();
+    setPngDialogOpen(true);
+  };
 
   const handleSaveJSON = () => {
     const data = {
@@ -86,7 +92,8 @@ export default function Toolbar(props: ToolbarProps) {
     URL.revokeObjectURL(url);
   };
 
-  const handleExportPNG = () => {
+  const handleExportPNG = (selection: "diagram" | "table" | "both") => {
+    setPngDialogOpen(false);
     const srcCanvas = document.querySelector(
       ".diagram-container canvas",
     ) as HTMLCanvasElement;
@@ -129,7 +136,7 @@ export default function Toolbar(props: ToolbarProps) {
     const rightCount = useTwoCols ? numTrans - leftCount : 0;
     const maxRows = Math.max(leftCount, rightCount);
 
-    const tableTop = diagramH + 30;
+    const tableTop = selection === "table" ? 30 : diagramH + 30;
     const rowH = 30;
     const cellPadX = 14;
     const tablePadX = 30;
@@ -146,8 +153,12 @@ export default function Toolbar(props: ToolbarProps) {
     const tableW = useTwoCols ? twoColTableW : singleTableW;
     const tableH = tablePadTop + titleH + maxRows * rowH + tablePadTop;
 
-    const canvasW = Math.max(diagramW, tableW + tablePadX * 2);
-    const canvasH = tableTop + tableH + 30;
+    const canvasW = selection === "diagram"
+      ? diagramW
+      : selection === "table"
+        ? tableW + tablePadX * 2
+        : Math.max(diagramW, tableW + tablePadX * 2);
+    const canvasH = selection === "diagram" ? diagramH : tableTop + tableH + 30;
 
     // --- Create export canvas ---
     const tmp = document.createElement("canvas");
@@ -161,13 +172,16 @@ export default function Toolbar(props: ToolbarProps) {
     ctx.fillRect(0, 0, canvasW, canvasH);
 
     // --- Draw diagram portion ---
-    const offsetX = (canvasW - diagramW) / 2;
-    const offsetY = (diagramH - cssH) / 2;
-    ctx.drawImage(srcCanvas, offsetX, offsetY, cssW, cssH);
+    if (selection !== "table") {
+      const offsetX = (canvasW - diagramW) / 2;
+      const offsetY = (diagramH - cssH) / 2;
+      ctx.drawImage(srcCanvas, offsetX, offsetY, cssW, cssH);
+    }
 
-    // --- Draw transition table ---
-    const tableX = (canvasW - tableW) / 2;
-    const tableY = tableTop;
+    if (selection !== "diagram") {
+      // --- Draw transition table ---
+      const tableX = (canvasW - tableW) / 2;
+      const tableY = tableTop;
 
     // Table title
     ctx.fillStyle = "#1a1a1a";
@@ -295,25 +309,26 @@ export default function Toolbar(props: ToolbarProps) {
       }
     }
 
-    // --- Download ---
+    }
+
     const link = document.createElement("a");
-    link.download = "turing-machine.png";
+    link.download = `turing-machine-${selection}.png`;
     link.href = tmp.toDataURL("image/png");
     link.click();
   };
 
   return (
     <div
-      class="flex items-center gap-3 flex-wrap"
+      class="toolbar-panel flex items-center gap-3 flex-wrap"
       style={{
         "background-color": "var(--primary-red)",
-        "border-bottom": "7px solid var(--ink)",
-        "border-right": "7px solid var(--ink)",
+        "border-bottom": "4px solid var(--ink)",
+        "border-right": "4px solid var(--ink)",
         "font-family": "var(--font-retro)",
         "font-size": "0.8rem",
-        "box-shadow": "0px 14px 0 var(--shadow)",
+        "box-shadow": "0 5px 0 var(--shadow)",
         "z-index": 10,
-        padding: "0.5rem",
+        padding: "8px",
       }}
     >
       <Show when={props.onBack}>
@@ -401,6 +416,7 @@ export default function Toolbar(props: ToolbarProps) {
         </button>
 
         <div
+          class="toolbar-control-group"
           style={{
             background: "var(--surface-light)",
             border: "4px solid var(--ink)",
@@ -617,6 +633,7 @@ export default function Toolbar(props: ToolbarProps) {
       <ComplexityDisplay complexity={props.complexity} />
       <div class="flex items-center gap-2 ml-auto">
         <div
+          class="toolbar-control-group"
           style={{
             background: "var(--surface-light)",
             border: "4px solid var(--ink)",
@@ -654,7 +671,7 @@ export default function Toolbar(props: ToolbarProps) {
           </button>
           <button
             style={{ ...btnBaseNoShadow, "background-color": "var(--primary-green)", border: "3px solid var(--ink)" }}
-            onClick={handleExportPNG}
+            onClick={handlePNGButton}
           >
             PNG
           </button>
@@ -663,6 +680,56 @@ export default function Toolbar(props: ToolbarProps) {
       <div class="ml-auto">
         <ThemeToggle />
       </div>
+
+      <Show when={pngDialogOpen()}>
+        <div
+          class="toolbar-export-dialog"
+          onClick={() => setPngDialogOpen(false)}
+          style={{
+            position: "fixed",
+            inset: "0",
+            "z-index": 1200,
+            display: "flex",
+            "align-items": "center",
+            "justify-content": "center",
+            background: "rgba(0,0,0,0.45)",
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose PNG export contents"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              padding: "18px",
+              display: "flex",
+              "flex-direction": "column",
+              gap: "10px",
+              "min-width": "260px",
+              background: "var(--surface)",
+              border: "4px solid var(--ink)",
+              "box-shadow": "8px 8px 0 var(--shadow)",
+              "font-family": "var(--font-retro)",
+            }}
+          >
+            <strong style={{ color: "var(--text)", "font-size": "12px" }}>
+              SAVE PNG
+            </strong>
+            <button style={{ ...btnBase, "background-color": "var(--primary-blue)" }} onClick={() => handleExportPNG("diagram")}>
+              DIAGRAM ONLY
+            </button>
+            <button style={{ ...btnBase, "background-color": "var(--accent-yellow)" }} onClick={() => handleExportPNG("table")}>
+              INSTRUCTION TABLE ONLY
+            </button>
+            <button style={{ ...btnBase, "background-color": "var(--primary-green)" }} onClick={() => handleExportPNG("both")}>
+              BOTH TOGETHER
+            </button>
+            <button style={{ ...btnBase, color: "var(--text)", "background-color": "var(--frame-bg)" }} onClick={() => setPngDialogOpen(false)}>
+              CANCEL
+            </button>
+          </div>
+        </div>
+      </Show>
     </div>
   );
 }

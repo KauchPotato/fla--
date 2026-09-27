@@ -15,6 +15,7 @@ import {
   crosshairCursor,
   lineNumbers,
   highlightActiveLineGutter,
+  placeholder,
 } from "@codemirror/view";
 import {
   defaultHighlightStyle,
@@ -42,6 +43,7 @@ type ParserProps = {
 export const Parser = (props: ParserProps) => {
   let editorElement!: HTMLElement;
   let editorView: EditorView;
+  let syncingFromProps = false;
 
   const [error, setError] = createSignal("");
 
@@ -64,6 +66,12 @@ export const Parser = (props: ParserProps) => {
       ".cm-content": {
         padding: "8px",
         caretColor: "var(--code-caret)",
+      },
+
+      ".cm-placeholder": {
+        color: "var(--code-gutter-text)",
+        opacity: "0.75",
+        whiteSpace: "pre-wrap",
       },
 
       ".cm-gutters": {
@@ -101,6 +109,9 @@ export const Parser = (props: ParserProps) => {
         doc: props.value,
         extensions: [
           editorTheme,
+          placeholder(
+            "setAlpha(0,1);\nmakeStates(q0,q1); makeInit(q0); makeAccept(q1);\nmakeTransitions(q0/1->q1/1/R);",
+          ),
 
           lineNumbers(),
           foldGutter(),
@@ -132,7 +143,7 @@ export const Parser = (props: ParserProps) => {
           ]),
 
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
+            if (update.docChanged && !syncingFromProps) {
               const value = update.state.doc.toString();
               props.onChange(value);
             }
@@ -158,13 +169,18 @@ export const Parser = (props: ParserProps) => {
     const currentValue = editorView.state.doc.toString();
 
     if (value !== currentValue) {
-      editorView.dispatch({
-        changes: {
-          from: 0,
-          to: currentValue.length,
-          insert: value,
-        },
-      });
+      syncingFromProps = true;
+      try {
+        editorView.dispatch({
+          changes: {
+            from: 0,
+            to: currentValue.length,
+            insert: value,
+          },
+        });
+      } finally {
+        syncingFromProps = false;
+      }
     }
   });
 

@@ -80,8 +80,10 @@ export function normalizeTransition(
   return {
     id: t.id ?? "",
     curr_state: t.curr_state ?? "",
+    fromPort: t.fromPort,
     input,
     next_state: t.next_state ?? "",
+    toPort: t.toPort,
     output,
     direction,
   };

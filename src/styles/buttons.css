@@ -90,3 +90,37 @@
   outline: 3px solid var(--text);
   outline-offset: 3px;
 }
+
+.toolbar-panel {
+  min-height: 66px;
+  align-content: center;
+}
+
+.toolbar-panel > button,
+.toolbar-panel > div:not(.toolbar-export-dialog) button,
+.toolbar-panel > div:not(.toolbar-export-dialog) select,
+.toolbar-panel > div:not(.toolbar-export-dialog) input:not([type="range"]) {
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 10px !important;
+  border-width: 3px !important;
+  box-shadow: 0 2px 0 var(--shadow) !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+}
+
+.toolbar-panel > div:not(.toolbar-export-dialog) input[type="number"] {
+  padding: 0 4px !important;
+}
+
+.toolbar-control-group {
+  box-sizing: border-box !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  padding: 3px !important;
+  border-width: 3px !important;
+  box-shadow: none !important;
+  align-items: center !important;
+}

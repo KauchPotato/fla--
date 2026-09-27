@@ -31,4 +31,31 @@ describe("TapeVisualizer Component", () => {
     expect(container.textContent).toContain("1");
     expect(container.textContent).toContain("0");
   });
+
+  it("expands the visible tape area for multiple tapes", () => {
+    render(
+      () => (
+        <TapeVisualizer
+          config={{
+            tapes: [
+              { content: ["1"], headIndex: 0 },
+              { content: ["0"], headIndex: 0 },
+            ],
+            step: 0,
+            halted: false,
+            accepted: false,
+            stateId: "q0",
+          }}
+        />
+      ),
+      container
+    );
+
+    const tapeViewport = Array.from(container.querySelectorAll("div")).find(
+      (element) => element.style.height === "176px",
+    );
+    expect(tapeViewport).toBeTruthy();
+    expect(container.textContent).toContain("TAPE 1");
+    expect(container.textContent).toContain("TAPE 2");
+  });
 });
