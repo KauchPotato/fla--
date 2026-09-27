@@ -1,9 +1,11 @@
 import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
-import { machine, addState, updateState, removeState, addTransition, updateTransition, removeTransition, generateId } from "../store/machineStore";
+import { machine, addState, updateState, removeState, addTransition, updateTransition, removeTransition, generateId, currentUserId } from "../store/machineStore";
 import type { State, Transition } from "../engine/types";
 import { BLANK } from "../engine/types";
 import { formatTransitionLabel } from "../engine/tmUtils";
 import TransitionForm, { TransitionFormData } from "./TransitionForm";
+import type { CollabSession, CollaboratorCursor } from "../collab/collabSession";
+import { assignColor } from "../collab/colors";
 
 
 const STATE_RADIUS = 30;
@@ -102,6 +104,7 @@ export default function DiagramView(props: {
   activeTransitionId?: string;
   dynamicMode?: boolean;
   testResults?: Map<string, { greenCount: number; redCount: number; blueCount: number; orangeCount: number }>;
+  collabSession?: CollabSession | null;
 }) {
   let canvas: HTMLCanvasElement | undefined;
   let container: HTMLDivElement | undefined;
@@ -136,6 +139,19 @@ export default function DiagramView(props: {
   }
 
   const [showGrid, setShowGrid] = createSignal(false);
+  const [collaboratorCursors, setCollaboratorCursors] = createSignal<CollaboratorCursor[]>([]);
+
+  // Subscribe to awareness changes for cursor updates
+  createEffect(() => {
+    const session = props.collabSession;
+    if (!session) return;
+    
+    const unsubscribe = session.onCursorChange(() => {
+      setCollaboratorCursors(session.getOtherCursors());
+    });
+    
+    onCleanup(unsubscribe);
+  });
 
   const [contextMenu, setContextMenu] = createSignal<{
     x: number;
@@ -355,6 +371,12 @@ export default function DiagramView(props: {
   const handlePointerMove = (e: PointerEvent) => {
     const screen = getCanvasCoords(e);
     const { x, y } = screenToWorld(screen.x, screen.y);
+    
+    // Broadcast cursor position to collaborators
+    if (props.collabSession) {
+      props.collabSession.setCursorPosition(x, y);
+    }
+    
     if (dist(screen.x, screen.y, pointerStartX, pointerStartY) > 5) {
       pointerMoved = true;
       if (longPressTimer) {
@@ -605,8 +627,21 @@ export default function DiagramView(props: {
       
       // Check if any transition in this group is active
       const hasActive = transitions.some((t) => t.id === props.activeTransitionId);
-      ctx.strokeStyle = hasActive ? "#e67700" : "#333";
-      ctx.fillStyle = hasActive ? "#e67700" : "#333";
+      
+      // Determine color: active > creator > default
+      let transColor: string;
+      if (hasActive) {
+        transColor = "#e67700";
+      } else if (props.collabSession) {
+        // Use the first transition's creator color if available
+        const creatorId = transitions.find((t) => t.createdBy)?.createdBy;
+        transColor = creatorId ? assignColor(creatorId) : "#333";
+      } else {
+        transColor = "#333";
+      }
+      
+      ctx.strokeStyle = transColor;
+      ctx.fillStyle = transColor;
       ctx.lineWidth = hasActive ? 3.5 : 2;
 
       if (from.id === to.id) {
@@ -659,7 +694,15 @@ export default function DiagramView(props: {
 
     // Draw states
     for (const state of store.states) {
-      ctx.strokeStyle = state.isAccept ? "#2a9d2a" : state.isReject ? "#d32f2f" : state.isHalt ? "#2979ff" : "#333";
+      // Determine stroke color: creator color takes priority if collab is active
+      let strokeColor: string;
+      if (state.createdBy && props.collabSession) {
+        strokeColor = assignColor(state.createdBy);
+      } else {
+        strokeColor = state.isAccept ? "#2a9d2a" : state.isReject ? "#d32f2f" : state.isHalt ? "#2979ff" : "#333";
+      }
+      
+      ctx.strokeStyle = strokeColor;
       ctx.fillStyle = "#fff";
       ctx.lineWidth = 2;
 
@@ -765,6 +808,43 @@ export default function DiagramView(props: {
         ctx.stroke();
         ctx.setLineDash([]);
       }
+    }
+
+    // Draw collaborator cursors as plus signs
+    const cursors = collaboratorCursors();
+    for (const cursor of cursors) {
+      const size = 12;
+      ctx.save();
+      ctx.strokeStyle = cursor.color;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      
+      // Draw plus sign
+      ctx.beginPath();
+      ctx.moveTo(cursor.x - size, cursor.y);
+      ctx.lineTo(cursor.x + size, cursor.y);
+      ctx.moveTo(cursor.x, cursor.y - size);
+      ctx.lineTo(cursor.x, cursor.y + size);
+      ctx.stroke();
+      
+      // Draw name label
+      ctx.font = "bold 10px Arial";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      
+      const labelX = cursor.x + size + 4;
+      const labelY = cursor.y - 4;
+      const textWidth = ctx.measureText(cursor.userName).width;
+      
+      // Label background
+      ctx.fillStyle = cursor.color;
+      ctx.fillRect(labelX - 2, labelY - 12, textWidth + 4, 14);
+      
+      // Label text
+      ctx.fillStyle = "#fff";
+      ctx.fillText(cursor.userName, labelX, labelY);
+      
+      ctx.restore();
     }
 
     ctx.restore();

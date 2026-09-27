@@ -33,10 +33,12 @@ import {
   closeBracketsKeymap,
 } from "@codemirror/autocomplete";
 import { lintKeymap } from "@codemirror/lint";
+import type { CollabSession } from "../collab/collabSession";
 
 type ParserProps = {
   value: string;
   onChange: (value: string) => void;
+  collabSession?: CollabSession | null;
 };
 
 export const Parser = (props: ParserProps) => {
@@ -96,47 +98,68 @@ export const Parser = (props: ParserProps) => {
       },
     });
 
+    const hasCollab = !!props.collabSession;
+
+    const baseExtensions = [
+      editorTheme,
+      lineNumbers(),
+      foldGutter(),
+      highlightSpecialChars(),
+      drawSelection(),
+      dropCursor(),
+      EditorState.allowMultipleSelections.of(true),
+      indentOnInput(),
+      syntaxHighlighting(defaultHighlightStyle),
+      bracketMatching(),
+      closeBrackets(),
+      autocompletion(),
+      rectangularSelection(),
+      crosshairCursor(),
+      highlightActiveLine(),
+      highlightActiveLineGutter(),
+      highlightSelectionMatches(),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) {
+          const value = update.state.doc.toString();
+          props.onChange(value);
+        }
+      }),
+    ];
+
+    const historyExtension = hasCollab
+      ? props.collabSession!.collabExtension
+      : [history(), keymap.of(historyKeymap)];
+
+    const baseKeymap = hasCollab
+      ? [
+          indentWithTab,
+          ...closeBracketsKeymap,
+          ...defaultKeymap,
+          ...searchKeymap,
+          ...foldKeymap,
+          ...completionKeymap,
+          ...lintKeymap,
+        ]
+      : [
+          indentWithTab,
+          ...closeBracketsKeymap,
+          ...defaultKeymap,
+          ...searchKeymap,
+          ...historyKeymap,
+          ...foldKeymap,
+          ...completionKeymap,
+          ...lintKeymap,
+        ];
+
     editorView = new EditorView({
       state: EditorState.create({
-        doc: props.value,
+        // With collab, ytext is the source of truth: CM starts empty and is
+        // populated from ytext after sync (seeding a non-empty CM duplicates lines)
+        doc: hasCollab ? "" : props.value,
         extensions: [
-          editorTheme,
-
-          lineNumbers(),
-          foldGutter(),
-          highlightSpecialChars(),
-          history(),
-          drawSelection(),
-          dropCursor(),
-          EditorState.allowMultipleSelections.of(true),
-          indentOnInput(),
-          syntaxHighlighting(defaultHighlightStyle),
-          bracketMatching(),
-          closeBrackets(),
-          autocompletion(),
-          rectangularSelection(),
-          crosshairCursor(),
-          highlightActiveLine(),
-          highlightActiveLineGutter(),
-          highlightSelectionMatches(),
-
-          keymap.of([
-            indentWithTab,
-            ...closeBracketsKeymap,
-            ...defaultKeymap,
-            ...searchKeymap,
-            ...historyKeymap,
-            ...foldKeymap,
-            ...completionKeymap,
-            ...lintKeymap,
-          ]),
-
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
-              const value = update.state.doc.toString();
-              props.onChange(value);
-            }
-          }),
+          ...baseExtensions,
+          historyExtension,
+          keymap.of(baseKeymap),
         ],
       }),
 
@@ -149,22 +172,33 @@ export const Parser = (props: ParserProps) => {
    *
    * For example, if the diagram changes the source in the store,
    * the editor should reflect that change.
+   *
+   * When collab is active, push changes through Yjs so peers receive them.
    */
   createEffect(() => {
     const value = props.value;
 
     if (!editorView) return;
 
-    const currentValue = editorView.state.doc.toString();
-
-    if (value !== currentValue) {
-      editorView.dispatch({
-        changes: {
-          from: 0,
-          to: currentValue.length,
-          insert: value,
-        },
-      });
+    if (props.collabSession) {
+      // Don't apply external changes until sync completes
+      if (!props.collabSession.isSynced()) return;
+      
+      const ytextContent = props.collabSession.ytext.toString();
+      if (value !== ytextContent) {
+        props.collabSession.applyExternalChange(value);
+      }
+    } else {
+      const currentValue = editorView.state.doc.toString();
+      if (value !== currentValue) {
+        editorView.dispatch({
+          changes: {
+            from: 0,
+            to: currentValue.length,
+            insert: value,
+          },
+        });
+      }
     }
   });
 

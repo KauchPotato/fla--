@@ -1,7 +1,8 @@
-import { createMemo, createSignal, createEffect, For, Show } from "solid-js";
+import { createMemo, createSignal, createEffect, For, Show, onCleanup } from "solid-js";
 import type { TestCase } from "./TestModal";
 import testParser from "../engine/testParser";
 import type { MarkerTestResult } from "../engine/marker";
+import { applyTextDiff, type CollabSession } from "../collab/collabSession";
 
 export function serializeTests(cases: TestCase[]): string {
   return cases
@@ -19,6 +20,7 @@ export interface TestPanelProps {
   testResults?: MarkerTestResult[];
   hasResults: boolean;
   active?: boolean;
+  collabSession?: CollabSession | null;
 }
 
 export default function TestPanel(props: TestPanelProps) {
@@ -30,26 +32,9 @@ export default function TestPanel(props: TestPanelProps) {
   );
   let suppressSync = false;
 
-  // Sync parent testCases -> local text when parent changes externally
-  // Skip if the change was caused by the user editing the textarea
-  createEffect(() => {
-    const parentContent = serializeTests(props.testCases);
-    if (parentContent !== prevParentContent()) {
-      if (!suppressSync) {
-        setLocalText(parentContent);
-      }
-      setPrevParentContent(parentContent);
-      suppressSync = false;
-    }
-  });
-
-  const parsedCases = createMemo(() => testParser(localText()));
-
-  // Sync parsed cases -> parent when user edits text
-  // Preserve existing IDs by matching positionally to avoid ID churn
-  function handleTextChange(value: string) {
-    setLocalText(value);
-    const parsed = testParser(value);
+  // Sync parsed cases -> parent, preserving IDs positionally to avoid churn
+  function pushParsedToParent(text: string) {
+    const parsed = testParser(text);
     const existing = props.testCases;
     const reconciled = parsed.map((tc, i) => {
       const match = existing[i];
@@ -67,6 +52,64 @@ export default function TestPanel(props: TestPanelProps) {
     });
     suppressSync = true;
     props.onTestCasesChange(reconciled);
+  }
+
+  // Sync parent testCases -> local text when parent changes externally
+  // With collab, external changes flow through the shared Y.Text instead
+  createEffect(() => {
+    const parentContent = serializeTests(props.testCases);
+    if (parentContent !== prevParentContent()) {
+      const session = props.collabSession;
+      if (session && !suppressSync) {
+        applyTextDiff(session.ytestText, parentContent);
+        setLocalText(parentContent);
+      } else if (!suppressSync) {
+        setLocalText(parentContent);
+      }
+      setPrevParentContent(parentContent);
+      suppressSync = false;
+    }
+  });
+
+  // Collab: bind the shared tests Y.Text to this panel
+  createEffect(() => {
+    const session = props.collabSession;
+    if (!session) return;
+    const ytext = session.ytestText;
+
+    const onRemote = () => {
+      const remoteText = ytext.toString();
+      if (remoteText !== localText()) {
+        setLocalText(remoteText);
+        pushParsedToParent(remoteText);
+      }
+    };
+
+    const offSynced = session.onSynced(() => {
+      if (ytext.length === 0 && localText()) {
+        applyTextDiff(ytext, localText());
+      } else {
+        onRemote();
+      }
+    });
+    ytext.observe(onRemote);
+
+    onCleanup(() => {
+      offSynced();
+      ytext.unobserve(onRemote);
+    });
+  });
+
+  const parsedCases = createMemo(() => testParser(localText()));
+
+  // Sync user text edits -> Y.Text (collab) and parent
+  function handleTextChange(value: string) {
+    setLocalText(value);
+    const session = props.collabSession;
+    if (session) {
+      applyTextDiff(session.ytestText, value);
+    }
+    pushParsedToParent(value);
   }
 
   const passedCount = createMemo(() =>

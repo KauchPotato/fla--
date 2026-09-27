@@ -12,6 +12,7 @@ import {
   isComputationalVariant,
 } from "../engine/tmUtils";
 import { validateComputational } from "../engine/computational";
+import type { CollabSession } from "../collab/collabSession";
 
 export interface MachineData {
   states: State[];
@@ -38,6 +39,12 @@ const [machine, setMachine] = createStore<MachineData>(defaultMachine);
 
 const [source, setSource] = createSignal<string>("");
 const [parseError, setParseError] = createSignal<string | null>(null);
+
+// Current user ID for tracking who created states/transitions
+const [currentUserId, setCurrentUserId] = createSignal<string | null>(null);
+
+// Collab session for broadcasting state positions
+const [collabSession, setCollabSession] = createSignal<CollabSession | null>(null);
 
 // --- Helpers ---
 
@@ -67,7 +74,7 @@ function resync() {
 }
 
 /** Parse code text → update machine. Leaves machine untouched on error. */
-function updateFromSource(text: string) {
+function updateFromSource(text: string, skipResync = false) {
   setSource(text);
 
   if (text.trim() === "") {
@@ -111,13 +118,17 @@ function updateFromSource(text: string) {
       uniqueStates.push(s);
     }
 
+    // During collab the shared position map is authoritative (it covers
+    // positions synced before this client joined); fall back to local positions
+    const remotePositions = collabSession()?.getStatePositions();
+
     const newStates: State[] = uniqueStates.map((s: any, i: number) => {
-      const existing = posMap.get(s.label);
+      const pos = remotePositions?.get(s.label) ?? posMap.get(s.label);
       return {
         id: String(i),
         label: s.label,
-        x: existing ? existing.x : 100 + (i % 5) * 150,
-        y: existing ? existing.y : 100 + Math.floor(i / 5) * 150,
+        x: pos ? pos.x : 100 + (i % 5) * 150,
+        y: pos ? pos.y : 100 + Math.floor(i / 5) * 150,
         isStart: s.isStart || false,
         isAccept: s.isAccept || false,
         isReject: s.isReject || false,
@@ -222,6 +233,11 @@ function updateFromSource(text: string) {
     } else {
       setParseError(null);
     }
+    
+    // Only resync if not skipping (e.g., when called from collab updates)
+    if (!skipResync) {
+      resync();
+    }
   } catch (err) {
     setParseError("Parse error. Keep editing or fix syntax.");
   }
@@ -230,11 +246,22 @@ function updateFromSource(text: string) {
 // --- Mutation functions (all call resync) ---
 
 function addState(state: State) {
+  const userId = currentUserId();
+  if (userId && !state.createdBy) {
+    state = { ...state, createdBy: userId };
+  }
   setMachine(
     produce((m) => {
       m.states.push(state);
     })
   );
+  
+  // Broadcast initial position via collab
+  const session = collabSession();
+  if (session) {
+    session.updateStatePosition(state.label, state.x, state.y);
+  }
+  
   resync();
 }
 
@@ -245,6 +272,18 @@ function updateState(id: string, updates: Partial<State>) {
       if (idx !== -1) Object.assign(m.states[idx], updates);
     })
   );
+  
+  // Broadcast position changes via collab
+  const session = collabSession();
+  if (session && (updates.x !== undefined || updates.y !== undefined)) {
+    const state = machine.states.find(s => s.id === id);
+    if (state) {
+      const x = updates.x ?? state.x;
+      const y = updates.y ?? state.y;
+      session.updateStatePosition(state.label, x, y);
+    }
+  }
+  
   resync();
 }
 
@@ -261,6 +300,10 @@ function removeState(id: string) {
 }
 
 function addTransition(transition: Transition) {
+  const userId = currentUserId();
+  if (userId && !transition.createdBy) {
+    transition = { ...transition, createdBy: userId };
+  }
   setMachine(
     produce((m) => {
       m.transitions.push(transition);
@@ -387,6 +430,10 @@ export {
   machine,
   source,
   parseError,
+  currentUserId,
+  setCurrentUserId,
+  collabSession,
+  setCollabSession,
   updateFromSource,
   resync,
   addState,

@@ -18,6 +18,8 @@ export interface State {
   /** Computational machines halt when they enter this state; the tape at
    *  that moment is the machine's output. */
   isHalt?: boolean;
+  /** User ID of the collaborator who created this state */
+  createdBy?: string;
 }
 
 export interface Transition {
@@ -27,6 +29,8 @@ export interface Transition {
   next_state: string;
   output: string[]; // one write symbol per tape
   direction: string[]; // one move sequence per tape, e.g. "R", "RR", "S"
+  /** User ID of the collaborator who created this transition */
+  createdBy?: string;
 }
 
 export interface TuringMachine {

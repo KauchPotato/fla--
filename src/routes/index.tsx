@@ -34,11 +34,22 @@ async function fetchFiles(loggedIn: boolean): Promise<FileRow[]> {
   return res.json();
 }
 
+async function fetchSharedFiles(loggedIn: boolean): Promise<FileRow[]> {
+  if (!loggedIn) return [];
+  const res = await fetch("/api/files/shared");
+  if (!res.ok) return [];
+  return res.json();
+}
+
 export default function Home() {
   const session = authClient.useSession();
   const [files, { refetch }] = createResource(
     () => session().data?.user?.id ?? null,
     (userId) => fetchFiles(!!userId)
+  );
+  const [sharedFiles] = createResource(
+    () => session().data?.user?.id ?? null,
+    (userId) => fetchSharedFiles(!!userId)
   );
 
   const isLoggedIn = () => !!session().data?.user;
@@ -207,6 +218,61 @@ export default function Home() {
               </Show>
             </div>
           </div>
+
+          {/* Shared with me section */}
+          <Show when={!sharedFiles.loading && (sharedFiles() ?? []).length > 0}>
+            <div class="retro-window mt-6">
+              <h2 class="retro-text retro-section-title">
+                Shared with me
+              </h2>
+              <hr class="retro-separator" />
+
+              <div class="pixel-panel">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                  <For each={sharedFiles()}>
+                    {(file) => (
+                      <a
+                        href={`/documents/${file.id}`}
+                        class="retro-file-card block border-3 hover:translate-y-[-2px] transition-transform"
+                      >
+                        {/* Document Preview */}
+                        <div
+                          class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
+                        >
+                          <p
+                            class="truncate w-full text-xs mb-1"
+                            style={{
+                              color: "white",
+                              "font-weight": "bold",
+                              "font-size": "11px"
+                            }}
+                          >
+                            SHARED
+                          </p>
+                          <MachineThumbnail fileId={file.id} />
+                        </div>
+                        {/* Document Info */}
+                        <div class="p-3">
+                          <p
+                            class="retro-file-card-name truncate mb-1"
+                            style={{ color: "white" }}
+                          >
+                            {file.filename}
+                          </p>
+                          <p
+                            class="retro-file-card-meta"
+                            style={{ color: "white" }}
+                          >
+                            Updated {formatRelativeTime(file.updated_at)}
+                          </p>
+                        </div>
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </div>
+          </Show>
         </Show>
 
         {/* Not logged in prompt */}
