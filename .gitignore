@@ -29,6 +29,5 @@ Thumbs.db
 coverage/
 coverage
 
-# Local-only test harness
-/test-harness.mjs
-/.harness-results.json
+# Local-only tools and scratch
+/qoder

@@ -10,3 +10,9 @@
   width: 100%;
   height: 100%;
 }
+
+.cm-error-squiggle {
+  text-decoration: wavy underline var(--danger-red, #cc3333);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}

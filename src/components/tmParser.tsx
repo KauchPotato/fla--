@@ -3,7 +3,7 @@ import { lexerHighlighting } from "../engine/compiler/lexerHighlighting";
 
 import { createEffect, onMount, onCleanup } from "solid-js";
 import { indentWithTab } from "@codemirror/commands";
-import { EditorState } from "@codemirror/state";
+import { EditorState, StateField, StateEffect } from "@codemirror/state";
 import {
   EditorView,
   keymap,
@@ -15,6 +15,8 @@ import {
   crosshairCursor,
   lineNumbers,
   highlightActiveLineGutter,
+  Decoration,
+  type DecorationSet,
 } from "@codemirror/view";
 import {
   defaultHighlightStyle,
@@ -34,14 +36,57 @@ import {
 } from "@codemirror/autocomplete";
 import { lintKeymap } from "@codemirror/lint";
 
+interface Diagnostic {
+  phase: string;
+  line: number;
+  message: string;
+  from: number;
+  to: number;
+}
+
 type ParserProps = {
   value: string;
   onChange: (value: string) => void;
+  onReady?: (api: { goToLine: (line: number) => void }) => void;
+  diagnostics?: Diagnostic[];
 };
 
 export const Parser = (props: ParserProps) => {
   let editorElement!: HTMLElement;
   let editorView: EditorView;
+
+  const setDiagnosticsEffect = StateEffect.define<Diagnostic[]>();
+
+  const diagnosticsField = StateField.define<DecorationSet>({
+    create() {
+      return Decoration.none;
+    },
+    update(decorations, tr) {
+      for (const effect of tr.effects) {
+        if (effect.is(setDiagnosticsEffect)) {
+          const diags = effect.value;
+          const doc = tr.state.doc;
+          const marks: Array<{ from: number; to: number }> = [];
+
+          for (const diag of diags) {
+            if (diag.from >= 0 && diag.to > diag.from && diag.to <= doc.length) {
+              marks.push({ from: diag.from, to: diag.to });
+            }
+          }
+
+          marks.sort((a, b) => a.from - b.from || a.to - b.to);
+          const decorations = marks.map(m => errorMark.range(m.from, m.to));
+          return Decoration.set(decorations);
+        }
+      }
+      return decorations.map(tr.changes);
+    },
+    provide(field) {
+      return EditorView.decorations.from(field);
+    },
+  });
+
+  const errorMark = Decoration.mark({ class: "cm-error-squiggle" });
 
   onMount(() => {
     const editorTheme = EditorView.theme({
@@ -100,6 +145,7 @@ export const Parser = (props: ParserProps) => {
         extensions: [
           editorTheme,
           lexerHighlighting,
+          diagnosticsField,
 
           lineNumbers(),
           foldGutter(),
@@ -141,6 +187,17 @@ export const Parser = (props: ParserProps) => {
 
       parent: editorElement,
     });
+
+    props.onReady?.({
+      goToLine: (line: number) => {
+        const lineInfo = editorView.state.doc.line(line);
+        editorView.dispatch({
+          selection: { anchor: lineInfo.from, focus: true },
+          effects: EditorView.scrollIntoView(lineInfo.from, { y: "center" }),
+        });
+        editorView.focus();
+      },
+    });
   });
 
   /*
@@ -165,6 +222,16 @@ export const Parser = (props: ParserProps) => {
         },
       });
     }
+  });
+
+  createEffect(() => {
+    const diags = props.diagnostics ?? [];
+
+    if (!editorView) return;
+
+    editorView.dispatch({
+      effects: setDiagnosticsEffect.of(diags),
+    });
   });
 
   onCleanup(() => {

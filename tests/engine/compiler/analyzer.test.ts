@@ -16,21 +16,21 @@ function messages(source: string): string[] {
 describe("analyzer — ordering", () => {
   it("accepts settings before declarations", () => {
     const diags = analyzeSource(
-      "setvariant(multi-tape);settapecount(2);makestates(q0,q1);setalpha(a,b)",
+      "setvariant(multi-tape);settapecount(2);makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q0);makehalt(q1)",
     );
     expect(diags.diagnostics).toHaveLength(0);
   });
 
   it("accepts an empty program", () => {
-    expect(analyzeSource("").diagnostics).toHaveLength(0);
+    expect(analyzeSource("").diagnostics).toHaveLength(3); // missing setalpha, setblank, and 2 states
   });
 
   it("accepts settings with no declarations", () => {
-    expect(analyzeSource("setvariant(multi-tape);").diagnostics).toHaveLength(0);
+    expect(analyzeSource("setvariant(single-tape);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)").diagnostics).toHaveLength(0);
   });
 
   it("accepts declarations with no settings", () => {
-    const diags = analyzeSource("makestates(q0);setalpha(a)");
+    const diags = analyzeSource("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)");
     expect(diags.diagnostics).toHaveLength(0);
   });
 
@@ -46,7 +46,7 @@ describe("analyzer — ordering", () => {
   });
 
   it("reports only the out-of-order setting, not the in-order one", () => {
-    const src = "setvariant(multi-tape);makestates(q0);settapecount(2)";
+    const src = "setvariant(multi-tape);makestates(q0,q1);settapecount(2);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)";
     const diags = analyzeSource(src).diagnostics;
     expect(diags).toHaveLength(1);
     expect(diags[0].message).toContain("settapecount");
@@ -56,9 +56,15 @@ describe("analyzer — ordering", () => {
 // ─── Settings ────────────────────────────────────────────────────────────────
 
 describe("analyzer — settings", () => {
-  it("accepts all valid variants", () => {
-    for (const v of ["single-tape", "multi-tape", "multi-step", "multi-tape-multi-step", "computational"]) {
-      expect(messages(`setvariant(${v})`)).toHaveLength(0);
+  it("accepts all valid single-tape variants", () => {
+    for (const v of ["single-tape", "multi-step", "computational"]) {
+      expect(messages(`setvariant(${v});makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)`)).toHaveLength(0);
+    }
+  });
+
+  it("accepts all valid multi-tape variants with settapecount", () => {
+    for (const v of ["multi-tape", "multi-tape-multi-step"]) {
+      expect(messages(`setvariant(${v});settapecount(2);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)`)).toHaveLength(0);
     }
   });
 
@@ -79,7 +85,7 @@ describe("analyzer — settings", () => {
   });
 
   it("accepts a valid tape count", () => {
-    expect(messages("settapecount(3)")).toHaveLength(0);
+    expect(messages("settapecount(3);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("rejects non-numeric tape count", () => {
@@ -108,11 +114,61 @@ describe("analyzer — settings", () => {
   });
 });
 
+// ─── Variant ↔ tape count cross-validation ──────────────────────────────────
+
+describe("analyzer — variant/tape-count cross-validation", () => {
+  it("rejects multi-tape without explicit settapecount", () => {
+    expect(messages("setvariant(multi-tape)")).toContain(
+      "'setvariant(multi-tape)' requires an explicit 'settapecount'",
+    );
+  });
+
+  it("rejects multi-tape-multi-step without explicit settapecount", () => {
+    expect(messages("setvariant(multi-tape-multi-step)")).toContain(
+      "'setvariant(multi-tape-multi-step)' requires an explicit 'settapecount'",
+    );
+  });
+
+  it("accepts multi-tape with explicit settapecount", () => {
+    expect(messages("setvariant(multi-tape);settapecount(3);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+  });
+
+  it("accepts multi-tape-multi-step with explicit settapecount", () => {
+    expect(messages("setvariant(multi-tape-multi-step);settapecount(2);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+  });
+
+  it("rejects settapecount with single-tape variant", () => {
+    expect(messages("setvariant(single-tape);settapecount(2)")).toContain(
+      "'settapecount' is not valid for variant 'single-tape'",
+    );
+  });
+
+  it("rejects settapecount with multi-step variant", () => {
+    expect(messages("setvariant(multi-step);settapecount(2)")).toContain(
+      "'settapecount' is not valid for variant 'multi-step'",
+    );
+  });
+
+  it("rejects settapecount with computational variant", () => {
+    expect(messages("setvariant(computational);settapecount(2)")).toContain(
+      "'settapecount' is not valid for variant 'computational'",
+    );
+  });
+
+  it("allows settapecount with no variant (defaults to single-tape)", () => {
+    expect(messages("settapecount(2);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+  });
+
+  it("allows single-tape variant with no settapecount", () => {
+    expect(messages("setvariant(single-tape);makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+  });
+});
+
 // ─── Declarations ────────────────────────────────────────────────────────────
 
 describe("analyzer — declarations", () => {
   it("accepts a valid alphabet", () => {
-    expect(messages("setalpha(a,b,c)")).toHaveLength(0);
+    expect(messages("makestates(q0,q1);setalpha(a,b,c);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("rejects duplicate setalpha", () => {
@@ -129,7 +185,7 @@ describe("analyzer — declarations", () => {
   });
 
   it("accepts valid makestates", () => {
-    expect(messages("makestates(q0,q1,q2)")).toHaveLength(0);
+    expect(messages("makestates(q0,q1,q2);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1);maketransitions(q2,a->q0,a,R);maketransitions(q2,_->q0,_,R)")).toHaveLength(0);
   });
 
   it("rejects empty makestates", () => {
@@ -155,7 +211,7 @@ describe("analyzer — declarations", () => {
   });
 
   it("accepts valid markers", () => {
-    const src = "makestates(q0,q1,q2,q3);makeinit(q0);makeaccept(q1);makereject(q2);makehalt(q3)";
+    const src = "makestates(q0,q1,q2,q3);setalpha(a);setblank(_);makeinit(q0);makeaccept(q1);makereject(q2);makehalt(q3);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)";
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -173,8 +229,61 @@ describe("analyzer — declarations", () => {
     );
   });
 
+  it("rejects duplicate makeinit", () => {
+    expect(messages("makestates(q0,q1);makeinit(q0);makeinit(q1)")).toContain(
+      "duplicate 'makeinit' — only one init state is allowed",
+    );
+  });
+
+  it("rejects duplicate makeaccept", () => {
+    expect(messages("makestates(q0,q1);makeaccept(q0);makeaccept(q1)")).toContain(
+      "duplicate 'makeaccept' — only one accept state is allowed",
+    );
+  });
+
+  it("rejects duplicate makereject", () => {
+    expect(messages("makestates(q0,q1);makereject(q0);makereject(q1)")).toContain(
+      "duplicate 'makereject' — only one reject state is allowed",
+    );
+  });
+
+  it("rejects duplicate makehalt", () => {
+    expect(messages("makestates(q0,q1);makehalt(q0);makehalt(q1)")).toContain(
+      "duplicate 'makehalt' — only one halt state is allowed",
+    );
+  });
+
+  it("rejects state marked as both accept and reject", () => {
+    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makereject(q0)")).toContain(
+      "state 'q0' is already marked as accept — cannot also be reject",
+    );
+  });
+
+  it("rejects state marked as both accept and halt", () => {
+    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q0)")).toContain(
+      "state 'q0' is already marked as accept — cannot also be halt",
+    );
+  });
+
+  it("rejects state marked as both reject and halt", () => {
+    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makereject(q0);makehalt(q0)")).toContain(
+      "state 'q0' is already marked as reject — cannot also be halt",
+    );
+  });
+
+  it("rejects state marked as both init and accept", () => {
+    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makeinit(q0);makeaccept(q0)")).toContain(
+      "state 'q0' is already marked as init — cannot also be accept",
+    );
+  });
+
+  it("allows different states to have different markers", () => {
+    const src = "makestates(q0,q1,q2,q3);setalpha(a);setblank(_);makeinit(q0);makeaccept(q1);makereject(q2);makehalt(q3);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)";
+    expect(messages(src)).toHaveLength(0);
+  });
+
   it("accepts setblank with one arg", () => {
-    expect(messages("setblank(_)")).toHaveLength(0);
+    expect(messages("makestates(q0,q1);setblank(_);setalpha(a);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
   });
 
   it("rejects duplicate setblank", () => {
@@ -184,25 +293,56 @@ describe("analyzer — declarations", () => {
   it("rejects setblank with zero args", () => {
     expect(messages("setblank()")).toContain("'setblank' takes exactly 1 argument, got 0");
   });
+
+  it("rejects missing setalpha", () => {
+    expect(messages("makestates(q0);setblank(_)")).toContain(
+      "'setalpha' is required — declare the input alphabet",
+    );
+  });
+
+  it("rejects missing setblank", () => {
+    expect(messages("makestates(q0);setalpha(a)")).toContain(
+      "'setblank' is required — declare the blank symbol",
+    );
+  });
+
+  it("rejects both setalpha and setblank missing", () => {
+    const diags = messages("makestates(q0)");
+    expect(diags).toContain("'setalpha' is required — declare the input alphabet");
+    expect(diags).toContain("'setblank' is required — declare the blank symbol");
+  });
+
+  it("accepts when both setalpha and setblank are present", () => {
+    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+  });
+
+  it("rejects when fewer than 2 states are declared", () => {
+    const diags = messages("makestates(q0);setalpha(a);setblank(_)");
+    expect(diags).toContain("at least 2 states are required, got 1");
+  });
+
+  it("accepts when exactly 2 states are declared", () => {
+    expect(messages("makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)")).toHaveLength(0);
+  });
 });
 
 // ─── Transitions ─────────────────────────────────────────────────────────────
 
 describe("analyzer — transitions", () => {
-  const validBase = "makestates(q0,q1);setalpha(a,b)";
+  const validBase = "makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q1)";
 
   it("accepts a valid single-tape transition", () => {
-    const src = `${validBase};maketransitions(q0,a->q1,b,R)`;
+    const src = `${validBase};maketransitions(q0,a->q1,b,R);maketransitions(q0,b->q1,a,R);maketransitions(q0,_->q1,_,R)`;
     expect(messages(src)).toHaveLength(0);
   });
 
   it("accepts blank in read/write positions", () => {
-    const src = `${validBase};maketransitions(q0,_->q1,_,R)`;
+    const src = `${validBase};maketransitions(q0,_->q1,_,R);maketransitions(q0,a->q1,a,R);maketransitions(q0,b->q1,b,R)`;
     expect(messages(src)).toHaveLength(0);
   });
 
   it("accepts a custom blank symbol", () => {
-    const src = `setblank(#);makestates(q0,q1);setalpha(a,b);maketransitions(q0,#->q1,#,R)`;
+    const src = `setblank(#);makestates(q0,q1);setalpha(a,b);makeaccept(q1);maketransitions(q0,#->q1,#,R);maketransitions(q0,a->q1,a,R);maketransitions(q0,b->q1,b,R)`;
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -232,17 +372,17 @@ describe("analyzer — transitions", () => {
   });
 
   it("accepts case-insensitive directions", () => {
-    const src = `${validBase};maketransitions(q0,a->q1,b,l)`;
+    const src = `${validBase};maketransitions(q0,a->q1,b,l);maketransitions(q0,b->q1,a,R);maketransitions(q0,_->q1,_,R)`;
     expect(messages(src)).toHaveLength(0);
   });
 
   it("accepts multi-character directions", () => {
-    const src = `${validBase};maketransitions(q0,a->q1,b,LL)`;
+    const src = `${validBase};maketransitions(q0,a->q1,b,LL);maketransitions(q0,b->q1,a,R);maketransitions(q0,_->q1,_,R)`;
     expect(messages(src)).toHaveLength(0);
   });
 
   it("accepts S (stay) direction", () => {
-    const src = `${validBase};maketransitions(q0,a->q1,b,S)`;
+    const src = `${validBase};maketransitions(q0,a->q1,b,S);maketransitions(q0,b->q1,a,R);maketransitions(q0,_->q1,_,R)`;
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -267,7 +407,7 @@ describe("analyzer — transitions", () => {
   });
 
   it("accepts valid multi-tape transition", () => {
-    const src = `settapecount(2);${validBase};maketransitions(q0,{a,b}->q1,{b,a},{R,L})`;
+    const src = `settapecount(2);${validBase};maketransitions(q0,{a,a}->q1,{b,b},{R,L});maketransitions(q0,{a,b}->q1,{b,a},{R,L});maketransitions(q0,{a,_}->q1,{_,a},{R,R});maketransitions(q0,{b,a}->q1,{a,b},{L,R});maketransitions(q0,{b,b}->q1,{a,a},{L,R});maketransitions(q0,{b,_}->q1,{_,b},{R,L});maketransitions(q0,{_,a}->q1,{a,_},{L,R});maketransitions(q0,{_,b}->q1,{b,_},{L,R});maketransitions(q0,{_,_}->q1,{_,_},{R,R})`;
     expect(messages(src)).toHaveLength(0);
   });
 
@@ -279,6 +419,49 @@ describe("analyzer — transitions", () => {
   it("rejects invalid direction in multi-tape tuple", () => {
     const src = `settapecount(2);${validBase};maketransitions(q0,{a,a}->q1,{b,b},{R,X})`;
     expect(messages(src)).toContain("'X' is not a valid direction (use L, R, or S)");
+  });
+
+  it("rejects duplicate transitions from same state reading same symbol", () => {
+    const src = `${validBase};maketransitions(q0,a->q1,b,R);maketransitions(q0,a->q1,a,L)`;
+    expect(messages(src)).toContain("duplicate transition from 'q0' reading 'a'");
+  });
+
+  it("allows different read symbols from the same state", () => {
+    const src = `${validBase};maketransitions(q0,a->q1,b,R);maketransitions(q0,b->q1,a,L);maketransitions(q0,_->q1,_,R)`;
+    expect(messages(src)).toHaveLength(0);
+  });
+
+  it("allows same read symbol from different states", () => {
+    const base = "makestates(q0,q1);setalpha(a,b);setblank(_);makeaccept(q0)";
+    const src = `${base};maketransitions(q1,a->q0,b,L);maketransitions(q1,b->q0,a,L);maketransitions(q1,_->q0,_,L)`;
+    expect(messages(src)).toHaveLength(0);
+  });
+
+  it("rejects outgoing transition from accept state", () => {
+    const src = `makestates(q0,q1);setalpha(a);makeaccept(q1);maketransitions(q1,a->q0,a,R)`;
+    expect(messages(src)).toContain("terminal state 'q1' cannot have outgoing transitions");
+  });
+
+  it("rejects outgoing transition from reject state", () => {
+    const src = `makestates(q0,q1);setalpha(a);makereject(q1);maketransitions(q1,a->q0,a,R)`;
+    expect(messages(src)).toContain("terminal state 'q1' cannot have outgoing transitions");
+  });
+
+  it("rejects outgoing transition from halt state", () => {
+    const src = `makestates(q0,q1);setalpha(a);makehalt(q1);maketransitions(q1,a->q0,a,R)`;
+    expect(messages(src)).toContain("terminal state 'q1' cannot have outgoing transitions");
+  });
+
+  it("allows transitions into terminal states", () => {
+    const src = `makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q1);maketransitions(q0,a->q1,a,R);maketransitions(q0,_->q1,_,R)`;
+    expect(messages(src)).toHaveLength(0);
+  });
+
+  it("reports duplicate transition and terminal state errors independently", () => {
+    const src = `makestates(q0,q1);setalpha(a);makeaccept(q1);maketransitions(q1,a->q0,a,R);maketransitions(q1,a->q0,b,L)`;
+    const diags = messages(src);
+    expect(diags).toContain("terminal state 'q1' cannot have outgoing transitions");
+    expect(diags).toContain("duplicate transition from 'q1' reading 'a'");
   });
 });
 

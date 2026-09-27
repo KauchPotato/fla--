@@ -47,9 +47,9 @@ export function analyze(program: Program): AnalysisResult {
   const diags: SemanticDiagnostic[] = [];
 
   checkOrdering(program, diags);
-  const tapeCount = validateSettings(program.settings, diags);
+  const settingsInfo = validateSettings(program.settings, diags);
   const ctx = validateDeclarations(program.declarations, diags);
-  validateTransitions(program.transitions, ctx, tapeCount, diags);
+  validateTransitions(program.transitions, ctx, settingsInfo.tapeCount, diags);
 
   return { diagnostics: diags };
 }
@@ -72,8 +72,19 @@ function checkOrdering(program: Program, diags: SemanticDiagnostic[]): void {
   }
 }
 
-function validateSettings(settings: Setting[], diags: SemanticDiagnostic[]): number {
+const MULTI_TAPE_VARIANTS: ReadonlySet<string> = new Set([
+  "multi-tape",
+  "multi-tape-multi-step",
+]);
+
+function validateSettings(
+  settings: Setting[],
+  diags: SemanticDiagnostic[],
+): { tapeCount: number; tapeCountExplicit: boolean; variant: string | null; tapeCountLoc: Loc | null } {
   let tapeCount = 1;
+  let tapeCountExplicit = false;
+  let tapeCountLoc: Loc | null = null;
+  let variant: string | null = null;
   let variantCount = 0;
   let tapeCountCount = 0;
 
@@ -90,6 +101,8 @@ function validateSettings(settings: Setting[], diags: SemanticDiagnostic[]): num
       }
       if (!VALID_VARIANTS.has(setting.args[0].text)) {
         diags.push(diag(setting.args[0].loc, `unknown variant '${setting.args[0].text}'`));
+      } else {
+        variant = setting.args[0].text;
       }
     } else {
       tapeCountCount++;
@@ -107,17 +120,34 @@ function validateSettings(settings: Setting[], diags: SemanticDiagnostic[]): num
         diags.push(diag(setting.args[0].loc, `tape count must be a positive integer, got '${text}'`));
       } else {
         tapeCount = n;
+        tapeCountExplicit = true;
+        tapeCountLoc = setting.loc;
       }
     }
   }
 
-  return tapeCount;
+  if (variant && MULTI_TAPE_VARIANTS.has(variant) && !tapeCountExplicit) {
+    diags.push({
+      phase: "semantic",
+      line: 0,
+      message: `'setvariant(${variant})' requires an explicit 'settapecount'`,
+      from: 0,
+      to: 0,
+    });
+  }
+
+  if (variant && !MULTI_TAPE_VARIANTS.has(variant) && tapeCountExplicit && tapeCountLoc) {
+    diags.push(diag(tapeCountLoc, `'settapecount' is not valid for variant '${variant}'`));
+  }
+
+  return { tapeCount, tapeCountExplicit, variant, tapeCountLoc };
 }
 
 interface AnalysisContext {
   states: Map<string, Loc>;
   alphabet: Set<string>;
   blank: string;
+  terminalStates: Set<string>;
 }
 
 function validateDeclarations(declarations: Declaration[], diags: SemanticDiagnostic[]): AnalysisContext {
@@ -126,6 +156,9 @@ function validateDeclarations(declarations: Declaration[], diags: SemanticDiagno
   let blank = BLANK;
   let alphaCount = 0;
   let blankCount = 0;
+  const markerRoles = new Map<string, Loc>();
+  const stateMarkerRoles = new Map<string, string>();
+  const terminalStates = new Set<string>();
 
   for (const decl of declarations) {
     switch (decl.kind) {
@@ -183,21 +216,76 @@ function validateDeclarations(declarations: Declaration[], diags: SemanticDiagno
         break;
       }
       case "marker": {
+        const fnName = `make${decl.role}`;
         if (decl.args.length !== 1) {
-          const fnName = `make${decl.role}`;
           diags.push(diag(decl.loc, `'${fnName}' takes exactly 1 argument, got ${decl.args.length}`));
+          continue;
+        }
+        if (markerRoles.has(decl.role)) {
+          diags.push(diag(decl.loc, `duplicate '${fnName}' — only one ${decl.role} state is allowed`));
           continue;
         }
         const name = decl.args[0];
         if (!states.has(name.name)) {
           diags.push(diag(name.loc, `state '${name.name}' is not declared`));
+        } else if (stateMarkerRoles.has(name.name)) {
+          const existingRole = stateMarkerRoles.get(name.name)!;
+          diags.push(diag(name.loc, `state '${name.name}' is already marked as ${existingRole} — cannot also be ${decl.role}`));
+        } else {
+          stateMarkerRoles.set(name.name, decl.role);
+        }
+        markerRoles.set(decl.role, decl.loc);
+        if (decl.role === "accept" || decl.role === "reject" || decl.role === "halt") {
+          terminalStates.add(name.name);
         }
         break;
       }
     }
   }
 
-  return { states, alphabet, blank };
+  if (alphaCount === 0) {
+    diags.push({
+      phase: "semantic",
+      line: 0,
+      message: "'setalpha' is required — declare the input alphabet",
+      from: 0,
+      to: 0,
+    });
+  }
+
+  if (blankCount === 0) {
+    diags.push({
+      phase: "semantic",
+      line: 0,
+      message: "'setblank' is required — declare the blank symbol",
+      from: 0,
+      to: 0,
+    });
+  }
+
+  if (states.size < 2) {
+    diags.push({
+      phase: "semantic",
+      line: 0,
+      message: `at least 2 states are required, got ${states.size}`,
+      from: 0,
+      to: 0,
+    });
+  }
+
+  return { states, alphabet, blank, terminalStates };
+}
+
+function cartesianProduct(symbols: string[], arity: number): string[] {
+  if (arity === 1) return symbols;
+  const rest = cartesianProduct(symbols, arity - 1);
+  const result: string[] = [];
+  for (const sym of symbols) {
+    for (const tuple of rest) {
+      result.push(`${sym},${tuple}`);
+    }
+  }
+  return result;
 }
 
 function validateTransitions(
@@ -207,6 +295,8 @@ function validateTransitions(
   diags: SemanticDiagnostic[],
 ): void {
   const tapeAlphabet = new Set([...ctx.alphabet, ctx.blank]);
+  const seenTransitions = new Map<string, Loc>();
+  const stateReadSymbols = new Map<string, Set<string>>();
 
   for (const trans of transitions) {
     if (!ctx.states.has(trans.from.name)) {
@@ -216,10 +306,49 @@ function validateTransitions(
       diags.push(diag(trans.to.loc, `state '${trans.to.name}' is not declared`));
     }
 
+    if (ctx.terminalStates.has(trans.from.name)) {
+      diags.push(diag(trans.from.loc, `terminal state '${trans.from.name}' cannot have outgoing transitions`));
+    }
+
+    const readKey = extractGroupKey(trans.read);
+    const transitionKey = `${trans.from.name}:${readKey}`;
+    if (seenTransitions.has(transitionKey)) {
+      diags.push(diag(trans.loc, `duplicate transition from '${trans.from.name}' reading '${readKey}'`));
+    } else {
+      seenTransitions.set(transitionKey, trans.loc);
+    }
+
+    if (!stateReadSymbols.has(trans.from.name)) {
+      stateReadSymbols.set(trans.from.name, new Set());
+    }
+    stateReadSymbols.get(trans.from.name)!.add(readKey);
+
     checkSymbolGroup(trans.read, tapeAlphabet, tapeCount, "read", diags);
     checkSymbolGroup(trans.write, tapeAlphabet, tapeCount, "write", diags);
     checkMoveGroup(trans.move, tapeCount, diags);
   }
+
+  for (const stateName of ctx.states.keys()) {
+    if (ctx.terminalStates.has(stateName)) continue;
+
+    const readSymbols = stateReadSymbols.get(stateName) || new Set<string>();
+    const requiredKeys = tapeCount === 1
+      ? [...tapeAlphabet]
+      : cartesianProduct([...tapeAlphabet], tapeCount);
+    const missingKeys = requiredKeys.filter(k => !readSymbols.has(k));
+
+    if (missingKeys.length > 0) {
+      const stateLoc = ctx.states.get(stateName)!;
+      diags.push(diag(stateLoc, `state '${stateName}' is missing transitions for: ${missingKeys.join(", ")}`));
+    }
+  }
+}
+
+function extractGroupKey(group: Group): string {
+  if (group.kind === "symbol") {
+    return group.text;
+  }
+  return group.elements.map(e => e.text).join(",");
 }
 
 function checkSymbolGroup(
