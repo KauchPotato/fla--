@@ -155,7 +155,7 @@ export const Parser = (props: ParserProps) => {
       editorTheme,
       lexerHighlighting,
       placeholder(
-        "setAlpha(0,1);\nmakeStates(q0,q1); makeInit(q0); makeAccept(q1);\nmakeTransitions(q0/1->q1/1/R);",
+        "setVariant(single-tape); setAlpha(0,1);\nmakeStates(q0,q1); makeInit(q0); makeAccept(q1);\nmakeTransitions(q0, 0 -> q1, 1, R);",
       ),
       lineNumbers(),
       foldGutter(),

@@ -97,6 +97,47 @@ describe("Toolbar Component", () => {
     expect(labels).toContain("PNG");
   });
 
+  it("opens and closes the editor help dialog", () => {
+    render(() => <Toolbar {...makeProps()} />, container);
+    const helpButton = container.querySelector('[aria-label="Editor help"]') as HTMLButtonElement;
+
+    expect(helpButton).toBeTruthy();
+    helpButton.click();
+
+    const dialog = container.querySelector('[role="dialog"][aria-labelledby="editor-help-title"]');
+    expect(dialog).toBeTruthy();
+    expect(dialog?.textContent).toContain("BUILD THE MACHINE");
+    expect(dialog?.textContent).toContain("RUN AND DEBUG");
+    expect(dialog?.textContent).toContain("SAVE AND SHARE");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(container.querySelector('[role="dialog"][aria-labelledby="editor-help-title"]')).toBeNull();
+  });
+
+  it("allows dragging the editor help dialog by its header", () => {
+    render(() => <Toolbar {...makeProps()} />, container);
+    container.querySelector('[aria-label="Editor help"]')!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true }),
+    );
+
+    const dialog = container.querySelector('[role="dialog"][aria-labelledby="editor-help-title"]') as HTMLElement;
+    const header = dialog.querySelector("header")!;
+    header.dispatchEvent(new MouseEvent("mousedown", {
+      bubbles: true,
+      button: 0,
+      clientX: 200,
+      clientY: 150,
+    }));
+    document.dispatchEvent(new MouseEvent("mousemove", {
+      bubbles: true,
+      clientX: 260,
+      clientY: 190,
+    }));
+
+    expect(dialog.style.transform).toBe("translate(60px, 40px)");
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+
   it("shows INPUT label and text field in single-input mode", () => {
     render(() => <Toolbar {...makeProps({ testMode: false })} />, container);
     expect(container.textContent).toContain("INPUT");
@@ -116,6 +157,18 @@ describe("Toolbar Component", () => {
     Object.defineProperty(textInput, "value", { value: "110", configurable: true });
     textInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect(onInputChange).toHaveBeenCalledWith("110");
+  });
+
+  it("runs the machine when Enter is pressed in the single input field", () => {
+    const onPlay = vi.fn();
+    render(() => <Toolbar {...makeProps({ onPlay, testMode: false })} />, container);
+
+    const input = Array.from(container.querySelectorAll("input")).find(
+      (element) => element.value === "101",
+    )!;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+    expect(onPlay).toHaveBeenCalledOnce();
   });
 
   it("shows speed slider with current speed value", () => {

@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import MachineThumbnail from "~/components/MachineThumbnail";
 import ThemeToggle from "~/components/ThemeToggle";
@@ -118,6 +118,14 @@ export default function Home() {
     () => session().data?.user?.id ?? null,
     (userId) => fetchFiles(!!userId)
   );
+  const [searchQuery, setSearchQuery] = createSignal("");
+  const filteredFiles = createMemo(() => {
+    const query = searchQuery().trim().toLocaleLowerCase();
+    const savedFiles = files() ?? [];
+    return query
+      ? savedFiles.filter((file) => file.filename.toLocaleLowerCase().includes(query))
+      : savedFiles;
+  });
   const [sharedFiles] = createResource(
     () => session().data?.user?.id ?? null,
     (userId) => fetchSharedFiles(!!userId)
@@ -147,7 +155,7 @@ export default function Home() {
             </button>
             <Show when={showBrandMessage()}>
               <div class="retro-brand-surprise" role="status">
-                Wow your mom is now super proud of you
+                this button is invincible, your finger is not
               </div>
             </Show>
           </div>
@@ -155,9 +163,12 @@ export default function Home() {
             <span style={{ color: "var(--text)", opacity: 0.5 }}>🔍</span>
             <input
               type="text"
-              placeholder="Search"
+              aria-label="Search saved machines"
+              placeholder={isLoggedIn() ? "Search saved machines" : "Sign in to search"}
               class="retro-search-input flex-1"
-              style={{ "min-width": "200px" }}
+              disabled={!isLoggedIn()}
+              value={searchQuery()}
+              onInput={(event) => setSearchQuery(event.currentTarget.value)}
             />
           </div>
         </div>
@@ -232,48 +243,58 @@ export default function Home() {
                     </div>
                   }
                 >
-                  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                    <For each={files()}>
-                      {(file) => (
-                        <a
-                          href={`/documents/${file.id}`}
-                          class="retro-file-card block border-3 hover:translate-y-[-2px] transition-transform"
-                        >
-                          {/* Document Preview */}
-                          <div
-                            class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
+                  <Show
+                    when={filteredFiles().length > 0}
+                    fallback={
+                      <div class="text-center py-12" role="status">
+                        <p class="retro-text retro-status-text mb-2">NO MACHINES FOUND</p>
+                        <p class="retro-search-empty">Try a different machine name.</p>
+                      </div>
+                    }
+                  >
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                      <For each={filteredFiles()}>
+                        {(file) => (
+                          <a
+                            href={`/documents/${file.id}`}
+                            class="retro-file-card block border-3 hover:translate-y-[-2px] transition-transform"
                           >
-                            <p
-                              class="truncate w-full text-xs mb-1"
-                              style={{
-                                color: "white",
-                                "font-weight": "bold",
-                                "font-size": "11px"
-                              }}
+                            {/* Document Preview */}
+                            <div
+                              class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
                             >
+                              <p
+                                class="truncate w-full text-xs mb-1"
+                                style={{
+                                  color: "white",
+                                  "font-weight": "bold",
+                                  "font-size": "11px"
+                                }}
+                              >
 
-                            </p>
-                            <MachineThumbnail fileId={file.id} />
-                          </div>
-                          {/* Document Info */}
-                          <div class="p-3">
-                            <p
-                              class="retro-file-card-name truncate mb-1"
-                              style={{ color: "white" }}
-                            >
-                              {file.filename}
-                            </p>
-                            <p
-                              class="retro-file-card-meta"
-                              style={{ color: "white" }}
-                            >
-                              Opened {formatRelativeTime(file.updated_at)}
-                            </p>
-                          </div>
-                        </a>
-                      )}
-                    </For>
-                  </div>
+                              </p>
+                              <MachineThumbnail fileId={file.id} />
+                            </div>
+                            {/* Document Info */}
+                            <div class="p-3">
+                              <p
+                                class="retro-file-card-name truncate mb-1"
+                                style={{ color: "white" }}
+                              >
+                                {file.filename}
+                              </p>
+                              <p
+                                class="retro-file-card-meta"
+                                style={{ color: "white" }}
+                              >
+                                Opened {formatRelativeTime(file.updated_at)}
+                              </p>
+                            </div>
+                          </a>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
                 </Show>
               </Show>
             </div>

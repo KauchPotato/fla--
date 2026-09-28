@@ -57,7 +57,7 @@ describe("analyzer — ordering", () => {
 
 describe("analyzer — settings", () => {
   it("accepts all valid single-tape variants", () => {
-    for (const v of ["single-tape", "multi-step", "computational"]) {
+    for (const v of ["single-tape", "multi-step", "computational", "nondeterministic"]) {
       expect(messages(`setvariant(${v});makestates(q0,q1);setalpha(a);setblank(_);makeaccept(q0);makehalt(q1)`)).toHaveLength(0);
     }
   });
@@ -235,20 +235,20 @@ describe("analyzer — declarations", () => {
     );
   });
 
-  it("rejects duplicate makeaccept", () => {
-    expect(messages("makestates(q0,q1);makeaccept(q0);makeaccept(q1)")).toContain(
+  it("accepts multiple accept states", () => {
+    expect(messages("makestates(q0,q1);makeaccept(q0);makeaccept(q1)")).not.toContain(
       "duplicate 'makeaccept' — only one accept state is allowed",
     );
   });
 
-  it("rejects duplicate makereject", () => {
-    expect(messages("makestates(q0,q1);makereject(q0);makereject(q1)")).toContain(
+  it("accepts multiple reject states", () => {
+    expect(messages("makestates(q0,q1);makereject(q0);makereject(q1)")).not.toContain(
       "duplicate 'makereject' — only one reject state is allowed",
     );
   });
 
-  it("rejects duplicate makehalt", () => {
-    expect(messages("makestates(q0,q1);makehalt(q0);makehalt(q1)")).toContain(
+  it("accepts multiple halt states", () => {
+    expect(messages("makestates(q0,q1);makehalt(q0);makehalt(q1)")).not.toContain(
       "duplicate 'makehalt' — only one halt state is allowed",
     );
   });

@@ -50,7 +50,7 @@ describe("CodeEditor Component", () => {
 
     const placeholder = container.querySelector(".cm-placeholder");
     expect(placeholder?.textContent).toContain("makeStates(q0,q1)");
-    expect(placeholder?.textContent).toContain("makeTransitions(q0/1->q1/1/R)");
+    expect(placeholder?.textContent).toContain("makeTransitions(q0, 0 -> q1, 1, R)");
     expect(placeholder?.textContent).toContain("\n");
   });
 

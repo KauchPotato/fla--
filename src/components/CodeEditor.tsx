@@ -338,10 +338,13 @@ export default function CodeEditor(props: CodeEditorProps) {
               <pre
                 tabIndex={0}
                 aria-label="Lexer tokens"
-                class="flex-1 min-h-0 overflow-auto"
+                class="token-stream-content flex-1 min-h-0"
                 style={{
                   margin: 0,
                   padding: "8px",
+                  "overflow-x": "hidden",
+                  "overflow-y": "auto",
+                  "scrollbar-width": "none",
                   "font-family": "JetBrains Mono, Consolas, monospace",
                   "font-size": "12px",
                   "line-height": "1.6",

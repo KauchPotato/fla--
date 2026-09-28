@@ -1,5 +1,6 @@
 import { autocompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { lex } from "./lexer";
+import { isMultiTapeVariant } from "../tmUtils";
 
 const tmKeywords = [
   "setvariant",
@@ -15,6 +16,14 @@ const tmKeywords = [
 ];
 
 const moveDirections = ["L", "R", "S"];
+const variants = [
+  "single-tape",
+  "multi-tape",
+  "multi-step",
+  "multi-tape-multi-step",
+  "computational",
+  "nondeterministic",
+];
 
 const markerRoles = new Set(["makeinit", "makeaccept", "makereject", "makehalt"]);
 
@@ -193,7 +202,7 @@ function tmCompletionSource(
   const variant = machineData?.variant ?? ctx.variant;
   const tapeCount = machineData?.tapeCount ?? ctx.tapeCount ?? 1;
 
-  const isMultiTape = variant === "multi" || variant === "multi-tape";
+  const isMultiTape = variant === "multi-tape" || variant === "multi-tape-multi-step";
 
   const options = [
     ...tmKeywords.map((kw) => ({
@@ -204,43 +213,21 @@ function tmCompletionSource(
     })),
   ];
 
-  if (isMultiTape) {
+  for (const supportedVariant of variants) {
     options.push({
-      label: "multi",
+      label: supportedVariant,
       type: "enum",
-      info: "Multi-tape variant",
-    });
-    for (let i = 1; i <= tapeCount; i++) {
-      options.push({
-        label: `L${i}`,
-        type: "text",
-        info: `Move tape ${i} left`,
-      });
-      options.push({
-        label: `R${i}`,
-        type: "text",
-        info: `Move tape ${i} right`,
-      });
-      options.push({
-        label: `S${i}`,
-        type: "text",
-        info: `Stay tape ${i}`,
-      });
-    }
-  } else {
-    options.push({
-      label: "single",
-      type: "enum",
-      info: "Single-tape variant",
-    });
-    moveDirections.forEach((dir) => {
-      options.push({
-        label: dir,
-        type: "text",
-        info: `Move ${dir === "L" ? "left" : dir === "R" ? "right" : "stay"}`,
-      });
+      info: `${isMultiTapeVariant(supportedVariant) ? "Multi" : "Single"}-tape machine variant`,
     });
   }
+
+  moveDirections.forEach((dir) => {
+    options.push({
+      label: dir,
+      type: "text",
+      info: `Move ${dir === "L" ? "left" : dir === "R" ? "right" : "stay"}`,
+    });
+  });
 
   return {
     from: word.from,
@@ -250,17 +237,17 @@ function tmCompletionSource(
 
 function getKeywordInfo(keyword: string, isMultiTape: boolean): string {
   const info: Record<string, string> = {
-    setvariant: "Set the TM variant (single or multi tape)",
+    setvariant: "Set a supported machine variant",
     settapecount: "Set the number of tapes (for multi-tape variant)",
     setalpha: "Declare the input alphabet symbols",
     setblank: "Declare the blank symbol",
-    makestates: "Declare all states (first state is initial, last is accept)",
+    makestates: "Declare state names; use marker calls to select initial and terminal states",
     makeinit: "Mark a state as the initial state",
     makeaccept: "Mark a state as the accept state",
     makereject: "Mark a state as the reject state",
     makehalt: "Mark a state as the halt state",
     maketransitions: isMultiTape
-      ? "Define transitions (from, read1, read2, ... -> to, write1, write2, ..., move1, move2, ...)"
+      ? "Define a transition with brace tuples: from, {reads} -> to, {writes}, {moves}"
       : "Define transitions (from, read -> to, write, move)",
   };
   return info[keyword] || "";

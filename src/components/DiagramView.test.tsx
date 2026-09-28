@@ -47,6 +47,9 @@ vi.mock("./TransitionForm", () => ({
 }));
 
 // Canvas / rendering mocks
+let nextAnimationFrame: FrameRequestCallback | undefined;
+let fillRectColors: string[] = [];
+let drawnTextFonts: string[] = [];
 const mockCtx = {
   save: vi.fn(),
   restore: vi.fn(),
@@ -60,15 +63,19 @@ const mockCtx = {
   arc: vi.fn(),
   stroke: vi.fn(),
   fill: vi.fn(),
-  fillText: vi.fn(),
+  fillText: vi.fn(() => drawnTextFonts.push((mockCtx as any).font)),
+  measureText: vi.fn((text: string) => ({ width: text.length * 6 })),
   strokeRect: vi.fn(),
-  fillRect: vi.fn(),
+  fillRect: vi.fn(() => fillRectColors.push((mockCtx as any).fillStyle)),
   closePath: vi.fn(),
   setLineDash: vi.fn(),
   strokeText: vi.fn(),
 };
 
 beforeEach(() => {
+  nextAnimationFrame = undefined;
+  fillRectColors = [];
+  drawnTextFonts = [];
   // Mock canvas getContext
   HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as any;
 
@@ -84,7 +91,10 @@ beforeEach(() => {
   });
 
   // Mock requestAnimationFrame / cancelAnimationFrame
-  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
+    nextAnimationFrame = callback;
+    return 1;
+  }));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
 
   // Mock devicePixelRatio
@@ -116,6 +126,39 @@ describe("DiagramView Component", () => {
     expect(diagramContainer).toBeTruthy();
     const canvas = diagramContainer!.querySelector("canvas");
     expect(canvas).toBeTruthy();
+  });
+
+  it("redraws the canvas and node labels with dark theme colors", () => {
+    const previousTheme = document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = "light";
+    try {
+      render(() => <DiagramView />, container);
+      expect(fillRectColors[0]).toBe("#fff");
+      expect((mockCtx as any).fillStyle).toBe("#333");
+
+      document.documentElement.dataset.theme = "dark";
+      nextAnimationFrame?.(0);
+
+      expect(fillRectColors.at(-1)).toBe("#191e24");
+      expect((mockCtx as any).fillStyle).toBe("#e7ebef");
+    } finally {
+      if (previousTheme === undefined) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = previousTheme;
+    }
+  });
+
+  it("shrinks transition labels as connected states move closer", async () => {
+    const { setMachineForTests } = await import("../store/machineStore") as any;
+    setMachineForTests("states", 1, "x", 300);
+    render(() => <DiagramView />, container);
+    const wideArrowFontSize = Number.parseFloat(drawnTextFonts[0]);
+
+    setMachineForTests("states", 1, "x", 170);
+    nextAnimationFrame?.(0);
+    const closeArrowFontSize = Number.parseFloat(drawnTextFonts[3]);
+
+    expect(closeArrowFontSize).toBeLessThan(wideArrowFontSize);
+    setMachineForTests("states", 1, "x", 300);
   });
 
   it("renders grid, fit, reset zoom, undo, and redo buttons", () => {
@@ -436,12 +479,12 @@ describe("DiagramView Component", () => {
     canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
     mockCtx.fillRect.mockClear();
     renderFrame();
-    expect(mockCtx.fillRect).toHaveBeenCalledTimes(17);
+    expect(mockCtx.fillRect).toHaveBeenCalledTimes(18);
 
     canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
     mockCtx.fillRect.mockClear();
     renderFrame();
-    expect(mockCtx.fillRect).toHaveBeenCalledTimes(1);
+    expect(mockCtx.fillRect).toHaveBeenCalledTimes(2);
   });
 
   it("starts an arrow by dragging from a circumference port", () => {

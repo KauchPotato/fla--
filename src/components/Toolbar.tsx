@@ -1,4 +1,4 @@
-import { Show, createSignal } from "solid-js";
+import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
 import ThemeToggle from "./ThemeToggle";
 import type { ComplexityMetrics } from "../engine/simulator";
@@ -68,6 +68,73 @@ export default function Toolbar(props: ToolbarProps) {
   const [editingName, setEditingName] = createSignal(false);
   const [nameInput, setNameInput] = createSignal(props.filename || "Untitled");
   const [pngDialogOpen, setPngDialogOpen] = createSignal(false);
+  const [helpOpen, setHelpOpen] = createSignal(false);
+  const [helpOffset, setHelpOffset] = createSignal({ x: 0, y: 0 });
+  let helpButton: HTMLButtonElement | undefined;
+  let helpCloseButton: HTMLButtonElement | undefined;
+  let helpDialog: HTMLElement | undefined;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  let helpDragCleanup: (() => void) | undefined;
+
+  function stopHelpDrag() {
+    if (!helpDragCleanup) return;
+    helpDragCleanup();
+    helpDragCleanup = undefined;
+    if (typeof document !== "undefined") {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    }
+  }
+
+  function startHelpDrag(event: MouseEvent) {
+    if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    event.preventDefault();
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOffsetX = helpOffset().x;
+    dragOffsetY = helpOffset().y;
+    document.body.style.cursor = "move";
+    document.body.style.userSelect = "none";
+
+    const handleMove = (moveEvent: MouseEvent) => {
+      const maxX = Math.max(0, (window.innerWidth - (helpDialog?.offsetWidth ?? 0)) / 2 - 12);
+      const maxY = Math.max(0, (window.innerHeight - (helpDialog?.offsetHeight ?? 0)) / 2 - 12);
+      setHelpOffset({
+        x: Math.max(-maxX, Math.min(maxX, dragOffsetX + moveEvent.clientX - dragStartX)),
+        y: Math.max(-maxY, Math.min(maxY, dragOffsetY + moveEvent.clientY - dragStartY)),
+      });
+    };
+    const handleUp = () => stopHelpDrag();
+    document.addEventListener("mousemove", handleMove);
+    document.addEventListener("mouseup", handleUp);
+    helpDragCleanup = () => {
+      document.removeEventListener("mousemove", handleMove);
+      document.removeEventListener("mouseup", handleUp);
+    };
+  }
+
+  onCleanup(stopHelpDrag);
+
+  createEffect(() => {
+    if (!helpOpen()) return;
+    const handleHelpKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeHelp();
+      }
+    };
+    window.addEventListener("keydown", handleHelpKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", handleHelpKeyDown));
+    queueMicrotask(() => helpCloseButton?.focus());
+  });
+
+  function closeHelp() {
+    stopHelpDrag();
+    setHelpOpen(false);
+    helpButton?.focus();
+  }
 
   const handlePNGButton = () => {
     props.onReset();
@@ -464,6 +531,12 @@ export default function Toolbar(props: ToolbarProps) {
                 style={{ ...inputStyle, width: "80px", "font-family": "var(--font-retro)" }}
                 value={props.input}
                 onInput={(e) => props.onInputChange(e.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    props.onPlay();
+                  }
+                }}
                 placeholder="1011"
                 spellcheck={false}
               />
@@ -621,13 +694,13 @@ export default function Toolbar(props: ToolbarProps) {
               style={{
                 "font-family": "var(--font-retro)",
                 "font-size": "8px",
-                width: "36px",
+                width: "58px",
                 padding: "4px",
                 background: "var(--surface)",
                 color: "var(--text)",
                 border: "1px solid var(--ink)",
                 "border-radius": "2px",
-                "text-align": "center",
+                "text-align": "left",
               }}
               value={machine.tapeCount}
               onInput={(e) => setTapeCount(Number(e.currentTarget.value))}
@@ -708,7 +781,30 @@ export default function Toolbar(props: ToolbarProps) {
           </button>
         </div>
       </div>
-      <div class="ml-auto">
+      <div class="ml-auto flex items-center gap-2">
+        <button
+          ref={helpButton}
+          type="button"
+          aria-label="Editor help"
+          title="Editor help"
+          onClick={() => {
+            setHelpOffset({ x: 0, y: 0 });
+            setHelpOpen(true);
+          }}
+          style={{
+            ...btnBaseNoShadow,
+            width: "36px",
+            height: "36px",
+            padding: 0,
+            "font-size": "16px",
+            "line-height": "1",
+            "background-color": "var(--primary-blue)",
+            color: "white",
+            border: "3px solid var(--ink)",
+          }}
+        >
+          ?
+        </button>
         <ThemeToggle />
       </div>
 
@@ -759,6 +855,177 @@ export default function Toolbar(props: ToolbarProps) {
               CANCEL
             </button>
           </div>
+        </div>
+      </Show>
+
+      <Show when={helpOpen()}>
+        <div
+          class="fixed inset-0 flex items-center justify-center p-4"
+          style={{
+            "z-index": 1300,
+            "background-color": "rgba(0,0,0,0.6)",
+          }}
+          onClick={closeHelp}
+        >
+          <section
+            ref={helpDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editor-help-title"
+            class="flex flex-col"
+            style={{
+              width: "min(760px, 100%)",
+              "max-height": "min(82vh, 760px)",
+              overflow: "hidden",
+              transform: `translate(${helpOffset().x}px, ${helpOffset().y}px)`,
+              background: "var(--surface)",
+              color: "var(--text)",
+              border: "4px solid var(--ink)",
+              "box-shadow": "10px 10px 0 var(--shadow)",
+              "font-family": '"Lucida Console", Monaco, monospace',
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header
+              class="flex items-center justify-between gap-4 px-5 py-4"
+              style={{
+                "background-color": "var(--primary-blue)",
+                color: "white",
+                "border-bottom": "4px solid var(--ink)",
+                cursor: "move",
+                "user-select": "none",
+              }}
+              onMouseDown={startHelpDrag}
+            >
+              <div>
+                <p style={{ "font-family": "var(--font-retro)", "font-size": "8px", opacity: 0.8 }}>
+                  FIELD GUIDE
+                </p>
+                <h2 id="editor-help-title" style={{ "font-family": "var(--font-retro)", "font-size": "12px", "line-height": "1.7", "margin-top": "8px" }}>
+                  EDITOR HELP
+                </h2>
+              </div>
+              <button
+                ref={helpCloseButton}
+                type="button"
+                aria-label="Close editor help"
+                title="Close"
+                onClick={closeHelp}
+                style={{
+                  width: "36px",
+                  height: "36px",
+                  flex: "none",
+                  border: "3px solid var(--ink)",
+                  "background-color": "var(--surface-light)",
+                  color: "var(--text)",
+                  "font-size": "22px",
+                  cursor: "pointer",
+                }}
+              >
+                ×
+              </button>
+            </header>
+
+            <style>{`
+              .toolbar-help-list {
+                display: block;
+                list-style: disc;
+                padding-left: 22px;
+                margin: 0;
+                color: var(--text);
+                font-size: 13px;
+                line-height: 1.65;
+              }
+              .toolbar-help-list li {
+                display: list-item;
+                padding-left: 4px;
+                margin-bottom: 9px;
+              }
+              .toolbar-help-list li:last-child { margin-bottom: 0; }
+              .toolbar-help-list li::marker {
+                color: var(--primary-red);
+                font-size: 1.15em;
+              }
+              .toolbar-help-list code {
+                display: inline-block;
+                max-width: 100%;
+                padding: 2px 4px;
+                border: 1px solid var(--ink);
+                background: var(--bg);
+                color: var(--text);
+                font-size: 12px;
+                overflow-wrap: anywhere;
+                vertical-align: baseline;
+              }
+            `}</style>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 overflow-y-auto p-5">
+              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
+                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+                  BUILD THE MACHINE
+                </h3>
+                <ul class="toolbar-help-list">
+                  <li>Click empty canvas space to add a state. Drag a state to reposition it, then right-click it to rename it or mark it as start, accept, reject, or halt.</li>
+                  <li>Drag from a state port to another state to create a transition. Hold Shift while connecting a state to itself to make a loop.</li>
+                  <li>Right-click a transition to edit its symbols, direction, or delete it.</li>
+                </ul>
+              </section>
+
+              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
+                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+                  MOVE AROUND
+                </h3>
+                <ul class="toolbar-help-list">
+                  <li>Drag empty canvas space to pan. Use the mouse wheel to zoom.</li>
+                  <li>Middle-drag, or hold Space and left-drag, to pan without changing a state.</li>
+                  <li>Use the grid button in the diagram to toggle the alignment grid.</li>
+                </ul>
+              </section>
+
+              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
+                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+                  RUN AND DEBUG
+                </h3>
+                <ul class="toolbar-help-list">
+                  <li>Enter an input, then use Run to animate the machine, Step to advance one transition, and Reset to start over.</li>
+                  <li>Adjust SPD to change animation speed. CAM toggles automatic camera tracking.</li>
+                  <li>Choose a machine variant from the selector. Multi-tape variants let you set the tape count; non-deterministic machines also have a computation tree.</li>
+                </ul>
+              </section>
+
+              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
+                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+                  TEST INPUTS
+                </h3>
+                <ul class="toolbar-help-list">
+                  <li>Switch from SINGLE INPUT to I/O TESTING, then choose EDIT TESTS.</li>
+                  <li>Write cases as <code>makeiotest(name, cutoff, input, expectedOutput, acc);</code> or use <code>rej</code> for rejection.</li>
+                  <li>Use <code>*</code> when you do not need to check output. Run tests to see results beside each case.</li>
+                </ul>
+              </section>
+
+              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
+                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+                  EDIT AS CODE
+                </h3>
+                <ul class="toolbar-help-list">
+                  <li>Use the CODE panel to edit the machine description with syntax highlighting and completion.</li>
+                  <li>Compiler errors appear beneath the editor. Select an error to jump to its line; use the lightbulb to apply a suggested quick fix.</li>
+                  <li>Use TRANSITIONS to edit rules directly. TESTS shows outcomes, COMPLEXITY plots run cost, and TREE lets you inspect non-deterministic branches.</li>
+                </ul>
+              </section>
+
+              <section class="toolbar-help-section pb-4">
+                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+                  SAVE AND SHARE
+                </h3>
+                <ul class="toolbar-help-list">
+                  <li>Select the machine name to rename it. Save stores the current machine; JSON downloads a machine file.</li>
+                  <li>PNG offers diagram, instruction-table, or combined export.</li>
+                  <li>Use INVITE to collaborate on a saved machine when you have permission.</li>
+                </ul>
+              </section>
+            </div>
+          </section>
         </div>
       </Show>
     </div>

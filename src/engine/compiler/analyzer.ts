@@ -46,6 +46,7 @@ const VALID_VARIANTS: ReadonlySet<string> = new Set([
   "multi-step",
   "multi-tape-multi-step",
   "computational",
+  "nondeterministic",
 ]);
 
 function levenshtein(a: string, b: string): number {
@@ -291,20 +292,20 @@ function validateDeclarations(declarations: Declaration[], diags: SemanticDiagno
           diags.push(diag(decl.loc, `'${fnName}' takes exactly 1 argument, got ${decl.args.length}`));
           continue;
         }
-        if (markerRoles.has(decl.role)) {
+        if (decl.role === "init" && markerRoles.has(decl.role)) {
           diags.push(diag(decl.loc, `duplicate '${fnName}' — only one ${decl.role} state is allowed`));
           continue;
         }
         const name = decl.args[0];
         if (!states.has(name.name)) {
           diags.push(diag(name.loc, `state '${name.name}' is not declared`));
-        } else if (stateMarkerRoles.has(name.name)) {
+        } else if (stateMarkerRoles.has(name.name) && stateMarkerRoles.get(name.name) !== decl.role) {
           const existingRole = stateMarkerRoles.get(name.name)!;
           diags.push(diag(name.loc, `state '${name.name}' is already marked as ${existingRole} — cannot also be ${decl.role}`));
         } else {
           stateMarkerRoles.set(name.name, decl.role);
         }
-        markerRoles.set(decl.role, decl.loc);
+        if (decl.role === "init") markerRoles.set(decl.role, decl.loc);
         if (decl.role === "accept" || decl.role === "reject" || decl.role === "halt") {
           terminalStates.add(name.name);
         }

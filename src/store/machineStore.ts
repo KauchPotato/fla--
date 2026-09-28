@@ -2,7 +2,8 @@ import { createStore, produce } from "solid-js/store";
 import { createSignal } from "solid-js";
 import type { State, Transition, Variant } from "../engine/types";
 import { BLANK } from "../engine/types";
-import turingParser from "../engine/parser";
+import { parse as parseMachineSource } from "../engine/compiler/parser";
+import type { Group, Program } from "../engine/compiler/ast";
 import { generateCode } from "./codegen";
 import {
   isValidMoveSequence,
@@ -73,6 +74,92 @@ function resync() {
   setParseError(null);
 }
 
+type ParsedState = Pick<State, "label" | "isStart" | "isAccept" | "isReject" | "isHalt">;
+
+interface ParsedMachine {
+  states: ParsedState[];
+  transitions: Pick<Transition, "curr_state" | "next_state" | "input" | "output" | "direction">[];
+  inputAlphabet: string[];
+  blank: string;
+  variant: Variant;
+  tapeCount: number;
+}
+
+function groupSymbols(group: Group): string[] {
+  return group.kind === "tuple"
+    ? group.elements.map((symbol) => symbol.text)
+    : [group.text];
+}
+
+function machineFromProgram(program: Program): ParsedMachine {
+  let variant: Variant = "single-tape";
+  let tapeCount = 1;
+  let inputAlphabet: string[] = [];
+  let blank = BLANK;
+
+  for (const setting of program.settings) {
+    const value = setting.args[0]?.text;
+    if (!value) continue;
+    if (setting.kind === "variant") {
+      const normalized = normalizeVariant(value);
+      if (normalized === value) variant = normalized;
+    } else {
+      const parsedCount = parseInt(value, 10);
+      if (!isNaN(parsedCount) && parsedCount >= 1) tapeCount = parsedCount;
+    }
+  }
+
+  const states: ParsedState[] = [];
+  const declarations = [...program.declarations].sort((a, b) => a.loc.from - b.loc.from);
+  for (const declaration of declarations) {
+    switch (declaration.kind) {
+      case "alphabet":
+        inputAlphabet = declaration.symbols.map((symbol) => symbol.text);
+        break;
+      case "blank":
+        blank = declaration.args[0]?.text || BLANK;
+        break;
+      case "states":
+        states.splice(
+          0,
+          states.length,
+          ...declaration.names.map((name) => ({
+            label: name.name,
+            isStart: false,
+            isAccept: false,
+            isReject: false,
+            isHalt: false,
+          })),
+        );
+        break;
+      case "marker": {
+        const state = states.find((candidate) => candidate.label === declaration.args[0]?.name);
+        if (!state) break;
+        if (declaration.role === "init") state.isStart = true;
+        else if (declaration.role === "accept") state.isAccept = true;
+        else if (declaration.role === "reject") state.isReject = true;
+        else state.isHalt = true;
+        break;
+      }
+    }
+  }
+
+  return {
+    states,
+    transitions: program.transitions.map((transition) => ({
+      curr_state: transition.from.name,
+      next_state: transition.to.name,
+      input: groupSymbols(transition.read),
+      output: groupSymbols(transition.write),
+      direction: groupSymbols(transition.move),
+    })),
+    inputAlphabet,
+    blank,
+    variant,
+    tapeCount,
+  };
+}
+
 /** Parse code text → update machine. Leaves machine untouched on error. */
 function updateFromSource(text: string, skipResync = false) {
   setSource(text);
@@ -83,13 +170,15 @@ function updateFromSource(text: string, skipResync = false) {
   }
 
   try {
-    const result = turingParser(text);
-    if (!result || !result.TM) {
-      setParseError("Could not parse code. Check your syntax.");
+    const result = parseMachineSource(text);
+    if (result.diagnostics.length > 0) {
+      setParseError(result.diagnostics.map((diagnostic) =>
+        `Line ${diagnostic.line}: ${diagnostic.message}`,
+      ).join(" | "));
       return;
     }
 
-    const tm = result.TM;
+    const tm = machineFromProgram(result.program);
     const errors: string[] = [];
 
     const variant = normalizeVariant(tm.variant || "single-tape");
@@ -102,7 +191,7 @@ function updateFromSource(text: string, skipResync = false) {
     }
 
     // Deduplicate state labels
-    const rawStates = tm.states || [];
+    const rawStates = tm.states;
     const labelSet = new Set<string>();
     const uniqueStates: any[] = [];
     for (const s of rawStates) {
@@ -146,7 +235,7 @@ function updateFromSource(text: string, skipResync = false) {
     // Filter & sanitize transitions
     const newTransitions: Transition[] = [];
     let skipped = 0;
-    for (const t of tm.transitions || []) {
+    for (const t of tm.transitions) {
       const currId = labelToId.get(t.curr_state);
       const nextId = labelToId.get(t.next_state);
       if (!currId || !nextId) {
@@ -201,26 +290,22 @@ function updateFromSource(text: string, skipResync = false) {
       errors.push(`${skipped} invalid transition(s) ignored`);
     }
 
+    const tapeAlphaSet = new Set<string>([tm.blank, ...tm.inputAlphabet]);
+    for (const transition of newTransitions) {
+      for (const symbol of transition.input) tapeAlphaSet.add(symbol);
+      for (const symbol of transition.output) tapeAlphaSet.add(symbol);
+    }
+    const tapeAlphabet = Array.from(tapeAlphaSet);
+
     // Apply to store
     setMachine(
       produce((m) => {
         m.states = newStates;
         m.transitions = newTransitions;
-        m.inputAlphabet = tm.inputAlphabet || [];
-
-        // Compute tape alphabet if not provided or empty
-        let tapeAlphabet = tm.tapeAlphabet || [];
-        if (tapeAlphabet.length === 0) {
-          const tapeAlphaSet = new Set<string>([tm.blank || BLANK, ...(tm.inputAlphabet || [])]);
-          for (const t of newTransitions) {
-            for (const sym of t.input) tapeAlphaSet.add(sym);
-            for (const sym of t.output) tapeAlphaSet.add(sym);
-          }
-          tapeAlphabet = Array.from(tapeAlphaSet);
-        }
+        m.inputAlphabet = tm.inputAlphabet;
         m.tapeAlphabet = tapeAlphabet;
 
-        m.blank = (tm as any).blank || "_";
+        m.blank = tm.blank || BLANK;
         m.variant = variant;
         m.tapeCount = tapeCount;
       })
@@ -232,8 +317,8 @@ function updateFromSource(text: string, skipResync = false) {
           states: newStates,
           transitions: newTransitions,
           tape: [],
-          inputAlphabet: tm.inputAlphabet || [],
-          tapeAlphabet: tm.tapeAlphabet || ["_"],
+          inputAlphabet: tm.inputAlphabet,
+          tapeAlphabet,
           variant,
           tapeCount,
         })

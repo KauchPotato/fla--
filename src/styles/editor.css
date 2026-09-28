@@ -30,6 +30,10 @@
   align-items: center;
 }
 
+.token-stream-content::-webkit-scrollbar {
+  display: none;
+}
+
 /* Instructions */
 .instructions-list {
   font-size: 10px;

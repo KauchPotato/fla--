@@ -176,7 +176,40 @@
 }
 
 .toolbar-panel > div:not(.toolbar-export-dialog) input[type="number"] {
-  padding: 0 4px !important;
+  padding: 0 18px 0 6px !important;
+  text-align: left !important;
+}
+
+.toolbar-panel button:not(:disabled) {
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    filter 120ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .toolbar-panel button:not(:disabled):hover {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+    box-shadow: 0 4px 0 var(--shadow) !important;
+  }
+}
+
+.toolbar-panel button:not(:disabled):active {
+  transform: translateY(2px) scale(0.98);
+  filter: brightness(0.96);
+  box-shadow: 0 0 0 var(--shadow) !important;
+}
+
+.toolbar-panel button:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-panel button:not(:disabled) {
+    transition: none;
+  }
 }
 
 .toolbar-control-group {

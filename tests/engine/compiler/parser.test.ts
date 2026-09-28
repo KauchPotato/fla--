@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { parse } from "~/engine/compiler/parser";
 import type { Group, Tuple } from "~/engine/compiler/ast";
+import { generateCode } from "~/store/codegen";
 
 function texts(group: Group): string[] {
   return group.kind === "tuple" ? group.elements.map((s) => s.text) : [group.text];
@@ -14,6 +15,26 @@ function tuple(group: Group): Tuple {
 // ─── Happy paths ──────────────────────────────────────────────────────────────
 
 describe("parse — valid programs", () => {
+  it("parses code generated for a multi-tape machine", () => {
+    const source = generateCode(
+      [
+        { id: "0", label: "q0", x: 0, y: 0, isStart: true, isAccept: false, isReject: false },
+        { id: "1", label: "q1", x: 100, y: 0, isStart: false, isAccept: true, isReject: false },
+      ],
+      [{ id: "0", curr_state: "0", next_state: "1", input: ["a", "_"], output: ["b", "_"], direction: ["R", "S"] }],
+      ["a", "b"],
+      "_",
+      "multi-tape",
+      2,
+    );
+    const { program, diagnostics } = parse(source);
+
+    expect(diagnostics).toEqual([]);
+    expect(texts(program.transitions[0].read)).toEqual(["a", "_"]);
+    expect(texts(program.transitions[0].write)).toEqual(["b", "_"]);
+    expect(texts(program.transitions[0].move)).toEqual(["R", "S"]);
+  });
+
   it("returns an empty program and no diagnostics for empty input", () => {
     const { program, diagnostics } = parse("");
     expect(program).toEqual({ settings: [], declarations: [], transitions: [] });

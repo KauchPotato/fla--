@@ -12,9 +12,53 @@ import { assignColor } from "../collab/colors";
 const STATE_RADIUS = 30;
 const STATE_PORT_RADIUS = 4;
 const STATE_PORT_COUNT = 8;
-const ACTIVE_STATE_HIGHLIGHT = "#8b5cf6";
 const ARROW_HIT_TOLERANCE = 14;
 const POINTER_MOVE_TOLERANCE = 8;
+
+type DiagramPalette = {
+  canvas: string;
+  grid: string;
+  ink: string;
+  nodeFill: string;
+  nodeText: string;
+  active: string;
+  selection: string;
+  selectionGlow: string;
+  tempArrow: string;
+  accept: string;
+  reject: string;
+  halt: string;
+};
+
+let paletteTheme: string | undefined;
+let cachedPalette: DiagramPalette;
+
+function getDiagramPalette(): DiagramPalette {
+  const theme = document.documentElement.dataset.theme ?? "light";
+  if (cachedPalette && paletteTheme === theme) return cachedPalette;
+
+  const styles = getComputedStyle(document.documentElement);
+  const color = (name: string, fallback: string) =>
+    styles.getPropertyValue(name).trim() || fallback;
+  const dark = theme === "dark";
+
+  cachedPalette = {
+    canvas: color("--diagram-canvas", dark ? "#191e24" : "#fff"),
+    grid: color("--diagram-grid", dark ? "rgba(231, 235, 239, 0.12)" : "rgba(74, 48, 24, 0.12)"),
+    ink: color("--diagram-ink", dark ? "#e7ebef" : "#333"),
+    nodeFill: color("--diagram-node-fill", dark ? "#2b333b" : "#fff"),
+    nodeText: color("--diagram-node-text", dark ? "#e7ebef" : "#333"),
+    active: color("--diagram-active", dark ? "#c18b38" : "#e67700"),
+    selection: color("--diagram-selection", dark ? "#70c1b5" : "#00897b"),
+    selectionGlow: color("--diagram-selection-glow", dark ? "rgba(112, 193, 181, 0.8)" : "rgba(0, 137, 123, 0.8)"),
+    tempArrow: color("--diagram-temp-arrow", dark ? "#a5b0ba" : "#666"),
+    accept: color("--accept-green", dark ? "#6eaa79" : "#2a9d2a"),
+    reject: color("--reject-red", dark ? "#c24c4c" : "#d32f2f"),
+    halt: color("--primary-blue", dark ? "#2e5474" : "#2979ff"),
+  };
+  paletteTheme = theme;
+  return cachedPalette;
+}
 
 // Geometry helpers
 function dist(x1: number, y1: number, x2: number, y2: number): number {
@@ -625,6 +669,7 @@ export default function DiagramView(props: {
 
     const store = machine;
     const dpr = window.devicePixelRatio || 1;
+    const palette = getDiagramPalette();
 
     // --- Camera interpolation for cinematic mode ---
     if (props.dynamicMode) {
@@ -680,7 +725,7 @@ export default function DiagramView(props: {
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = palette.canvas;
     ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
 
     // Apply camera transforms: user (base pan/zoom) then dynamic (cinematic)
@@ -704,7 +749,7 @@ export default function DiagramView(props: {
       const startY = Math.floor(worldTop / gridSize) * gridSize;
 
       ctx.save();
-      ctx.strokeStyle = "rgba(74, 48, 24, 0.12)";
+      ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1 / totalZoom;
       ctx.beginPath();
       for (let x = startX; x <= worldRight; x += gridSize) {
@@ -727,8 +772,8 @@ export default function DiagramView(props: {
       const startY = startState.y;
       const endX = startState.x - STATE_RADIUS;
       const endY = startState.y;
-      ctx.strokeStyle = "#333";
-      ctx.fillStyle = "#333";
+      ctx.strokeStyle = palette.ink;
+      ctx.fillStyle = palette.ink;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
@@ -767,13 +812,13 @@ export default function DiagramView(props: {
       // Determine color: active > creator > default
       let transColor: string;
       if (hasActive) {
-        transColor = "#e67700";
+        transColor = palette.active;
       } else if (props.collabSession) {
         // Use the first transition's creator color if available
         const creatorId = transitions.find((t) => t.createdBy)?.createdBy;
-        transColor = creatorId ? assignColor(creatorId) : "#333";
+        transColor = creatorId ? assignColor(creatorId) : palette.ink;
       } else {
-        transColor = "#333";
+        transColor = palette.ink;
       }
 
       ctx.strokeStyle = transColor;
@@ -811,8 +856,16 @@ export default function DiagramView(props: {
 
         const labels = transitions.map((t) => formatTransitionLabel(t, store.tapeCount));
         const combinedLabel = labels.join("; ");
-        
+
+        const arrowLength = dist(start.x, start.y, end.x, end.y);
         ctx.font = "12px Arial";
+        const measuredWidth = ctx.measureText(combinedLabel).width;
+        const availableWidth = Math.max(10, arrowLength - 12);
+        const fontSize = Math.max(
+          8,
+          Math.min(12, (12 * availableWidth) / Math.max(1, measuredWidth)),
+        );
+        ctx.font = `${fontSize}px Arial`;
         ctx.textAlign = "center";
         const perpX = -Math.sin(angle);
         const perpY = Math.cos(angle);
@@ -823,6 +876,11 @@ export default function DiagramView(props: {
         ctx.save();
         ctx.translate(labelX, labelY);
         ctx.rotate(labelAngle);
+        ctx.textBaseline = "middle";
+        const labelWidth = ctx.measureText(combinedLabel).width;
+        ctx.fillStyle = palette.canvas;
+        ctx.fillRect(-labelWidth / 2 - 3, -fontSize / 2 - 2, labelWidth + 6, fontSize + 4);
+        ctx.fillStyle = transColor;
         ctx.fillText(combinedLabel, 0, 0);
         ctx.restore();
       }
@@ -835,11 +893,11 @@ export default function DiagramView(props: {
       if (state.createdBy && props.collabSession) {
         strokeColor = assignColor(state.createdBy);
       } else {
-        strokeColor = state.isAccept ? "#2a9d2a" : state.isReject ? "#d32f2f" : state.isHalt ? "#2979ff" : "#333";
+        strokeColor = state.isAccept ? palette.accept : state.isReject ? palette.reject : state.isHalt ? palette.halt : palette.ink;
       }
 
       ctx.strokeStyle = strokeColor;
-      ctx.fillStyle = "#fff";
+      ctx.fillStyle = palette.nodeFill;
       ctx.lineWidth = 2;
 
       ctx.beginPath();
@@ -854,7 +912,7 @@ export default function DiagramView(props: {
       }
 
       if (state.isHalt) {
-        ctx.fillStyle = "#2979ff";
+        ctx.fillStyle = palette.halt;
         ctx.font = "bold 10px Arial";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -862,13 +920,13 @@ export default function DiagramView(props: {
       }
 
       if (state.isReject) {
-        ctx.strokeStyle = "#d32f2f";
+        ctx.strokeStyle = palette.reject;
         ctx.lineWidth = 3;
         const s = STATE_RADIUS * 0.5;
         ctx.strokeRect(state.x - s, state.y - s, s * 2, s * 2);
       }
 
-      ctx.fillStyle = "#333";
+      ctx.fillStyle = palette.nodeText;
       ctx.font = "14px Arial";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -877,9 +935,9 @@ export default function DiagramView(props: {
       // Active state highlight (simulation)
       if (state.id === props.currentStateId) {
         ctx.save();
-        ctx.strokeStyle = ACTIVE_STATE_HIGHLIGHT;
+        ctx.strokeStyle = palette.active;
         ctx.lineWidth = 3;
-        ctx.shadowColor = ACTIVE_STATE_HIGHLIGHT;
+        ctx.shadowColor = palette.active;
         ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.arc(state.x, state.y, STATE_RADIUS + 5, 0, Math.PI * 2);
@@ -889,7 +947,7 @@ export default function DiagramView(props: {
 
       if (state.id === selectedStateId()) {
         ctx.save();
-        ctx.strokeStyle = "#00897b";
+        ctx.strokeStyle = palette.selection;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(state.x, state.y, STATE_RADIUS + 8, 0, Math.PI * 2);
@@ -899,9 +957,9 @@ export default function DiagramView(props: {
 
       if (state.id === hoveredStateId() && state.id !== selectedStateId()) {
         ctx.save();
-        ctx.strokeStyle = "rgba(0, 137, 123, 0.8)";
+        ctx.strokeStyle = palette.selectionGlow;
         ctx.lineWidth = 2;
-        ctx.shadowColor = "#00897b";
+        ctx.shadowColor = palette.selection;
         ctx.shadowBlur = 4 + (Math.sin(Date.now() / 180) + 1) * 4;
         ctx.beginPath();
         ctx.arc(state.x, state.y, STATE_RADIUS + 5, 0, Math.PI * 2);
@@ -914,8 +972,8 @@ export default function DiagramView(props: {
           const angle = (i * Math.PI * 2) / STATE_PORT_COUNT;
           const port = statePortPoint(state, angle);
           const portSize = STATE_PORT_RADIUS * 2;
-          ctx.fillStyle = "#fff";
-          ctx.strokeStyle = "#00897b";
+          ctx.fillStyle = palette.nodeFill;
+          ctx.strokeStyle = palette.selection;
           ctx.lineWidth = 1.5;
           ctx.fillRect(port.x - STATE_PORT_RADIUS, port.y - STATE_PORT_RADIUS, portSize, portSize);
           ctx.strokeRect(port.x - STATE_PORT_RADIUS, port.y - STATE_PORT_RADIUS, portSize, portSize);
@@ -974,7 +1032,7 @@ export default function DiagramView(props: {
           ?? nearestStatePortIndex(source, targetPoint.x, targetPoint.y);
         const start = statePortAtIndex(source, sourcePortIndex);
         const end = targetPoint;
-        ctx.strokeStyle = "#666";
+        ctx.strokeStyle = palette.tempArrow;
         ctx.setLineDash([5, 5]);
         ctx.lineWidth = 2;
         ctx.beginPath();
