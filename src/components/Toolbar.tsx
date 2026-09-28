@@ -32,6 +32,8 @@ export interface ToolbarProps {
   fileId?: string;
   onRename?: (name: string) => void;
   onBack?: () => void;
+  onInvite?: () => void;
+  isOwner?: boolean;
 }
 
 const btnBase: Record<string, string> = {
@@ -661,6 +663,21 @@ export default function Toolbar(props: ToolbarProps) {
               disabled={props.saving}
             >
               {props.saving ? "..." : props.saved ? "SAVED" : "SAVE"}
+            </button>
+          </Show>
+          <Show when={props.onInvite && props.isOwner && props.fileId}>
+            <button
+              style={{
+                ...btnBaseNoShadow,
+                "background-color": "var(--primary-blue)",
+                color: "white",
+                cursor: "pointer",
+                "text-shadow": "1px 1px 0 var(--black)",
+                border: "3px solid var(--ink)",
+              }}
+              onClick={props.onInvite}
+            >
+              INVITE
             </button>
           </Show>
           <button

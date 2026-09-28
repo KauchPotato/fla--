@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
 import { lex } from "../engine/compiler/lexer";
 import { Parser } from "./tmParser";
@@ -7,6 +7,7 @@ import TestPanel from "./TestPanel";
 import type { TestCase } from "./TestModal";
 import type { MarkerTestResult } from "../engine/marker";
 import { ComplexityPanel } from "./ComplexityPanel";
+import type { CollabSession } from "../collab/collabSession";
 
 export interface CodeEditorProps {
   testCases: TestCase[];
@@ -15,6 +16,8 @@ export interface CodeEditorProps {
   testResults?: MarkerTestResult[];
   hasResults: boolean;
   singleInput: string;
+  collabSession?: CollabSession | null;
+  ready?: boolean;
 }
 
 export default function CodeEditor(props: CodeEditorProps) {
@@ -39,7 +42,7 @@ export default function CodeEditor(props: CodeEditorProps) {
     window.clearTimeout(debounceHandle);
 
     debounceHandle = window.setTimeout(() => {
-      updateFromSource(value);
+      updateFromSource(value, true);
       editingLocally = false;
     }, 200);
   }
@@ -167,9 +170,15 @@ export default function CodeEditor(props: CodeEditorProps) {
           }}
         >
           <div class="w-1/4 h-full min-w-0 overflow-hidden flex flex-col">
-            <div class="flex-1 min-h-0 overflow-hidden">
-              <Parser value={source()} onChange={handleInput} />
-            </div>
+            <Show when={props.ready !== false}>
+              <div class="flex-1 min-h-0 overflow-hidden">
+                <Parser
+                  value={source()}
+                  onChange={handleInput}
+                  collabSession={props.collabSession}
+                />
+              </div>
+            </Show>
             <section
               aria-label="Lexer token stream"
               class="flex flex-col min-h-0 shrink-0 m-2"
@@ -223,6 +232,7 @@ export default function CodeEditor(props: CodeEditorProps) {
               testResults={props.testResults}
               hasResults={props.hasResults}
               active={mode() === "tests"}
+              collabSession={props.collabSession}
             />
           </div>
 
