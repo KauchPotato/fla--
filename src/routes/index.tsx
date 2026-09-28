@@ -41,6 +41,51 @@ async function fetchSharedFiles(loggedIn: boolean): Promise<FileRow[]> {
   return res.json();
 }
 
+function handleNewDocument() {
+  window.location.href = "/editor/blank";
+}
+
+function DocumentCards(props: { class?: string }) {
+  return (
+    <div
+      class={`flex gap-4 justify-center ${props.class ?? ""}`}
+      style={{ "width": "100%" }}
+    >
+      <button
+        onClick={handleNewDocument}
+        class="retro-doc-card flex-shrink-0 w-44 h-56 flex flex-col items-center justify-start gap-4 hover:translate-y-[-2px] transition-transform"
+      >
+        <div
+          class="retro-doc-card-thumb h-32 border-2 flex items-center justify-center self-stretch"
+        >
+          <span style={{ "font-size": "40px", opacity: 0.3 }}>+</span>
+        </div>
+        <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
+          NEW DOCUMENT
+        </span>
+      </button>
+
+      <For each={Object.entries(examples)}>
+        {([name, json]) => (
+          <a
+            href={`/editor/${name}`}
+            class="retro-doc-card flex-shrink-0 w-44 h-56 flex flex-col items-center justify-start gap-4 hover:translate-y-[-2px] transition-transform"
+          >
+            <div
+              class="retro-doc-card-thumb h-32 border-2 overflow-hidden flex self-stretch"
+            >
+              <MachineThumbnail machine={json} />
+            </div>
+            <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
+              {name}
+            </span>
+          </a>
+        )}
+      </For>
+    </div>
+  );
+}
+
 export default function Home() {
   const session = authClient.useSession();
   const [showBrandMessage, setShowBrandMessage] = createSignal(false);
@@ -82,10 +127,6 @@ export default function Home() {
   const userInitial = () =>
     session().data?.user?.name?.[0]?.toUpperCase() ||
     session().data?.user?.email?.[0]?.toUpperCase() || "U";
-
-  async function handleNewDocument() {
-    window.location.href = "/editor/blank";
-  }
 
   return (
     <div class="min-h-screen" style={{ "background-color": "var(--bg-color)" }}>
@@ -158,32 +199,13 @@ export default function Home() {
             <h1>FLA-- TM Editor</h1>
             <hr class="retro-separator" />
 
+            <DocumentCards class="mb-6" />
+
             <div class="flex items-center justify-between mb-4">
               <h2 class="retro-text retro-section-title">
                 Recent documents
               </h2>
-              <div class="flex items-center gap-3">
-                <span style={{ color: "var(--text)", "font-size": "12px" }}>
-                  Owned by anyone
-                </span>
-                <button
-                  class="pixel-btn retro-icon-btn"
-                >
-                  📋
-                </button>
-                <button
-                  class="pixel-btn retro-icon-btn"
-                >
-                  🔤
-                </button>
-                <button
-                  class="pixel-btn retro-icon-btn"
-                >
-                  📁
-                </button>
-              </div>
             </div>
-
             <div class="pixel-panel">
               <Show
                 when={!files.loading}
@@ -320,39 +342,7 @@ export default function Home() {
             <hr class="retro-separator" />
 
             {/* Document cards */}
-            <div class="flex gap-4 justify-center mb-16" style={{ "width": "100%" }}>
-              <button
-                onClick={handleNewDocument}
-                class="retro-doc-card flex-shrink-0 w-44 h-56 flex flex-col items-center justify-start gap-4 hover:translate-y-[-2px] transition-transform"
-              >
-                <div
-                  class="retro-doc-card-thumb h-32 border-2 flex items-center justify-center self-stretch"
-                >
-                  <span style={{ "font-size": "40px", opacity: 0.3 }}>+</span>
-                </div>
-                <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
-                  NEW DOCUMENT
-                </span>
-              </button>
-
-              <For each={Object.entries(examples)}>
-                {([name, json]) => (
-                  <a
-                    href={`/editor/${name}`}
-                    class="retro-doc-card flex-shrink-0 w-44 h-56 flex flex-col items-center justify-start gap-4 hover:translate-y-[-2px] transition-transform"
-                  >
-                    <div
-                      class="retro-doc-card-thumb h-32 border-2 overflow-hidden flex self-stretch"
-                    >
-                      <MachineThumbnail machine={json} />
-                    </div>
-                    <span class="retro-text retro-doc-card-label" style={{ "font-size": "0.9rem" }}>
-                      {name}
-                    </span>
-                  </a>
-                )}
-              </For>
-            </div>
+            <DocumentCards class="mb-16" />
 
             <hr class="retro-separator" />
 
