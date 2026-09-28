@@ -6,7 +6,10 @@ import {
   run,
   computeComplexity,
   buildComputationTree,
+  isAccepted,
+  bfsFlatten,
 } from "./simulator";
+import { isNondeterministicVariant } from "./tmUtils";
 import type { TuringMachine, Configuration, State, Transition } from "./types";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -505,5 +508,138 @@ describe("buildComputationTree", () => {
       return 1 + Math.max(...node.children.map(maxDepth));
     }
     expect(maxDepth(tree)).toBeLessThan(100);
+  });
+
+  it("respects maxNodes cap", () => {
+    const machine = makeMachine({
+      states: [
+        { id: "q0", label: "q0", isStart: true },
+        { id: "q1", label: "q1", isAccept: true },
+        { id: "q2", label: "q2", isReject: true },
+      ],
+      transitions: [
+        { curr: "q0", input: ["1"], next: "q1", output: ["1"], direction: ["R"] },
+        { curr: "q0", input: ["1"], next: "q2", output: ["0"], direction: ["R"] },
+        { curr: "q1", input: ["1"], next: "q1", output: ["1"], direction: ["R"] },
+        { curr: "q1", input: ["_"], next: "q1", output: ["_"], direction: ["R"] },
+        { curr: "q2", input: ["0"], next: "q2", output: ["0"], direction: ["R"] },
+        { curr: "q2", input: ["_"], next: "q2", output: ["_"], direction: ["R"] },
+      ],
+    });
+    const tree = buildComputationTree(machine, "1", 50, 5);
+    function countNodes(node: { children: any[] }): number {
+      return 1 + node.children.reduce((sum, c) => sum + countNodes(c), 0);
+    }
+    expect(countNodes(tree)).toBeLessThanOrEqual(5);
+  });
+});
+
+// ─── isAccepted ──────────────────────────────────────────────────────────────
+
+describe("isAccepted", () => {
+  it("returns true when any branch accepts", () => {
+    const machine = makeMachine({
+      states: [
+        { id: "q0", label: "q0", isStart: true },
+        { id: "q1", label: "q1", isAccept: true },
+        { id: "q2", label: "q2", isReject: true },
+      ],
+      transitions: [
+        { curr: "q0", input: ["1"], next: "q1", output: ["1"], direction: ["R"] },
+        { curr: "q0", input: ["1"], next: "q2", output: ["0"], direction: ["R"] },
+      ],
+    });
+    const tree = buildComputationTree(machine, "1");
+    expect(isAccepted(tree)).toBe(true);
+  });
+
+  it("returns false when no branch accepts", () => {
+    const machine = makeMachine({
+      states: [
+        { id: "q0", label: "q0", isStart: true },
+        { id: "q1", label: "q1", isReject: true },
+        { id: "q2", label: "q2", isReject: true },
+      ],
+      transitions: [
+        { curr: "q0", input: ["1"], next: "q1", output: ["1"], direction: ["R"] },
+        { curr: "q0", input: ["1"], next: "q2", output: ["0"], direction: ["R"] },
+      ],
+    });
+    const tree = buildComputationTree(machine, "1");
+    expect(isAccepted(tree)).toBe(false);
+  });
+});
+
+// ─── isNondeterministicVariant ───────────────────────────────────────────────
+
+describe("isNondeterministicVariant", () => {
+  it("returns true for nondeterministic", () => {
+    expect(isNondeterministicVariant("nondeterministic")).toBe(true);
+  });
+
+  it("returns false for other variants", () => {
+    expect(isNondeterministicVariant("single-tape")).toBe(false);
+    expect(isNondeterministicVariant("multi-tape")).toBe(false);
+    expect(isNondeterministicVariant("computational")).toBe(false);
+  });
+});
+
+// ─── bfsFlatten ──────────────────────────────────────────────────────────────
+
+describe("bfsFlatten", () => {
+  it("flattens a single-node tree", () => {
+    const machine = makeMachine({
+      states: [{ id: "q0", label: "q0", isStart: true, isAccept: true }],
+      transitions: [],
+    });
+    const tree = buildComputationTree(machine, "1");
+    const configs = bfsFlatten(tree);
+    // Tree has initial config + halted config after stepAll
+    expect(configs.length).toBe(2);
+    expect(configs[0].stateId).toBe("q0");
+    expect(configs[0].step).toBe(0);
+    expect(configs[1].halted).toBe(true);
+    expect(configs[1].accepted).toBe(true);
+  });
+
+  it("flattens a tree in BFS order", () => {
+    const machine = makeMachine({
+      states: [
+        { id: "q0", label: "q0", isStart: true },
+        { id: "q1", label: "q1", isAccept: true },
+        { id: "q2", label: "q2", isAccept: true },
+      ],
+      transitions: [
+        { curr: "q0", input: ["1"], next: "q1", output: ["1"], direction: ["R"] },
+        { curr: "q0", input: ["1"], next: "q2", output: ["0"], direction: ["R"] },
+      ],
+    });
+    const tree = buildComputationTree(machine, "1");
+    const configs = bfsFlatten(tree);
+    // Root (q0), two children (q1, q2), and their halted versions
+    expect(configs.length).toBe(5);
+    expect(configs[0].stateId).toBe("q0");
+    expect(configs[0].step).toBe(0);
+    expect(configs[1].step).toBe(1);
+    expect(configs[2].step).toBe(1);
+  });
+
+  it("preserves all nodes in the tree", () => {
+    const machine = makeMachine({
+      states: [
+        { id: "q0", label: "q0", isStart: true },
+        { id: "q1", label: "q1" },
+        { id: "q2", label: "q2", isAccept: true },
+      ],
+      transitions: [
+        { curr: "q0", input: ["1"], next: "q1", output: ["1"], direction: ["R"] },
+        { curr: "q0", input: ["1"], next: "q2", output: ["0"], direction: ["R"] },
+        { curr: "q1", input: ["0"], next: "q2", output: ["0"], direction: ["R"] },
+      ],
+    });
+    const tree = buildComputationTree(machine, "10");
+    const configs = bfsFlatten(tree);
+    // Root (q0), two children (q1, q2), q1's child (q2), and halted versions
+    expect(configs.length).toBe(6);
   });
 });

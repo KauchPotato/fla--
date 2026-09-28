@@ -140,10 +140,11 @@ describe("Toolbar Component", () => {
     const select = container.querySelector("select");
     expect(select).toBeTruthy();
     const options = Array.from(select!.querySelectorAll("option"));
-    expect(options.length).toBe(5);
+    expect(options.length).toBe(6);
     expect(options.map((o) => o.textContent)).toContain("SINGLE TAPE");
     expect(options.map((o) => o.textContent)).toContain("MULTI TAPE");
     expect(options.map((o) => o.textContent)).toContain("COMPUTATIONAL");
+    expect(options.map((o) => o.textContent)).toContain("NON-DETERMINISTIC");
   });
 
   // --- Test mode rendering ---
