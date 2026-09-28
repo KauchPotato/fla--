@@ -207,7 +207,19 @@ function updateFromSource(text: string, skipResync = false) {
         m.states = newStates;
         m.transitions = newTransitions;
         m.inputAlphabet = tm.inputAlphabet || [];
-        m.tapeAlphabet = tm.tapeAlphabet || ["_"];
+
+        // Compute tape alphabet if not provided or empty
+        let tapeAlphabet = tm.tapeAlphabet || [];
+        if (tapeAlphabet.length === 0) {
+          const tapeAlphaSet = new Set<string>([tm.blank || BLANK, ...(tm.inputAlphabet || [])]);
+          for (const t of newTransitions) {
+            for (const sym of t.input) tapeAlphaSet.add(sym);
+            for (const sym of t.output) tapeAlphaSet.add(sym);
+          }
+          tapeAlphabet = Array.from(tapeAlphaSet);
+        }
+        m.tapeAlphabet = tapeAlphabet;
+
         m.blank = (tm as any).blank || "_";
         m.variant = variant;
         m.tapeCount = tapeCount;
@@ -360,6 +372,21 @@ function loadMachine(data: {
 }) {
   const variant = normalizeVariant(data.variant || "single-tape");
   const tapeCount = effectiveTapeCount(variant, data.tapeCount ?? 1);
+  const blank = data.blank || "_";
+  const inputAlphabet = data.inputAlphabet || [];
+
+  // Compute tape alphabet if not provided or empty
+  let tapeAlphabet = data.tapeAlphabet || [];
+  if (tapeAlphabet.length === 0) {
+    const tapeAlphaSet = new Set<string>([blank, ...inputAlphabet]);
+    for (const t of data.transitions || []) {
+      const input = Array.isArray(t.input) ? t.input : [t.input];
+      const output = Array.isArray(t.output) ? t.output : [t.output];
+      for (const sym of input) tapeAlphaSet.add(sym);
+      for (const sym of output) tapeAlphaSet.add(sym);
+    }
+    tapeAlphabet = Array.from(tapeAlphaSet);
+  }
 
   setMachine(
     produce((m) => {
@@ -379,9 +406,9 @@ function loadMachine(data: {
         const direction = Array.isArray(t.direction) ? t.direction : [t.direction];
         return normalizeTransition({ ...t, input, output, direction }, tapeCount);
       });
-      m.inputAlphabet = data.inputAlphabet || [];
-      m.tapeAlphabet = data.tapeAlphabet || ["_"];
-      m.blank = data.blank || "_";
+      m.inputAlphabet = inputAlphabet;
+      m.tapeAlphabet = tapeAlphabet;
+      m.blank = blank;
       m.variant = variant;
       m.tapeCount = tapeCount;
     })

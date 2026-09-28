@@ -1,9 +1,11 @@
 import "./tmParser.css";
 import { lexerHighlighting } from "../engine/compiler/lexerHighlighting";
+import { createTmAutocompletion } from "../engine/compiler/tmCompletion";
+import { machine } from "../store/machineStore";
 
 import { createEffect, onMount, onCleanup } from "solid-js";
 import { indentWithTab } from "@codemirror/commands";
-import { EditorState } from "@codemirror/state";
+import { EditorState, StateField, StateEffect } from "@codemirror/state";
 import {
   EditorView,
   keymap,
@@ -16,6 +18,9 @@ import {
   lineNumbers,
   highlightActiveLineGutter,
   placeholder,
+  Decoration,
+  tooltips,
+  type DecorationSet,
 } from "@codemirror/view";
 import {
   defaultHighlightStyle,
@@ -28,7 +33,6 @@ import {
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import {
-  autocompletion,
   completionKeymap,
   closeBrackets,
   closeBracketsKeymap,
@@ -36,16 +40,59 @@ import {
 import { lintKeymap } from "@codemirror/lint";
 import type { CollabSession } from "../collab/collabSession";
 
+interface Diagnostic {
+  phase: string;
+  line: number;
+  message: string;
+  from: number;
+  to: number;
+}
+
 type ParserProps = {
   value: string;
   onChange: (value: string) => void;
   collabSession?: CollabSession | null;
+  onReady?: (api: { goToLine: (line: number) => void }) => void;
+  diagnostics?: Diagnostic[];
 };
 
 export const Parser = (props: ParserProps) => {
   let editorElement!: HTMLElement;
   let editorView: EditorView;
   let syncingFromProps = false;
+
+  const setDiagnosticsEffect = StateEffect.define<Diagnostic[]>();
+
+  const diagnosticsField = StateField.define<DecorationSet>({
+    create() {
+      return Decoration.none;
+    },
+    update(decorations, tr) {
+      for (const effect of tr.effects) {
+        if (effect.is(setDiagnosticsEffect)) {
+          const diags = effect.value;
+          const doc = tr.state.doc;
+          const marks: Array<{ from: number; to: number }> = [];
+
+          for (const diag of diags) {
+            if (diag.from >= 0 && diag.to > diag.from && diag.to <= doc.length) {
+              marks.push({ from: diag.from, to: diag.to });
+            }
+          }
+
+          marks.sort((a, b) => a.from - b.from || a.to - b.to);
+          const decorations = marks.map(m => errorMark.range(m.from, m.to));
+          return Decoration.set(decorations);
+        }
+      }
+      return decorations.map(tr.changes);
+    },
+    provide(field) {
+      return EditorView.decorations.from(field);
+    },
+  });
+
+  const errorMark = Decoration.mark({ class: "cm-error-squiggle" });
 
   onMount(() => {
     const editorTheme = EditorView.theme({
@@ -60,7 +107,7 @@ export const Parser = (props: ParserProps) => {
 
       ".cm-scroller": {
         overflow: "auto",
-        fontFamily: "JetBrains Mono, Consolas, monospace",
+        fontFamily: '"Lucida Console", Monaco, monospace',
       },
 
       ".cm-content": {
@@ -96,6 +143,10 @@ export const Parser = (props: ParserProps) => {
         backgroundColor: "var(--code-bracket-bg)",
         outline: "1px solid var(--code-bracket-border)",
       },
+
+      ".cm-tooltip": {
+        zIndex: "2000",
+      },
     });
 
     const hasCollab = !!props.collabSession;
@@ -116,7 +167,14 @@ export const Parser = (props: ParserProps) => {
       syntaxHighlighting(defaultHighlightStyle),
       bracketMatching(),
       closeBrackets(),
-      autocompletion(),
+      createTmAutocompletion(() => ({
+        states: machine.states.map((s) => s.label),
+        alphabet: machine.inputAlphabet,
+        blank: machine.blank,
+        variant: machine.variant,
+        tapeCount: machine.tapeCount,
+      })),
+      diagnosticsField,
       rectangularSelection(),
       crosshairCursor(),
       highlightActiveLine(),
@@ -164,10 +222,24 @@ export const Parser = (props: ParserProps) => {
           ...baseExtensions,
           historyExtension,
           keymap.of(baseKeymap),
+          tooltips({
+            parent: document.body,
+          }),
         ],
       }),
 
       parent: editorElement,
+    });
+
+    props.onReady?.({
+      goToLine: (line: number) => {
+        const lineInfo = editorView.state.doc.line(line);
+        editorView.dispatch({
+          selection: { anchor: lineInfo.from, focus: true },
+          effects: EditorView.scrollIntoView(lineInfo.from, { y: "center" }),
+        });
+        editorView.focus();
+      },
     });
   });
 
@@ -209,6 +281,16 @@ export const Parser = (props: ParserProps) => {
         }
       }
     }
+  });
+
+  createEffect(() => {
+    const diags = props.diagnostics ?? [];
+
+    if (!editorView) return;
+
+    editorView.dispatch({
+      effects: setDiagnosticsEffect.of(diags),
+    });
   });
 
   onCleanup(() => {

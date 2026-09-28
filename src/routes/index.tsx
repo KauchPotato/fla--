@@ -351,7 +351,7 @@ export default function Home() {
               <p class="retro-text retro-welcome-title mb-3">
                 YOUR MACHINES LIVE HERE
               </p>
-              <p class="retro-text retro-welcome-text mb-8">
+              <p class="retro-welcome-text mb-8">
                 Sign in to view, save, and create machines.
               </p>
               <button

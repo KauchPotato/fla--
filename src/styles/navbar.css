@@ -4,7 +4,7 @@
   border-bottom: 7px solid var(--ink);
   border-right: 7px solid var(--ink);
   font-family: var(--font-retro);
-  font-size: 0.8rem;
+  font-size: 0.65rem;
   box-shadow: 0px 14px 0 var(--shadow);
   padding: 0.5rem 0.75rem;
   z-index: 100;
@@ -17,7 +17,7 @@
   box-shadow: 6px 4px 0 var(--shadow);
   padding: 0.75rem 0.6rem;
   font-family: var(--font-retro);
-  font-size: 14px;
+  font-size: 11px;
   font-weight: bold;
 }
 
@@ -58,7 +58,7 @@
 .retro-search-input {
   border: none;
   font-family: var(--font-retro);
-  font-size: 14px;
+  font-size: 11px;
   color: var(--text);
   background-color: transparent;
   outline: none;
@@ -69,7 +69,7 @@
   border: 4px solid var(--ink);
   color: white;
   font-family: var(--font-retro);
-  font-size: 12px;
+  font-size: 9px;
   box-shadow: 6px 4px 0 var(--shadow);
   font-weight: bold;
 }

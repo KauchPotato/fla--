@@ -202,7 +202,6 @@ function assembleTM(
 
 export default function turingParser(rawCode: string) {
   let inputAlpha: string[] = [];
-  let tapeAlpha: string[] = [];
   let tapeBlank: string = BLANK;
   let variant: Variant = "single-tape";
   let tapeCount = 1;
@@ -279,6 +278,14 @@ export default function turingParser(rawCode: string) {
       }
     }
   }
+
+  // Compute tape alphabet: blank + input alphabet + all symbols used in transitions
+  const tapeAlphaSet = new Set<string>([tapeBlank, ...inputAlpha]);
+  for (const t of transitions) {
+    for (const sym of t.input) tapeAlphaSet.add(sym);
+    for (const sym of t.output) tapeAlphaSet.add(sym);
+  }
+  const tapeAlpha = Array.from(tapeAlphaSet);
 
   return assembleTM(
     states,

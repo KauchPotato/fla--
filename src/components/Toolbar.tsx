@@ -338,7 +338,7 @@ export default function Toolbar(props: ToolbarProps) {
           style={{
             ...btnBase,
             "background-color": "var(--brand-bg)",
-            "font-size": "14px",
+            "font-size": "11px",
             "font-weight": "bold",
           }}
           onClick={props.onBack}
@@ -353,7 +353,7 @@ export default function Toolbar(props: ToolbarProps) {
         fallback={
           <button
             style={{
-              "font-family": "var(--font-retro)",
+              "font-family": '"Lucida Console", Monaco, monospace',
               "font-size": "12px",
               color: "var(--text)",
               "font-weight": "bold",
@@ -376,7 +376,18 @@ export default function Toolbar(props: ToolbarProps) {
       >
         <div class="flex items-center gap-1">
           <input
-            style={{ ...inputStyle, width: "160px" }}
+            style={{
+              padding: "6px 8px",
+              border: "4px solid var(--ink)",
+              "background-color": "var(--input-bg)",
+              "font-family": '"Lucida Console", Monaco, monospace',
+              "font-size": "12px",
+              "font-weight": "bold",
+              color: "var(--text)",
+              "box-sizing": "border-box",
+              outline: "none",
+              width: "160px",
+            }}
             value={nameInput()}
             onInput={(e) => setNameInput(e.currentTarget.value)}
             onKeyDown={(e) => {
@@ -446,7 +457,7 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <label
               class="flex items-center gap-1"
-              style={{ "font-size": "10px", color: "var(--text)" }}
+              style={{ "font-size": "8px", color: "var(--text)" }}
             >
               <span style={{ "white-space": "nowrap" }}>INPUT</span>
               <input
@@ -559,6 +570,7 @@ export default function Toolbar(props: ToolbarProps) {
               "background-color": props.dynamicMode ? "var(--primary-blue)" : "var(--frame-bg)",
               color: props.dynamicMode ? "white" : "var(--text)",
               "text-shadow": props.dynamicMode ? "1px 1px 0 var(--black)" : "none",
+              "font-size": "7px",
             }}
             onClick={props.onDynamicToggle}
             title="Dynamic camera mode"
@@ -571,7 +583,7 @@ export default function Toolbar(props: ToolbarProps) {
           <select
             style={{
               "font-family": "var(--font-retro)",
-              "font-size": "10px",
+              "font-size": "8px",
               padding: "4px 6px",
               background: "var(--surface-light)",
               color: "var(--text)",
@@ -596,7 +608,7 @@ export default function Toolbar(props: ToolbarProps) {
             <span
               style={{
                 "font-family": "var(--font-retro)",
-                "font-size": "10px",
+                "font-size": "8px",
                 color: "var(--text)",
               }}
             >
@@ -608,7 +620,7 @@ export default function Toolbar(props: ToolbarProps) {
               max={10}
               style={{
                 "font-family": "var(--font-retro)",
-                "font-size": "10px",
+                "font-size": "8px",
                 width: "36px",
                 padding: "4px",
                 background: "var(--surface)",
@@ -650,6 +662,7 @@ export default function Toolbar(props: ToolbarProps) {
             <button
               style={{
                 ...btnBaseNoShadow,
+                "font-size": "9px",
                 "background-color": props.saving
                   ? "var(--frame-bg)"
                   : props.saved
@@ -682,13 +695,13 @@ export default function Toolbar(props: ToolbarProps) {
             </button>
           </Show>
           <button
-            style={{ ...btnBaseNoShadow, "background-color": "var(--accent-yellow)", border: "3px solid var(--ink)" }}
+            style={{ ...btnBaseNoShadow, "font-size": "9px", "background-color": "var(--accent-yellow)", border: "3px solid var(--ink)" }}
             onClick={handleSaveJSON}
           >
             JSON
           </button>
           <button
-            style={{ ...btnBaseNoShadow, "background-color": "var(--primary-green)", border: "3px solid var(--ink)" }}
+            style={{ ...btnBaseNoShadow, "font-size": "9px", "background-color": "var(--primary-green)", border: "3px solid var(--ink)" }}
             onClick={handlePNGButton}
           >
             PNG

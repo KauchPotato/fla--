@@ -2,7 +2,6 @@ import { For, Show, createEffect, createSignal } from "solid-js";
 import type { Configuration } from "../engine/types";
 import { machine } from "../store/machineStore";
 import { isComputationalVariant } from "../engine/tmUtils";
-import { validateComputational } from "../engine/computational";
 
 const MIN_HEIGHT = 90;
 const MAX_HEIGHT = 400;
@@ -18,6 +17,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
   const [dragging, setDragging] = createSignal(false);
   let startY = 0;
   let startHeight = MIN_HEIGHT;
+  let containerEl: HTMLDivElement | undefined;
 
   function onResizeStart(e: MouseEvent) {
     e.preventDefault();
@@ -27,12 +27,13 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
     document.body.style.cursor = "ns-resize";
     document.body.style.userSelect = "none";
     const onMove = (ev: MouseEvent) => {
+      if (!containerEl) return;
+      const containerHeight = containerEl.parentElement?.clientHeight || window.innerHeight;
       const delta = ev.clientY - startY;
-      const newH = Math.min(
-        MAX_HEIGHT,
-        Math.max(MIN_HEIGHT, startHeight - delta),
-      );
-      setHeight(newH);
+      const minHeight = Math.max(MIN_HEIGHT, containerHeight * 0.1);
+      const maxHeight = Math.max(minHeight, Math.min(MAX_HEIGHT, containerHeight * 0.5));
+      const newHeight = Math.min(maxHeight, Math.max(minHeight, startHeight + delta));
+      setHeight(newHeight);
     };
     const onUp = () => {
       setDragging(false);
@@ -60,19 +61,6 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
     setHeight(targetHeight);
   });
 
-  const validationErrors = () => {
-    if (!computational()) return [];
-    return validateComputational({
-      states: machine.states,
-      transitions: machine.transitions,
-      tape: [],
-      inputAlphabet: machine.inputAlphabet,
-      tapeAlphabet: machine.tapeAlphabet,
-      variant: machine.variant,
-      tapeCount: machine.tapeCount,
-    });
-  };
-
   // Tape content at halt is the machine's answer
   const outputString = () => {
     const tape = props.config?.tapes[0];
@@ -87,6 +75,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
 
   return (
     <div
+      ref={containerEl}
       style={{
         "background-color": "var(--surface)",
         "border-left": "3px solid var(--ink)",
@@ -105,7 +94,7 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
           "align-items": "center",
           "justify-content": "space-between",
           padding: "8px 10px",
-          "font-size": "14px",
+          "font-size": "11px",
           color: "var(--text)",
           "background-color": "var(--accent-yellow)",
           "border-bottom": "4px solid var(--ink)",
@@ -148,30 +137,15 @@ export const TapeVisualizer = (props: TapeVisualizerProps) => {
         </div>
       </div>
 
-      <Show when={computational() && validationErrors().length > 0}>
-        <div
-          style={{
-            padding: "4px 10px",
-            "font-size": "8px",
-            "line-height": "1.6",
-            color: "var(--text-red)",
-            background: "rgba(210,60,42,0.08)",
-            "border-top": "1px solid rgba(210,60,42,0.3)",
-            "flex-shrink": 0,
-          }}
-        >
-          {validationErrors().map((e) => (
-            <div>{"\u26A0"} {e}</div>
-          ))}
-        </div>
-      </Show>
-
 
       {/* Tapes container */}
       <div
         style={{
-          height: `${height()}px`,
+          flex: 1,
+          "min-height": 0,
           "overflow-y": "auto",
+          height: `${height()}px`,
+          "flex-shrink": 0,
           "scrollbar-width": "none",
           padding: "4px 10px 8px 10px",
           display: "flex",

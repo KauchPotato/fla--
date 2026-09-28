@@ -28,3 +28,6 @@ gitignore
 Thumbs.db
 coverage/
 coverage
+
+# Local-only tools and scratch
+/qoder

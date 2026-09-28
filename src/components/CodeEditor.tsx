@@ -1,6 +1,10 @@
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
 import { lex } from "../engine/compiler/lexer";
+import { parse } from "../engine/compiler/parser";
+import { analyze } from "../engine/compiler/analyzer";
+import type { Diagnostic } from "../engine/compiler/parser";
+import type { SemanticDiagnostic, QuickFix } from "../engine/compiler/analyzer";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
@@ -10,6 +14,71 @@ import { ComplexityPanel } from "./ComplexityPanel";
 import type { CollabSession } from "../collab/collabSession";
 import { ComputationTreePanel } from "./ComputationTree";
 import type { Configuration } from "../engine/types";
+
+type AnyDiagnostic = Diagnostic | SemanticDiagnostic;
+
+interface DiagnosticGroup {
+  message: string;
+  phase: string;
+  diagnostics: AnyDiagnostic[];
+  foundValues?: { value: string; line: number }[];
+  quickFix?: QuickFix;
+}
+
+function extractExpectedPattern(message: string): string | null {
+  const match = message.match(/^expected\s+[^,]+,/);
+  return match ? match[0].trim() : null;
+}
+
+function extractFoundValue(message: string): string | null {
+  const match = message.match(/found\s+(.+)$/);
+  return match ? match[1].trim() : null;
+}
+
+function groupDiagnostics(diags: AnyDiagnostic[]): DiagnosticGroup[] {
+  const groups = new Map<string, DiagnosticGroup>();
+
+  for (const diag of diags) {
+    const expectedPattern = extractExpectedPattern(diag.message);
+    const key = expectedPattern || diag.message;
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        message: expectedPattern || diag.message,
+        phase: diag.phase,
+        diagnostics: [],
+        foundValues: expectedPattern ? [] : undefined,
+      });
+    }
+
+    const group = groups.get(key)!;
+    group.diagnostics.push(diag);
+
+    if (expectedPattern) {
+      const found = extractFoundValue(diag.message);
+      if (found) {
+        const existing = group.foundValues!.find(fv => fv.value === found);
+        if (!existing) {
+          group.foundValues!.push({ value: found, line: diag.line });
+        }
+      }
+    }
+
+    if ("quickFix" in diag && diag.quickFix && !group.quickFix) {
+      group.quickFix = diag.quickFix;
+    }
+  }
+
+  return Array.from(groups.values());
+}
+
+function compileAndCollectDiagnostics(src: string): AnyDiagnostic[] {
+  const parseResult = parse(src);
+  const { diagnostics: semanticDiags } = analyze(parseResult.program);
+  const all: AnyDiagnostic[] = [...parseResult.diagnostics, ...semanticDiags];
+  all.sort((a, b) => a.line - b.line || a.from - b.from);
+  return all;
+}
 
 export interface CodeEditorProps {
   testCases: TestCase[];
@@ -30,11 +99,104 @@ export default function CodeEditor(props: CodeEditorProps) {
   const [mode, setMode] = createSignal<
     "code" | "transitions" | "tests" | "complexity" | "tree"
   >("code");
+  const diagnostics = createMemo(() => compileAndCollectDiagnostics(source()));
   const tokenStream = createMemo(() =>
     lex(source()).tokens
       .map((token) => `${token.kind}(${JSON.stringify(token.text)}) [${token.from}, ${token.to})`)
-      .join("\n")
+      .join("\n"),
   );
+  const [errorGroupingEnabled, setErrorGroupingEnabled] = createSignal(true);
+  const groupedDiagnostics = createMemo(() => {
+    const diags = diagnostics();
+    if (!errorGroupingEnabled()) {
+      return diags.map(diag => ({
+        message: diag.message,
+        phase: diag.phase,
+        diagnostics: [diag],
+        quickFix: "quickFix" in diag ? diag.quickFix : undefined,
+      }));
+    }
+    return groupDiagnostics(diags);
+  });
+  const [expandedGroups, setExpandedGroups] = createSignal<Set<string>>(new Set());
+  const [editorApi, setEditorApi] = createSignal<{ goToLine: (line: number) => void } | null>(null);
+  const [errorPanelHeight, setErrorPanelHeight] = createSignal(25);
+  const [pendingQuickFix, setPendingQuickFix] = createSignal<QuickFix | null>(null);
+  const [quickFixesEnabled, setQuickFixesEnabled] = createSignal(true);
+  let isDragging = false;
+  let containerRef: HTMLDivElement | undefined;
+
+  function toggleGroup(message: string) {
+    const current = expandedGroups();
+    const next = new Set(current);
+    if (next.has(message)) {
+      next.delete(message);
+    } else {
+      next.add(message);
+    }
+    setExpandedGroups(next);
+  }
+
+  function handleGoToLine(line: number) {
+    editorApi()?.goToLine(line);
+  }
+
+  function handleQuickFixClick(quickFix: QuickFix) {
+    setPendingQuickFix(quickFix);
+  }
+
+  function applyQuickFix() {
+    const fix = pendingQuickFix();
+    if (!fix) return;
+
+    const src = source();
+    if (fix.type === "replace" && fix.fromOffset !== undefined && fix.toOffset !== undefined) {
+      const before = src.slice(0, fix.fromOffset);
+      const after = src.slice(fix.toOffset);
+      updateFromSource(before + fix.insertText + after);
+    } else if (fix.type === "insert-char" && fix.insertOffset !== undefined) {
+      const before = src.slice(0, fix.insertOffset);
+      const after = src.slice(fix.insertOffset);
+      updateFromSource(before + fix.insertText + after);
+    } else {
+      const lines = src.split("\n");
+      lines.splice(fix.insertLine, 0, fix.insertText);
+      updateFromSource(lines.join("\n"));
+    }
+    setPendingQuickFix(null);
+    handleGoToLine(fix.insertLine);
+  }
+
+  function cancelQuickFix() {
+    setPendingQuickFix(null);
+  }
+
+  function handleDragStart(e: MouseEvent) {
+    isDragging = true;
+    e.preventDefault();
+    document.addEventListener("mousemove", handleDragMove);
+    document.addEventListener("mouseup", handleDragEnd);
+    document.body.style.cursor = "row-resize";
+    document.body.style.userSelect = "none";
+  }
+
+  function handleDragMove(e: MouseEvent) {
+    if (!isDragging || !containerRef) return;
+    const containerRect = containerRef.getBoundingClientRect();
+    const containerHeight = containerRect.height;
+    const mouseY = e.clientY - containerRect.top;
+    const newHeightPercent = ((containerHeight - mouseY) / containerHeight) * 100;
+    const clampedHeight = Math.max(10, Math.min(50, newHeightPercent));
+    setErrorPanelHeight(clampedHeight);
+  }
+
+  function handleDragEnd() {
+    isDragging = false;
+    document.removeEventListener("mousemove", handleDragMove);
+    document.removeEventListener("mouseup", handleDragEnd);
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+  }
 
   createEffect(() => {
     source();
@@ -139,21 +301,23 @@ export default function CodeEditor(props: CodeEditorProps) {
           class="flex flex-row h-full w-[500%] transition-transform duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{ transform: translateX() }}
         >
-          <div class="w-[20%] h-full min-w-0 overflow-hidden flex flex-col">
+          <div class="w-[20%] h-full min-w-0 overflow-hidden flex flex-col" ref={(el) => (containerRef = el)}>
             <Show when={props.ready !== false}>
               <div class="flex-1 min-h-0 overflow-hidden">
-                <Parser
-                  value={source()}
-                  onChange={handleInput}
-                  collabSession={props.collabSession}
-                />
+              <Parser
+                value={source()}
+                onChange={handleInput}
+                onReady={(api) => setEditorApi(api)}
+                diagnostics={diagnostics()}
+                collabSession={props.collabSession}
+              />
               </div>
             </Show>
             <section
               aria-label="Lexer token stream"
-              class="flex flex-col min-h-0 shrink-0 m-2"
+              class="flex flex-col min-h-0 shrink-0 m-2 mt-0"
               style={{
-                height: "30%",
+                height: "15%",
                 border: "3px solid var(--ink)",
                 "background-color": "var(--surface-light)",
                 color: "var(--text)",
@@ -187,6 +351,242 @@ export default function CodeEditor(props: CodeEditorProps) {
               >
                 {tokenStream()}
               </pre>
+            </section>
+            <section
+              aria-label="Compiler errors"
+              class="flex flex-col min-h-0 shrink-0 m-2 mt-0"
+              style={{
+                height: `${errorPanelHeight()}%`,
+                border: "3px solid var(--ink)",
+                "background-color": "var(--surface-light)",
+                color: "var(--text)",
+              }}
+            >
+              <h3
+                style={{
+                  margin: 0,
+                  padding: "8px",
+                  "font-family": "var(--font-retro)",
+                  "font-size": "10px",
+                  "border-bottom": "3px solid var(--ink)",
+                  "background-color": "var(--surface)",
+                  display: "flex",
+                  "align-items": "center",
+                  "justify-content": "space-between",
+                  cursor: "row-resize",
+                }}
+                onMouseDown={handleDragStart}
+              >
+                <span style={{ color: "var(--text)", "font-weight": "bold" }}>ERRORS ({diagnostics().length})</span>
+                <button
+                  onClick={() => setErrorGroupingEnabled(!errorGroupingEnabled())}
+                  style={{
+                    "background-color": errorGroupingEnabled() ? "var(--accent-yellow)" : "var(--success-green)",
+                    border: "3px solid var(--ink)",
+                    padding: "2px 6px",
+                    cursor: "pointer",
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--ink)",
+                  }}
+                  title={errorGroupingEnabled() ? "Ungroup errors" : "Group errors"}
+                >
+                  {errorGroupingEnabled() ? "GROUPED" : "LIST"}
+                </button>
+              </h3>
+              <div
+                class="flex-1 min-h-0 overflow-auto"
+                style={{
+                  "font-family": '"Lucida Console", Monaco, monospace',
+                  "font-size": "11px",
+                  "line-height": "1.4",
+                }}
+              >
+                {diagnostics().length === 0 ? (
+                  <div
+                    style={{
+                      color: "var(--text-muted)",
+                      "font-style": "italic",
+                      padding: "4px 8px",
+                    }}
+                  >
+                    No errors
+                  </div>
+                ) : (
+                  <For each={groupedDiagnostics()}>
+                    {(group) => {
+                      const isExpanded = () => expandedGroups().has(group.message);
+                      const count = group.diagnostics.length;
+
+                      return (
+                        <div style={{ "border-bottom": "1px solid var(--ink)" }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              "align-items": "baseline",
+                              padding: "2px 8px",
+                              "gap": "8px",
+                              cursor: "pointer",
+                              "background-color": count > 1 ? "var(--surface)" : "transparent",
+                            }}
+                            onClick={(e) => {
+                              if (count > 1) {
+                                toggleGroup(group.message);
+                              } else {
+                                handleGoToLine(group.diagnostics[0].line);
+                              }
+                            }}
+                          >
+                            <span
+                              style={{
+                                color: "var(--danger-red)",
+                                "font-weight": "bold",
+                                "font-size": "9px",
+                                "min-width": "14px",
+                              }}
+                            >
+                              ✕
+                            </span>
+                            <span
+                              style={{
+                                color: "var(--text-muted)",
+                                "font-size": "10px",
+                                "min-width": "60px",
+                              }}
+                            >
+                              {count > 1
+                                ? `Lines ${Math.min(...group.diagnostics.map(d => d.line))}-${Math.max(...group.diagnostics.map(d => d.line))}`
+                                : `Line ${group.diagnostics[0].line}`}
+                            </span>
+                            <span style={{ color: "var(--text-red)", flex: 1, "font-weight": "bold" }}>
+                              {group.message}
+                            </span>
+                            {count > 1 && (
+                              <span
+                                style={{
+                                  "background-color": "var(--danger-red)",
+                                  color: "var(--text-on-ink)",
+                                  "border-radius": "10px",
+                                  padding: "0 6px",
+                                  "font-size": "10px",
+                                  "font-weight": "bold",
+                                  "min-width": "18px",
+                                  "text-align": "center",
+                                }}
+                              >
+                                {count}
+                              </span>
+                            )}
+                            <span
+                              style={{
+                                color: "var(--text-muted)",
+                                "font-size": "10px",
+                                "white-space": "nowrap",
+                              }}
+                            >
+                              {group.phase}
+                            </span>
+                            {quickFixesEnabled() && group.quickFix && (
+                              <button
+                                style={{
+                                  "background-color": "var(--accent-yellow)",
+                                  border: "2px solid var(--ink)",
+                                  padding: "2px 6px",
+                                  cursor: "pointer",
+                                  "font-size": "9px",
+                                  "line-height": "1",
+                                  transition: "transform 0.1s",
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleQuickFixClick(group.quickFix!);
+                                }}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                title={group.quickFix.title}
+                              >
+                                💡
+                              </button>
+                            )}
+                            {count > 1 && (
+                              <span
+                                style={{
+                                  color: "var(--text-muted)",
+                                  "font-size": "10px",
+                                  transition: "transform 0.15s",
+                                  transform: isExpanded() ? "rotate(90deg)" : "rotate(0deg)",
+                                }}
+                              >
+                                ▶
+                              </span>
+                            )}
+                          </div>
+                          {isExpanded() && count > 1 && (
+                            <div style={{ "background-color": "var(--surface-light)" }}>
+                              {group.foundValues && group.foundValues.length > 0 && (
+                                <For each={group.foundValues}>
+                                  {(fv) => (
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        "align-items": "baseline",
+                                        padding: "2px 8px 2px 30px",
+                                        "gap": "8px",
+                                        "border-top": "1px solid var(--ink)",
+                                        "font-size": "10px",
+                                        cursor: "pointer",
+                                      }}
+                                      onClick={() => handleGoToLine(fv.line)}
+                                    >
+                                      <span
+                                        style={{
+                                          color: "var(--text-muted)",
+                                          "white-space": "nowrap",
+                                        }}
+                                      >
+                                        Line {fv.line}
+                                      </span>
+                                      <span style={{ color: "var(--text-red)", flex: 1, "font-weight": "bold" }}>
+                                        found '{fv.value}'
+                                      </span>
+                                    </div>
+                                  )}
+                                </For>
+                              )}
+                              {count > 1 && !group.foundValues && (
+                                <For each={group.diagnostics}>
+                                  {(diag) => (
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        "align-items": "baseline",
+                                        padding: "2px 8px 2px 30px",
+                                        "gap": "8px",
+                                        "border-top": "1px solid var(--ink)",
+                                        "font-size": "10px",
+                                        cursor: "pointer",
+                                      }}
+                                      onClick={() => handleGoToLine(diag.line)}
+                                    >
+                                      <span
+                                        style={{
+                                          color: "var(--text-muted)",
+                                          "white-space": "nowrap",
+                                        }}
+                                      >
+                                        Line {diag.line}
+                                      </span>
+                                    </div>
+                                  )}
+                                </For>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }}
+                  </For>
+                )}
+              </div>
             </section>
           </div>
 
@@ -222,6 +622,99 @@ export default function CodeEditor(props: CodeEditorProps) {
           </div>
         </div>
       </div>
+
+      {pendingQuickFix() && (
+        <div
+          style={{
+            position: "fixed",
+            inset: "0",
+            "background-color": "var(--shadow)",
+            display: "flex",
+            "align-items": "center",
+            "justify-content": "center",
+            "z-index": "1000",
+          }}
+          onClick={cancelQuickFix}
+        >
+          <div
+            style={{
+              "background-color": "var(--surface)",
+              border: "3px solid var(--ink)",
+              "box-shadow": "6px 4px 0 var(--shadow)",
+              padding: "16px",
+              "max-width": "500px",
+              "font-family": "var(--font-retro)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                "font-size": "11px",
+                "font-weight": "bold",
+                "margin-bottom": "12px",
+                color: "var(--text)",
+              }}
+            >
+              Apply Quick Fix?
+            </div>
+            <div
+              style={{
+                "font-size": "9px",
+                "margin-bottom": "16px",
+                color: "var(--text)",
+              }}
+            >
+              {pendingQuickFix()!.title}
+            </div>
+            <pre
+              style={{
+                "background-color": "var(--surface-light)",
+                border: "2px solid var(--ink)",
+                padding: "8px",
+                "font-size": "11px",
+                "font-family": "var(--font-mono)",
+                "max-height": "200px",
+                overflow: "auto",
+                "margin-bottom": "16px",
+                color: "var(--text)",
+              }}
+            >
+              {pendingQuickFix()!.insertText}
+            </pre>
+            <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
+              <button
+                style={{
+                  "font-family": "var(--font-retro)",
+                  "font-size": "11px",
+                  padding: "6px 12px",
+                  border: "2px solid var(--ink)",
+                  "background-color": "var(--surface)",
+                  cursor: "pointer",
+                  color: "var(--text)",
+                }}
+                onClick={cancelQuickFix}
+              >
+                Cancel
+              </button>
+              <button
+                style={{
+                  "font-family": "var(--font-retro)",
+                  "font-size": "11px",
+                  padding: "6px 12px",
+                  border: "2px solid var(--ink)",
+                  "background-color": "var(--success-green)",
+                  cursor: "pointer",
+                  color: "var(--text-on-ink)",
+                  "font-weight": "bold",
+                }}
+                onClick={applyQuickFix}
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

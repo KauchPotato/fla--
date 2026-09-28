@@ -21,7 +21,7 @@ export default function testParser(rawCode: string): TestCase[] {
     const line = rawLine.trim();
     if (line === "") continue;
 
-    const match = line.match(/^makeiotest\((.*)\)$/i);
+    const match = line.match(/^makeiotests?\((.*)\)$/i);
     if (!match) continue;
 
     const args = match[1].split(",").map((a) => a.trim());

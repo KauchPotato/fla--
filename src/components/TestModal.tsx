@@ -198,7 +198,7 @@ export default function TestModal(props: TestModalProps) {
             border: "none",
             color: "var(--text-on-ink)",
             "font-family": "var(--font-retro)",
-            "font-size": "20px",
+            "font-size": "14px",
             cursor: "pointer",
             "line-height": 1,
           }}
@@ -356,7 +356,13 @@ export default function TestModal(props: TestModalProps) {
               {/* Confirm button */}
               <div style={{ display: "flex", "justify-content": "flex-end", "margin-top": "8px" }}>
                 <button
-                  style={{ ...btnBase, "background-color": "var(--primary-green)" }}
+                  style={{
+                    ...btnBase,
+                    "background-color": cases().length === 0 ? "var(--frame-bg)" : "var(--primary-green)",
+                    color: cases().length === 0 ? "var(--text)" : "white",
+                    cursor: cases().length === 0 ? "default" : "pointer",
+                    opacity: cases().length === 0 ? 0.5 : 1,
+                  }}
                   onClick={handleConfirm}
                 >
                   CONFIRM
