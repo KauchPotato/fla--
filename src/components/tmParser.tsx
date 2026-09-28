@@ -1,5 +1,7 @@
 import "./tmParser.css";
 import { lexerHighlighting } from "../engine/compiler/lexerHighlighting";
+import { createTmAutocompletion } from "../engine/compiler/tmCompletion";
+import { machine } from "../store/machineStore";
 
 import { createEffect, onMount, onCleanup } from "solid-js";
 import { indentWithTab } from "@codemirror/commands";
@@ -16,6 +18,7 @@ import {
   lineNumbers,
   highlightActiveLineGutter,
   Decoration,
+  tooltips,
   type DecorationSet,
 } from "@codemirror/view";
 import {
@@ -29,7 +32,6 @@ import {
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import {
-  autocompletion,
   completionKeymap,
   closeBrackets,
   closeBracketsKeymap,
@@ -137,6 +139,10 @@ export const Parser = (props: ParserProps) => {
         backgroundColor: "var(--code-bracket-bg)",
         outline: "1px solid var(--code-bracket-border)",
       },
+
+      ".cm-tooltip": {
+        zIndex: "2000",
+      },
     });
 
     editorView = new EditorView({
@@ -158,7 +164,13 @@ export const Parser = (props: ParserProps) => {
           syntaxHighlighting(defaultHighlightStyle),
           bracketMatching(),
           closeBrackets(),
-          autocompletion(),
+          createTmAutocompletion(() => ({
+            states: machine.states.map((s) => s.label),
+            alphabet: machine.inputAlphabet,
+            blank: machine.blank,
+            variant: machine.variant,
+            tapeCount: machine.tapeCount,
+          })),
           rectangularSelection(),
           crosshairCursor(),
           highlightActiveLine(),
@@ -181,6 +193,10 @@ export const Parser = (props: ParserProps) => {
               const value = update.state.doc.toString();
               props.onChange(value);
             }
+          }),
+
+          tooltips({
+            parent: document.body,
           }),
         ],
       }),
