@@ -358,7 +358,6 @@ export default function TestModal(props: TestModalProps) {
                 <button
                   style={{ ...btnBase, "background-color": "var(--primary-green)" }}
                   onClick={handleConfirm}
-                  disabled={cases().length === 0}
                 >
                   CONFIRM
                 </button>

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { machine, setVariant } from "../store/machineStore";
 import { TapeVisualizer } from "./TapeVisualizer";
@@ -34,28 +35,36 @@ describe("TapeVisualizer Component", () => {
   });
 
   it("expands the visible tape area for multiple tapes", () => {
+    const [config, setConfig] = createSignal<{
+      tapes: { content: string[]; headIndex: number }[];
+      step: number;
+      halted: boolean;
+      accepted: boolean;
+      stateId: string;
+    }>();
+
     render(
-      () => (
-        <TapeVisualizer
-          config={{
-            tapes: [
-              { content: ["1"], headIndex: 0 },
-              { content: ["0"], headIndex: 0 },
-            ],
-            step: 0,
-            halted: false,
-            accepted: false,
-            stateId: "q0",
-          }}
-        />
-      ),
+      () => <TapeVisualizer config={config()} />,
       container
     );
 
     const tapeViewport = Array.from(container.querySelectorAll("div")).find(
-      (element) => element.style.height === "176px",
+      (element) => element.style.height.endsWith("px") && element.style.overflowY === "auto",
     );
     expect(tapeViewport).toBeTruthy();
+
+    setConfig({
+      tapes: [
+        { content: ["1"], headIndex: 0 },
+        { content: ["0"], headIndex: 0 },
+      ],
+      step: 0,
+      halted: false,
+      accepted: false,
+      stateId: "q0",
+    });
+
+    expect(tapeViewport!.style.height).toBe("216px");
     expect(container.textContent).toContain("TAPE 1");
     expect(container.textContent).toContain("TAPE 2");
   });

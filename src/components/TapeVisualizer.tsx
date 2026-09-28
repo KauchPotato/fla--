@@ -6,7 +6,7 @@ import { validateComputational } from "../engine/computational";
 
 const MIN_HEIGHT = 90;
 const MAX_HEIGHT = 400;
-const TAPE_ROW_HEIGHT = 88;
+const TAPE_ROW_HEIGHT = 108;
 
 type TapeVisualizerProps = {
   config?: Configuration;

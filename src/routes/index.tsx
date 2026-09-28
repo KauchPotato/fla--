@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import MachineThumbnail from "~/components/MachineThumbnail";
 import ThemeToggle from "~/components/ThemeToggle";
@@ -43,6 +43,32 @@ async function fetchSharedFiles(loggedIn: boolean): Promise<FileRow[]> {
 
 export default function Home() {
   const session = authClient.useSession();
+  const [showBrandMessage, setShowBrandMessage] = createSignal(false);
+  let brandClickCount = 0;
+  let lastBrandClickAt = 0;
+  let hideBrandMessageTimer: number | undefined;
+
+  function handleBrandClick() {
+    const now = Date.now();
+    brandClickCount = now - lastBrandClickAt <= 1200 ? brandClickCount + 1 : 1;
+    lastBrandClickAt = now;
+
+    if (brandClickCount < 5) return;
+
+    brandClickCount = 0;
+    setShowBrandMessage(true);
+    window.clearTimeout(hideBrandMessageTimer);
+    hideBrandMessageTimer = window.setTimeout(() => {
+      setShowBrandMessage(false);
+    }, 2800);
+  }
+
+  onCleanup(() => {
+    if (hideBrandMessageTimer !== undefined) {
+      window.clearTimeout(hideBrandMessageTimer);
+    }
+  });
+
   const [files, { refetch }] = createResource(
     () => session().data?.user?.id ?? null,
     (userId) => fetchFiles(!!userId)
@@ -69,8 +95,20 @@ export default function Home() {
       >
         {/* Left: Logo + Search */}
         <div class="flex items-center gap-3">
-          <div class="retro-brand flex items-center justify-center">
-            FLA--
+          <div class="retro-brand-wrap">
+            <button
+              type="button"
+              class="retro-brand retro-brand-button flex items-center justify-center"
+              aria-label="FLA--"
+              onClick={handleBrandClick}
+            >
+              FLA--
+            </button>
+            <Show when={showBrandMessage()}>
+              <div class="retro-brand-surprise" role="status">
+                Wow your mom is now super proud of you
+              </div>
+            </Show>
           </div>
           <div class="retro-search-bar flex items-center gap-2">
             <span style={{ color: "var(--text)", opacity: 0.5 }}>🔍</span>

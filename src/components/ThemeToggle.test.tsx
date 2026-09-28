@@ -18,6 +18,7 @@ describe("ThemeToggle Component", () => {
     dispose = undefined;
     container.remove();
     delete document.documentElement.dataset.theme;
+    vi.useRealTimers();
     vi.restoreAllMocks();
     localStorage.clear();
   });
@@ -31,16 +32,20 @@ describe("ThemeToggle Component", () => {
 
   function expectButtonTheme(button: HTMLButtonElement, theme: "light" | "dark") {
     expect(button.getAttribute("aria-pressed")).toBe(String(theme === "dark"));
+    expect(button.getAttribute("aria-label")).toBe(
+      theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
+    );
     expect(button.title).toBe(
       theme === "dark" ? "Switch to light mode" : "Switch to dark mode",
     );
+    expect(button.textContent).toBe(theme === "dark" ? "☀" : "☾");
   }
 
   it("defaults to unpressed light mode when the root has no theme", () => {
     const button = mountToggle();
 
     expect(button.type).toBe("button");
-    expect(button.getAttribute("aria-label")).toBe("Dark mode");
+    expect(button.getAttribute("aria-label")).toBe("Switch to dark mode");
     expectButtonTheme(button, "light");
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     expect(localStorage.getItem("fla-theme")).toBeNull();
@@ -75,6 +80,22 @@ describe("ThemeToggle Component", () => {
     expect(setItem).toHaveBeenNthCalledWith(2, "fla-theme", "light");
     expect(setItem).toHaveBeenCalledTimes(2);
     expectButtonTheme(button, "light");
+  });
+
+  it("shows and dismisses a message after five rapid clicks", () => {
+    vi.useFakeTimers();
+    const button = mountToggle();
+
+    for (let click = 0; click < 5; click++) button.click();
+
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "No need to show off that you're not epileptic buddy",
+    );
+    expect(document.documentElement.dataset.theme).toBe("dark");
+
+    vi.advanceTimersByTime(2800);
+
+    expect(container.querySelector('[role="status"]')).toBeNull();
   });
 
   it.each(["dark", "light"] as const)("preserves the root's %s choice on remount", (theme) => {

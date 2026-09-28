@@ -12,6 +12,7 @@ import { assignColor } from "../collab/colors";
 const STATE_RADIUS = 30;
 const STATE_PORT_RADIUS = 4;
 const STATE_PORT_COUNT = 8;
+const ACTIVE_STATE_HIGHLIGHT = "#8b5cf6";
 const ARROW_HIT_TOLERANCE = 14;
 const POINTER_MOVE_TOLERANCE = 8;
 
@@ -876,9 +877,9 @@ export default function DiagramView(props: {
       // Active state highlight (simulation)
       if (state.id === props.currentStateId) {
         ctx.save();
-        ctx.strokeStyle = "#2979ff";
+        ctx.strokeStyle = ACTIVE_STATE_HIGHLIGHT;
         ctx.lineWidth = 3;
-        ctx.shadowColor = "#2979ff";
+        ctx.shadowColor = ACTIVE_STATE_HIGHLIGHT;
         ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.arc(state.x, state.y, STATE_RADIUS + 5, 0, Math.PI * 2);

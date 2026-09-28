@@ -86,9 +86,73 @@
   background: var(--primary-red-hover);
 }
 
+.retro-brand-button,
+.retro-btn-signin,
+.retro-btn-welcome,
+.retro-theme-toggle {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.retro-brand-button:hover,
+.retro-btn-signin:hover,
+.retro-btn-welcome:hover,
+.retro-theme-toggle:hover {
+  transform: translateY(-3px);
+  box-shadow: 6px 7px 0 var(--shadow);
+}
+
+.retro-brand-button:active,
+.retro-btn-signin:active,
+.retro-btn-welcome:active,
+.retro-theme-toggle:active {
+  transform: translateY(2px);
+  box-shadow: 6px 2px 0 var(--shadow);
+}
+
+.retro-brand-button:focus-visible,
+.retro-btn-signin:focus-visible,
+.retro-btn-welcome:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-brand-button,
+  .retro-btn-signin,
+  .retro-btn-welcome,
+  .retro-theme-toggle {
+    transition: none;
+  }
+}
+
 .retro-theme-toggle:focus-visible {
   outline: 3px solid var(--text);
   outline-offset: 3px;
+}
+
+.retro-theme-toggle-wrap {
+  position: relative;
+  z-index: 101;
+  display: inline-flex;
+  flex: none;
+}
+
+.retro-theme-surprise {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1201;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 2rem));
+  padding: 12px;
+  border: 4px solid var(--ink);
+  background: var(--surface-light);
+  box-shadow: 6px 6px 0 var(--shadow);
+  color: var(--text);
+  font-family: var(--font-retro);
+  font-size: 9px;
+  line-height: 1.7;
 }
 
 .toolbar-panel {
