@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
-import { lex } from "../engine/compiler/lexer";
 import { parse } from "../engine/compiler/parser";
 import { analyze } from "../engine/compiler/analyzer";
 import type { Diagnostic } from "../engine/compiler/parser";
@@ -100,11 +99,6 @@ export default function CodeEditor(props: CodeEditorProps) {
     "code" | "transitions" | "tests" | "complexity" | "tree"
   >("code");
   const diagnostics = createMemo(() => compileAndCollectDiagnostics(source()));
-  const tokenStream = createMemo(() =>
-    lex(source()).tokens
-      .map((token) => `${token.kind}(${JSON.stringify(token.text)}) [${token.from}, ${token.to})`)
-      .join("\n"),
-  );
   const [errorGroupingEnabled, setErrorGroupingEnabled] = createSignal(true);
   const groupedDiagnostics = createMemo(() => {
     const diags = diagnostics();
@@ -313,48 +307,6 @@ export default function CodeEditor(props: CodeEditorProps) {
               />
               </div>
             </Show>
-            <section
-              aria-label="Lexer token stream"
-              class="flex flex-col min-h-0 shrink-0 m-2 mt-0"
-              style={{
-                height: "15%",
-                border: "3px solid var(--ink)",
-                "background-color": "var(--surface-light)",
-                color: "var(--text)",
-              }}
-            >
-              <h3
-                style={{
-                  margin: 0,
-                  padding: "8px",
-                  "font-family": "var(--font-retro)",
-                  "font-size": "10px",
-                  "border-bottom": "3px solid var(--ink)",
-                  "background-color": "var(--surface)",
-                }}
-              >
-                TOKEN STREAM
-              </h3>
-              <pre
-                tabIndex={0}
-                aria-label="Lexer tokens"
-                class="token-stream-content flex-1 min-h-0"
-                style={{
-                  margin: 0,
-                  padding: "8px",
-                  "overflow-x": "hidden",
-                  "overflow-y": "auto",
-                  "scrollbar-width": "none",
-                  "font-family": "JetBrains Mono, Consolas, monospace",
-                  "font-size": "12px",
-                  "line-height": "1.6",
-                  "white-space": "pre-wrap",
-                  "overflow-wrap": "anywhere",
-                }}
-              >
-                {tokenStream()}
-              </pre>
-            </section>
             <section
               aria-label="Compiler errors"
               class="flex flex-col min-h-0 shrink-0 m-2 mt-0"
