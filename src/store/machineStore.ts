@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import type { State, Transition, Variant } from "../engine/types";
 import { BLANK } from "../engine/types";
 import { parse as parseMachineSource } from "../engine/compiler/parser";
+import { assemble } from "../engine/compiler/assembler";
 import type { Group, Program } from "../engine/compiler/ast";
 import { generateCode } from "./codegen";
 import {
@@ -91,6 +92,17 @@ function groupSymbols(group: Group): string[] {
     : [group.text];
 }
 
+// --- Assembly toggle: old inline builder vs. new assembler stage ---
+// The compiler pipeline is lexer -> parser -> analyzer -> assembler. The new
+// assembler (engine/compiler/assembler.ts) does the same Program ->
+// ParsedMachine flattening as machineFromProgram below; both produce
+// identical output, and the label->id mapping, symbol sanitization and tape
+// alphabet computation in updateFromSource stay shared either way.
+// Flip USE_NEW_ASSEMBLER to false to fall back to the old inline builder.
+// Code-level switch only (no UI) — flipped true now that the assembler has
+// soaked; machineFromProgram is kept around as a fallback for now.
+const USE_NEW_ASSEMBLER = true;
+
 function machineFromProgram(program: Program): ParsedMachine {
   let variant: Variant = "single-tape";
   let tapeCount = 1;
@@ -178,7 +190,12 @@ function updateFromSource(text: string, skipResync = false) {
       return;
     }
 
-    const tm = machineFromProgram(result.program);
+    const assembled = assemble(result.program);
+    const tm: ParsedMachine = USE_NEW_ASSEMBLER
+      ? assembled
+      : machineFromProgram(result.program);
+    // Old pipeline active: assembler output is logged for inspection only.
+    if (!USE_NEW_ASSEMBLER) console.log("[assembler]", assembled);
     const errors: string[] = [];
 
     const variant = normalizeVariant(tm.variant || "single-tape");
@@ -514,7 +531,45 @@ function setVariant(variant: Variant) {
       }
     })
   );
-  resync();
+  if (source().trim() === "") {
+    resync();
+    return;
+  }
+  // Patch the settings lines in place instead of resync(): regenerating the
+  // file would wipe comments and the #tests section, which live only in the
+  // source text.
+  const variantLine = `setVariant(${variant});`;
+  const tapeCountLine = `setTapeCount(${machine.tapeCount});`;
+  const isVariantLine = (line: string) => /^\s*setvariant\s*\(/i.test(line);
+  const isTapeCountLine = (line: string) => /^\s*settapecount\s*\(/i.test(line);
+  const out: string[] = [];
+  let variantWritten = false;
+  let tapeCountWritten = false;
+  for (const line of source().split("\n")) {
+    if (isVariantLine(line)) {
+      if (!variantWritten) {
+        out.push(variantLine);
+        variantWritten = true;
+      }
+      continue;
+    }
+    if (isTapeCountLine(line)) {
+      if (isMultiTapeVariant(variant) && !tapeCountWritten) {
+        out.push(tapeCountLine);
+        tapeCountWritten = true;
+      }
+      continue;
+    }
+    out.push(line);
+  }
+  if (!variantWritten) {
+    out.unshift(variantLine);
+    variantWritten = true;
+  }
+  if (isMultiTapeVariant(variant) && !tapeCountWritten) {
+    out.splice(out.findIndex(isVariantLine) + 1, 0, tapeCountLine);
+  }
+  setSource(out.join("\n"));
 }
 
 function setTapeCount(tapeCount: number) {
@@ -531,7 +586,21 @@ function setTapeCount(tapeCount: number) {
       );
     })
   );
-  resync();
+  // Same reasoning as setVariant: patch the line, don't regenerate the file.
+  if (source().trim() === "") {
+    resync();
+    return;
+  }
+  const lines = source().split("\n");
+  const tapeCountLine = `setTapeCount(${newTapeCount});`;
+  const idx = lines.findIndex((line) => /^\s*settapecount\s*\(/i.test(line));
+  if (idx !== -1) {
+    lines[idx] = tapeCountLine;
+  } else {
+    const variantIdx = lines.findIndex((line) => /^\s*setvariant\s*\(/i.test(line));
+    lines.splice(variantIdx !== -1 ? variantIdx + 1 : 0, 0, tapeCountLine);
+  }
+  setSource(lines.join("\n"));
 }
 
 function generateId(): string {

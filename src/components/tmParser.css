@@ -13,6 +13,6 @@
 
 .cm-error-squiggle {
   text-decoration: wavy underline var(--danger-red, #cc3333);
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }

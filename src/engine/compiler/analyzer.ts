@@ -92,8 +92,8 @@ export function analyze(program: Program): AnalysisResult {
 
   checkOrdering(program, diags);
   const settingsInfo = validateSettings(program.settings, diags);
-  const ctx = validateDeclarations(program.declarations, diags);
-  validateTransitions(program.transitions, ctx, settingsInfo.tapeCount, diags);
+  const ctx = validateDeclarations(program.declarations, diags, settingsInfo.variant);
+  validateTransitions(program.transitions, ctx, settingsInfo.tapeCount, settingsInfo.variant, diags);
 
   return { diagnostics: diags };
 }
@@ -221,7 +221,7 @@ interface AnalysisContext {
   terminalStates: Set<string>;
 }
 
-function validateDeclarations(declarations: Declaration[], diags: SemanticDiagnostic[]): AnalysisContext {
+function validateDeclarations(declarations: Declaration[], diags: SemanticDiagnostic[], variant: string | null): AnalysisContext {
   const states = new Map<string, Loc>();
   const alphabet = new Set<string>();
   let blank = BLANK;
@@ -296,6 +296,37 @@ function validateDeclarations(declarations: Declaration[], diags: SemanticDiagno
           diags.push(diag(decl.loc, `duplicate '${fnName}' — only one ${decl.role} state is allowed`));
           continue;
         }
+        // Variant gating: computational machines use 'makehalt' for halting states,
+        // all other variants use 'makeaccept'/'makereject'. These errors deliberately
+        // don't 'continue' so the marker is still recorded — skipping would cascade
+        // into spurious missing-transition/terminal-state errors.
+        if (decl.role === "halt" && variant !== "computational") {
+          const diagnostic = diag(decl.loc, `'makehalt' is only valid for the 'computational' variant — use 'makeaccept' or 'makereject'`);
+          diagnostic.quickFix = {
+            title: "Replace with 'makeaccept'",
+            type: "replace",
+            insertLine: decl.loc.line,
+            insertText: "makeaccept",
+            fromOffset: decl.loc.from,
+            toOffset: decl.loc.from + fnName.length,
+          };
+          diags.push(diagnostic);
+        } else if ((decl.role === "accept" || decl.role === "reject") && variant === "computational") {
+          const diagnostic = diag(decl.loc, `'${fnName}' is not valid for the 'computational' variant — use 'makehalt'`);
+          // No quickFix for reject: converting a reject state to halt silently
+          // changes machine semantics, unlike accept->halt.
+          if (decl.role === "accept") {
+            diagnostic.quickFix = {
+              title: "Replace with 'makehalt'",
+              type: "replace",
+              insertLine: decl.loc.line,
+              insertText: "makehalt",
+              fromOffset: decl.loc.from,
+              toOffset: decl.loc.from + fnName.length,
+            };
+          }
+          diags.push(diagnostic);
+        }
         const name = decl.args[0];
         if (!states.has(name.name)) {
           diags.push(diag(name.loc, `state '${name.name}' is not declared`));
@@ -363,6 +394,7 @@ function validateTransitions(
   transitions: Transition[],
   ctx: AnalysisContext,
   tapeCount: number,
+  variant: string | null,
   diags: SemanticDiagnostic[],
 ): void {
   const tapeAlphabet = new Set([...ctx.alphabet, ctx.blank]);
@@ -382,11 +414,16 @@ function validateTransitions(
     }
 
     const readKey = extractGroupKey(trans.read);
-    const transitionKey = `${trans.from.name}:${readKey}`;
-    if (seenTransitions.has(transitionKey)) {
-      diags.push(diag(trans.loc, `duplicate transition from '${trans.from.name}' reading '${readKey}'`));
-    } else {
-      seenTransitions.set(transitionKey, trans.loc);
+    // Nondeterministic machines require several transitions from the same
+    // state reading the same symbol, so the duplicate rule only applies to
+    // deterministic variants.
+    if (variant !== "nondeterministic") {
+      const transitionKey = `${trans.from.name}:${readKey}`;
+      if (seenTransitions.has(transitionKey)) {
+        diags.push(diag(trans.loc, `duplicate transition from '${trans.from.name}' reading '${readKey}'`));
+      } else {
+        seenTransitions.set(transitionKey, trans.loc);
+      }
     }
 
     if (!stateReadSymbols.has(trans.from.name)) {

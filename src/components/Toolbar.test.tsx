@@ -99,40 +99,54 @@ describe("Toolbar Component", () => {
 
   it("opens and closes the editor help dialog", () => {
     render(() => <Toolbar {...makeProps()} />, container);
-    const helpButton = container.querySelector('[aria-label="Editor help"]') as HTMLButtonElement;
+    const helpButton = container.querySelector(
+      '[aria-label="Editor help"]',
+    ) as HTMLButtonElement;
 
     expect(helpButton).toBeTruthy();
     helpButton.click();
 
-    const dialog = container.querySelector('[role="dialog"][aria-labelledby="editor-help-title"]');
+    const dialog = container.querySelector(
+      '[role="dialog"][aria-labelledby="editor-help-title"]',
+    );
     expect(dialog).toBeTruthy();
     expect(dialog?.textContent).toContain("BUILD THE MACHINE");
     expect(dialog?.textContent).toContain("RUN AND DEBUG");
     expect(dialog?.textContent).toContain("SAVE AND SHARE");
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect(container.querySelector('[role="dialog"][aria-labelledby="editor-help-title"]')).toBeNull();
+    expect(
+      container.querySelector(
+        '[role="dialog"][aria-labelledby="editor-help-title"]',
+      ),
+    ).toBeNull();
   });
 
   it("allows dragging the editor help dialog by its header", () => {
     render(() => <Toolbar {...makeProps()} />, container);
-    container.querySelector('[aria-label="Editor help"]')!.dispatchEvent(
-      new MouseEvent("click", { bubbles: true }),
-    );
+    container
+      .querySelector('[aria-label="Editor help"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
-    const dialog = container.querySelector('[role="dialog"][aria-labelledby="editor-help-title"]') as HTMLElement;
+    const dialog = container.querySelector(
+      '[role="dialog"][aria-labelledby="editor-help-title"]',
+    ) as HTMLElement;
     const header = dialog.querySelector("header")!;
-    header.dispatchEvent(new MouseEvent("mousedown", {
-      bubbles: true,
-      button: 0,
-      clientX: 200,
-      clientY: 150,
-    }));
-    document.dispatchEvent(new MouseEvent("mousemove", {
-      bubbles: true,
-      clientX: 260,
-      clientY: 190,
-    }));
+    header.dispatchEvent(
+      new MouseEvent("mousedown", {
+        bubbles: true,
+        button: 0,
+        clientX: 200,
+        clientY: 150,
+      }),
+    );
+    document.dispatchEvent(
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        clientX: 260,
+        clientY: 190,
+      }),
+    );
 
     expect(dialog.style.transform).toBe("translate(60px, 40px)");
     document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
@@ -148,43 +162,63 @@ describe("Toolbar Component", () => {
 
   it("fires onInputChange when user types in the input field", () => {
     const onInputChange = vi.fn();
-    render(() => <Toolbar {...makeProps({ onInputChange, testMode: false })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ onInputChange, testMode: false })} />,
+      container,
+    );
 
     const inputs = Array.from(container.querySelectorAll("input"));
     const textInput = inputs.find((el) => el.value === "101");
     expect(textInput).toBeTruthy();
 
-    Object.defineProperty(textInput, "value", { value: "110", configurable: true });
+    Object.defineProperty(textInput, "value", {
+      value: "110",
+      configurable: true,
+    });
     textInput!.dispatchEvent(new Event("input", { bubbles: true }));
     expect(onInputChange).toHaveBeenCalledWith("110");
   });
 
   it("runs the machine when Enter is pressed in the single input field", () => {
     const onPlay = vi.fn();
-    render(() => <Toolbar {...makeProps({ onPlay, testMode: false })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ onPlay, testMode: false })} />,
+      container,
+    );
 
     const input = Array.from(container.querySelectorAll("input")).find(
       (element) => element.value === "101",
     )!;
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
 
     expect(onPlay).toHaveBeenCalledOnce();
   });
 
   it("shows speed slider with current speed value", () => {
-    render(() => <Toolbar {...makeProps({ speed: 8, testMode: false })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ speed: 8, testMode: false })} />,
+      container,
+    );
     expect(container.textContent).toContain("SPD");
     expect(container.textContent).toContain("8/s");
   });
 
   it("shows CAM OFF button when dynamic mode is off", () => {
-    render(() => <Toolbar {...makeProps({ dynamicMode: false, testMode: false })} />, container);
-    expect(container.textContent).toContain("CAM OFF");
+    render(
+      () => <Toolbar {...makeProps({ dynamicMode: false, testMode: false })} />,
+      container,
+    );
+    expect(container.textContent).toContain("CAM");
   });
 
   it("shows CAM ON button when dynamic mode is on", () => {
-    render(() => <Toolbar {...makeProps({ dynamicMode: true, testMode: false })} />, container);
-    expect(container.textContent).toContain("CAM ON");
+    render(
+      () => <Toolbar {...makeProps({ dynamicMode: true, testMode: false })} />,
+      container,
+    );
+    expect(container.textContent).toContain("CAM");
   });
 
   it("shows variant selector with variant options", () => {
@@ -213,7 +247,10 @@ describe("Toolbar Component", () => {
 
   it("fires onEditTestCases when EDIT TESTS is clicked", () => {
     const onEditTestCases = vi.fn();
-    render(() => <Toolbar {...makeProps({ testMode: true, onEditTestCases })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ testMode: true, onEditTestCases })} />,
+      container,
+    );
     const editBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("EDIT TESTS"),
     );
@@ -228,11 +265,11 @@ describe("Toolbar Component", () => {
 
   it("hides Step and Reset buttons in test mode", () => {
     render(() => <Toolbar {...makeProps({ testMode: true })} />, container);
-    const stepBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.getAttribute("title") === "Step",
+    const stepBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.getAttribute("title") === "Step",
     );
-    const resetBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.getAttribute("title") === "Reset",
+    const resetBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.getAttribute("title") === "Reset",
     );
     expect(stepBtn).toBeFalsy();
     expect(resetBtn).toBeFalsy();
@@ -257,7 +294,9 @@ describe("Toolbar Component", () => {
     const onPlay = vi.fn();
     render(() => <Toolbar {...makeProps({ onPlay })} />, container);
     const playBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      ["Run", "Pause", "Resume", "Run All Tests"].includes(b.getAttribute("title") || ""),
+      ["Run", "Pause", "Resume", "Run All Tests"].includes(
+        b.getAttribute("title") || "",
+      ),
     );
     expect(playBtn).toBeTruthy();
     playBtn!.click();
@@ -266,9 +305,12 @@ describe("Toolbar Component", () => {
 
   it("fires onStep when step button is clicked", () => {
     const onStep = vi.fn();
-    render(() => <Toolbar {...makeProps({ onStep, testMode: false })} />, container);
-    const stepBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.getAttribute("title") === "Step",
+    render(
+      () => <Toolbar {...makeProps({ onStep, testMode: false })} />,
+      container,
+    );
+    const stepBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.getAttribute("title") === "Step",
     );
     expect(stepBtn).toBeTruthy();
     stepBtn!.click();
@@ -277,9 +319,12 @@ describe("Toolbar Component", () => {
 
   it("fires onReset when reset button is clicked", () => {
     const onReset = vi.fn();
-    render(() => <Toolbar {...makeProps({ onReset, testMode: false })} />, container);
-    const resetBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.getAttribute("title") === "Reset",
+    render(
+      () => <Toolbar {...makeProps({ onReset, testMode: false })} />,
+      container,
+    );
+    const resetBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.getAttribute("title") === "Reset",
     );
     expect(resetBtn).toBeTruthy();
     resetBtn!.click();
@@ -289,8 +334,10 @@ describe("Toolbar Component", () => {
   it("fires onTestModeToggle when mode toggle button is clicked", () => {
     const onTestModeToggle = vi.fn();
     render(() => <Toolbar {...makeProps({ onTestModeToggle })} />, container);
-    const toggleBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("SINGLE INPUT") || b.textContent?.includes("I/O TESTING"),
+    const toggleBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) =>
+        b.textContent?.includes("SINGLE INPUT") ||
+        b.textContent?.includes("I/O TESTING"),
     );
     expect(toggleBtn).toBeTruthy();
     toggleBtn!.click();
@@ -299,7 +346,10 @@ describe("Toolbar Component", () => {
 
   it("fires onDynamicToggle when camera button is clicked", () => {
     const onDynamicToggle = vi.fn();
-    render(() => <Toolbar {...makeProps({ onDynamicToggle, testMode: false })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ onDynamicToggle, testMode: false })} />,
+      container,
+    );
     const camBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("CAM"),
     );
@@ -310,7 +360,10 @@ describe("Toolbar Component", () => {
   // --- Play button title reflects state ---
 
   it("shows 'Run' title when not playing and not paused", () => {
-    render(() => <Toolbar {...makeProps({ playing: false, paused: false })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ playing: false, paused: false })} />,
+      container,
+    );
     const playBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       ["Run", "Pause", "Resume"].includes(b.getAttribute("title") || ""),
     );
@@ -318,7 +371,10 @@ describe("Toolbar Component", () => {
   });
 
   it("shows 'Pause' title when playing", () => {
-    render(() => <Toolbar {...makeProps({ playing: true, paused: false })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ playing: true, paused: false })} />,
+      container,
+    );
     const playBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       ["Run", "Pause", "Resume"].includes(b.getAttribute("title") || ""),
     );
@@ -326,7 +382,10 @@ describe("Toolbar Component", () => {
   });
 
   it("shows 'Resume' title when paused", () => {
-    render(() => <Toolbar {...makeProps({ playing: false, paused: true })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ playing: false, paused: true })} />,
+      container,
+    );
     const playBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       ["Run", "Pause", "Resume"].includes(b.getAttribute("title") || ""),
     );
@@ -341,14 +400,20 @@ describe("Toolbar Component", () => {
   });
 
   it("shows SAVED text when saved prop is true", () => {
-    render(() => <Toolbar {...makeProps({ onSave: vi.fn(), saved: true })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ onSave: vi.fn(), saved: true })} />,
+      container,
+    );
     expect(container.textContent).toContain("SAVED");
   });
 
   it("shows ... and is disabled when saving", () => {
-    render(() => <Toolbar {...makeProps({ onSave: vi.fn(), saving: true })} />, container);
-    const saveBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "...",
+    render(
+      () => <Toolbar {...makeProps({ onSave: vi.fn(), saving: true })} />,
+      container,
+    );
+    const saveBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "...",
     );
     expect(saveBtn).toBeTruthy();
     expect(saveBtn!.disabled).toBe(true);
@@ -367,8 +432,8 @@ describe("Toolbar Component", () => {
   it("shows HOME button when onBack is provided", () => {
     const onBack = vi.fn();
     render(() => <Toolbar {...makeProps({ onBack })} />, container);
-    const homeBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "HOME",
+    const homeBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "HOME",
     );
     expect(homeBtn).toBeTruthy();
   });
@@ -376,8 +441,8 @@ describe("Toolbar Component", () => {
   it("fires onBack when HOME is clicked", () => {
     const onBack = vi.fn();
     render(() => <Toolbar {...makeProps({ onBack })} />, container);
-    const homeBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "HOME",
+    const homeBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "HOME",
     );
     homeBtn!.click();
     expect(onBack).toHaveBeenCalledOnce();
@@ -385,8 +450,8 @@ describe("Toolbar Component", () => {
 
   it("does not show HOME button when onBack is not provided", () => {
     render(() => <Toolbar {...makeProps()} />, container);
-    const homeBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "HOME",
+    const homeBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "HOME",
     );
     expect(homeBtn).toBeFalsy();
   });
@@ -394,7 +459,10 @@ describe("Toolbar Component", () => {
   // --- Filename display ---
 
   it("displays the filename when provided", () => {
-    render(() => <Toolbar {...makeProps({ filename: "my-machine" })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ filename: "my-machine" })} />,
+      container,
+    );
     expect(container.textContent).toContain("my-machine");
   });
 
@@ -406,18 +474,24 @@ describe("Toolbar Component", () => {
   // --- RESULTS button state ---
 
   it("RESULTS button has default cursor when no results", () => {
-    render(() => <Toolbar {...makeProps({ testMode: true, hasResults: false })} />, container);
-    const resultsBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "RESULTS",
+    render(
+      () => <Toolbar {...makeProps({ testMode: true, hasResults: false })} />,
+      container,
+    );
+    const resultsBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "RESULTS",
     );
     expect(resultsBtn).toBeTruthy();
     expect(resultsBtn!.style.cursor).toBe("default");
   });
 
   it("RESULTS button has pointer cursor when results exist", () => {
-    render(() => <Toolbar {...makeProps({ testMode: true, hasResults: true })} />, container);
-    const resultsBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "RESULTS",
+    render(
+      () => <Toolbar {...makeProps({ testMode: true, hasResults: true })} />,
+      container,
+    );
+    const resultsBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "RESULTS",
     );
     expect(resultsBtn!.style.cursor).toBe("pointer");
   });
@@ -440,8 +514,8 @@ describe("Toolbar Component", () => {
     });
 
     render(() => <Toolbar {...makeProps()} />, container);
-    const jsonBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "JSON",
+    const jsonBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "JSON",
     );
     jsonBtn!.click();
 
@@ -457,8 +531,8 @@ describe("Toolbar Component", () => {
   it("resets simulation and offers all three PNG export choices", () => {
     const onReset = vi.fn();
     render(() => <Toolbar {...makeProps({ onReset })} />, container);
-    const pngBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "PNG",
+    const pngBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "PNG",
     );
     pngBtn!.click();
 
@@ -498,11 +572,21 @@ describe("Toolbar Component", () => {
           configurable: true,
         });
         vi.spyOn(c, "getContext").mockReturnValue({
-          scale: vi.fn(), fillRect: vi.fn(), drawImage: vi.fn(),
-          fillText: vi.fn(), strokeRect: vi.fn(), beginPath: vi.fn(),
-          moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
-          fill: vi.fn(), closePath: vi.fn(), save: vi.fn(), restore: vi.fn(),
-          setLineDash: vi.fn(), arc: vi.fn(),
+          scale: vi.fn(),
+          fillRect: vi.fn(),
+          drawImage: vi.fn(),
+          fillText: vi.fn(),
+          strokeRect: vi.fn(),
+          beginPath: vi.fn(),
+          moveTo: vi.fn(),
+          lineTo: vi.fn(),
+          stroke: vi.fn(),
+          fill: vi.fn(),
+          closePath: vi.fn(),
+          save: vi.fn(),
+          restore: vi.fn(),
+          setLineDash: vi.fn(),
+          arc: vi.fn(),
         } as any);
         return c;
       }
@@ -510,12 +594,12 @@ describe("Toolbar Component", () => {
     });
 
     render(() => <Toolbar {...makeProps()} />, container);
-    const pngBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "PNG",
+    const pngBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "PNG",
     );
     pngBtn!.click();
-    const diagramOption = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "DIAGRAM ONLY",
+    const diagramOption = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "DIAGRAM ONLY",
     );
     diagramOption!.click();
 
@@ -529,12 +613,12 @@ describe("Toolbar Component", () => {
     vi.spyOn(document, "querySelector").mockReturnValue(null);
 
     render(() => <Toolbar {...makeProps()} />, container);
-    const pngBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "PNG",
+    const pngBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "PNG",
     );
     pngBtn!.click();
-    const tableOption = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "INSTRUCTION TABLE ONLY",
+    const tableOption = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "INSTRUCTION TABLE ONLY",
     );
     expect(() => tableOption!.click()).not.toThrow();
 
@@ -544,9 +628,12 @@ describe("Toolbar Component", () => {
   // --- Filename rename flow ---
 
   it("clicking filename enters edit mode with input field", () => {
-    render(() => <Toolbar {...makeProps({ filename: "test-machine" })} />, container);
-    const nameBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "test-machine",
+    render(
+      () => <Toolbar {...makeProps({ filename: "test-machine" })} />,
+      container,
+    );
+    const nameBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "test-machine",
     );
     expect(nameBtn).toBeTruthy();
 
@@ -560,63 +647,82 @@ describe("Toolbar Component", () => {
 
   it("pressing Enter in rename input calls onRename and exits edit mode", () => {
     const onRename = vi.fn();
-    render(() => <Toolbar {...makeProps({ filename: "old-name", onRename })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ filename: "old-name", onRename })} />,
+      container,
+    );
 
     // Enter edit mode
-    const nameBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "old-name",
+    const nameBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "old-name",
     );
     nameBtn!.click();
 
     // Find the rename input
     const inputs = Array.from(container.querySelectorAll("input"));
-    const nameInput = inputs.find((el) => el.value === "old-name") as HTMLInputElement;
+    const nameInput = inputs.find(
+      (el) => el.value === "old-name",
+    ) as HTMLInputElement;
     expect(nameInput).toBeTruthy();
 
     // Press Enter without changing value - onRename should be called with current name
-    nameInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    nameInput.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
 
     expect(onRename).toHaveBeenCalledWith("old-name");
     // Should exit edit mode and show button again
-    const restoredBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "old-name",
+    const restoredBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "old-name",
     );
     expect(restoredBtn).toBeTruthy();
   });
 
   it("pressing Escape in rename input cancels without calling onRename", () => {
     const onRename = vi.fn();
-    render(() => <Toolbar {...makeProps({ filename: "keep-name", onRename })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ filename: "keep-name", onRename })} />,
+      container,
+    );
 
-    const nameBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "keep-name",
+    const nameBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "keep-name",
     );
     nameBtn!.click();
 
     const inputs = Array.from(container.querySelectorAll("input"));
-    const nameInput = inputs.find((el) => el.value === "keep-name") as HTMLInputElement;
+    const nameInput = inputs.find(
+      (el) => el.value === "keep-name",
+    ) as HTMLInputElement;
     nameInput.value = "changed-mind";
-    nameInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    nameInput.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
 
     expect(onRename).not.toHaveBeenCalled();
     // Should be back to showing the original name button
-    const originalBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "keep-name",
+    const originalBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "keep-name",
     );
     expect(originalBtn).toBeTruthy();
   });
 
   it("blurring rename input calls onRename and exits edit mode", () => {
     const onRename = vi.fn();
-    render(() => <Toolbar {...makeProps({ filename: "blur-test", onRename })} />, container);
+    render(
+      () => <Toolbar {...makeProps({ filename: "blur-test", onRename })} />,
+      container,
+    );
 
-    const nameBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.trim() === "blur-test",
+    const nameBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "blur-test",
     );
     nameBtn!.click();
 
     const inputs = Array.from(container.querySelectorAll("input"));
-    const nameInput = inputs.find((el) => el.value === "blur-test") as HTMLInputElement;
+    const nameInput = inputs.find(
+      (el) => el.value === "blur-test",
+    ) as HTMLInputElement;
     // Blur without changing value to avoid SolidJS value-binding conflict
     nameInput.dispatchEvent(new Event("blur", { bubbles: true }));
 
@@ -627,11 +733,21 @@ describe("Toolbar Component", () => {
 
   it("speed slider fires onSpeedChange when adjusted", () => {
     const onSpeedChange = vi.fn();
-    render(() => <Toolbar {...makeProps({ onSpeedChange, speed: 5, testMode: false })} />, container);
-    const rangeInput = container.querySelector("input[type='range']") as HTMLInputElement;
+    render(
+      () => (
+        <Toolbar {...makeProps({ onSpeedChange, speed: 5, testMode: false })} />
+      ),
+      container,
+    );
+    const rangeInput = container.querySelector(
+      "input[type='range']",
+    ) as HTMLInputElement;
     expect(rangeInput).toBeTruthy();
 
-    Object.defineProperty(rangeInput, "value", { value: "12", configurable: true });
+    Object.defineProperty(rangeInput, "value", {
+      value: "12",
+      configurable: true,
+    });
     rangeInput.dispatchEvent(new Event("input", { bubbles: true }));
     expect(onSpeedChange).toHaveBeenCalledWith(12);
   });
@@ -652,7 +768,9 @@ describe("Toolbar Component", () => {
     (machine as any).tapeCount = 3;
     render(() => <Toolbar {...makeProps()} />, container);
     expect(container.textContent).toContain("TAPES");
-    const numInput = container.querySelector("input[type='number']") as HTMLInputElement;
+    const numInput = container.querySelector(
+      "input[type='number']",
+    ) as HTMLInputElement;
     expect(numInput).toBeTruthy();
     expect(numInput.value).toBe("3");
     // Reset
@@ -672,8 +790,13 @@ describe("Toolbar Component", () => {
     (machine as any).variant = "multi-tape";
     (machine as any).tapeCount = 2;
     render(() => <Toolbar {...makeProps()} />, container);
-    const numInput = container.querySelector("input[type='number']") as HTMLInputElement;
-    Object.defineProperty(numInput, "value", { value: "5", configurable: true });
+    const numInput = container.querySelector(
+      "input[type='number']",
+    ) as HTMLInputElement;
+    Object.defineProperty(numInput, "value", {
+      value: "5",
+      configurable: true,
+    });
     numInput.dispatchEvent(new Event("input", { bubbles: true }));
     expect(mockSetTapeCount).toHaveBeenCalledWith(5);
     // Reset

@@ -1034,6 +1034,7 @@ export default function Toolbar(props: ToolbarProps) {
                     "font-family": "var(--font-retro)",
                     "font-size": "8px",
                     opacity: 0.8,
+                    margin: "8px 0",
                   }}
                 >
                   FIELD GUIDE

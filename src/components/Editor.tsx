@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, createEffect, untrack, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, createEffect, Show } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run, buildComputationTree, isAccepted, bfsFlatten, computeComplexity, type TreeNode } from "../engine/simulator";
@@ -157,20 +157,9 @@ export default function Editor() {
   let playIndex = 0;
   let stepPhase: "arrow" | "state" = "arrow";
 
-  // Load the computational starter for its dedicated machine variant.
   // NTM tree state
   let ntmTree: TreeNode | null = null;
   let ntmStepIndex = 0;
-  createEffect(() => {
-    const v = machine.variant;
-    untrack(() => {
-      if (v === "computational") {
-        if (examples["computational-increment"]) {
-          deserializeMachine(examples["computational-increment"]);
-        }
-      }
-    });
-  });
 
   // Invalidate NTM tree cache when input or variant changes
   createEffect(() => {

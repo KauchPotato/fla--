@@ -168,7 +168,7 @@ describe("parse — comments", () => {
       "maketransitions(q0, {a} ### read -> q1, {b}, {R});\nmakestates(q0);",
     );
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].message).toBe("expected '->', found 'makestates'");
+    expect(diagnostics[0].message).toBe("expected ',' or '->', found 'makestates'");
     expect(diagnostics[0].line).toBe(2);
     expect(program.transitions).toEqual([]);
     expect(program.declarations).toMatchObject([{ kind: "states" }]);
@@ -248,7 +248,7 @@ describe("parse — errors and panic recovery", () => {
       "maketransitions(q0, {a} q1, {b}, {R});\nsetalpha(x);",
     );
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].message).toBe("expected '->', found 'q1'");
+    expect(diagnostics[0].message).toBe("expected ',' or '->', found 'q1'");
     expect(program.transitions).toEqual([]);
     expect(program.declarations).toHaveLength(1);
   });

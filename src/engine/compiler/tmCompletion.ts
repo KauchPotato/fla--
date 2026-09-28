@@ -177,7 +177,7 @@ function detectTransitionContext(doc: string, pos: number): { inTransition: bool
   };
 }
 
-function tmCompletionSource(
+export function tmCompletionSource(
   context: CompletionContext,
   machineData?: {
     states: string[];
@@ -203,14 +203,25 @@ function tmCompletionSource(
   const tapeCount = machineData?.tapeCount ?? ctx.tapeCount ?? 1;
 
   const isMultiTape = variant === "multi-tape" || variant === "multi-tape-multi-step";
+  const isComputational = variant === "computational";
 
+  // Only offer keywords that are valid for the current variant — mirrors the
+  // analyzer's variant gating (makehalt vs makeaccept/makereject) and the
+  // settapecount rule for multi-tape variants.
   const options = [
-    ...tmKeywords.map((kw) => ({
-      label: kw,
-      type: "function",
-      apply: kw + "(",
-      info: getKeywordInfo(kw, isMultiTape),
-    })),
+    ...tmKeywords
+      .filter((kw) => {
+        if (kw === "makehalt") return isComputational;
+        if (kw === "makeaccept" || kw === "makereject") return !isComputational;
+        if (kw === "settapecount") return isMultiTape;
+        return true;
+      })
+      .map((kw) => ({
+        label: kw,
+        type: "function",
+        apply: kw + "(",
+        info: getKeywordInfo(kw, isMultiTape),
+      })),
   ];
 
   for (const supportedVariant of variants) {

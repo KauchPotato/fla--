@@ -25,8 +25,11 @@ interface DiagnosticGroup {
 }
 
 function extractExpectedPattern(message: string): string | null {
-  const match = message.match(/^expected\s+[^,]+,/);
-  return match ? match[0].trim() : null;
+  // Quoted expectations may contain commas ('expected ',' or '->','), so the
+  // match must consume them instead of stopping at the first comma. The
+  // trailing comma before "found" is excluded from the displayed pattern.
+  const match = message.match(/^expected\s+((?:'[^']*'|[^,])+),/);
+  return match ? `expected ${match[1]}` : null;
 }
 
 function extractFoundValue(message: string): string | null {
@@ -147,15 +150,15 @@ export default function CodeEditor(props: CodeEditorProps) {
     if (fix.type === "replace" && fix.fromOffset !== undefined && fix.toOffset !== undefined) {
       const before = src.slice(0, fix.fromOffset);
       const after = src.slice(fix.toOffset);
-      updateFromSource(before + fix.insertText + after);
+      updateFromSource(before + fix.insertText + after, true);
     } else if (fix.type === "insert-char" && fix.insertOffset !== undefined) {
       const before = src.slice(0, fix.insertOffset);
       const after = src.slice(fix.insertOffset);
-      updateFromSource(before + fix.insertText + after);
+      updateFromSource(before + fix.insertText + after, true);
     } else {
       const lines = src.split("\n");
       lines.splice(fix.insertLine, 0, fix.insertText);
-      updateFromSource(lines.join("\n"));
+      updateFromSource(lines.join("\n"), true);
     }
     setPendingQuickFix(null);
     handleGoToLine(fix.insertLine);

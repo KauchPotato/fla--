@@ -20,7 +20,10 @@ import type { Token, TokenKind } from "./lexertokens";
 //   args       := "(" [ WORD ("," WORD)* ] ")"        — zero args allowed;
 //                                                      arity is checked in the
 //                                                      semantic stage, not here
-//   transition := NAME "," group "->" NAME "," group "," group
+//   transition := NAME "," group ["->"] NAME "," group "," group
+//                                                      — the arrow is optional;
+//                                                        comma-separated and arrow
+//                                                        forms are equivalent
 //   group      := "{" SYMBOL ("," SYMBOL)* "}" | SYMBOL
 //
 // Function names are case-insensitive; symbols and state names are not
@@ -42,10 +45,12 @@ import type { Token, TokenKind } from "./lexertokens";
 
 export interface QuickFix {
   title: string;
-  type: "insert-char" | "missing-transitions";
+  type: "insert-char" | "missing-transitions" | "replace";
   insertLine: number;
   insertOffset?: number;
   insertText: string;
+  fromOffset?: number;
+  toOffset?: number;
 }
 
 export interface Diagnostic {
@@ -111,6 +116,10 @@ function levenshtein(a: string, b: string): number {
 
 function closestFunction(input: string): string | null {
   const lower = input.toLowerCase();
+  // A typed prefix of a valid name (e.g. 'maketransit') is almost certainly
+  // that name mid-typing, so it wins over edit-distance candidates that tie.
+  const prefixMatch = VALID_FUNCTIONS.find((fn) => fn.startsWith(lower));
+  if (prefixMatch) return prefixMatch;
   let best: string | null = null;
   let bestDist = Infinity;
   for (const v of VALID_FUNCTIONS) {
@@ -245,7 +254,17 @@ class Parser {
         const msg = suggestion
           ? `unknown function '${fn.text}'. Did you mean '${suggestion}'?`
           : `unknown function '${fn.text}'`;
-        this.error(msg, fn);
+        const quickFix: QuickFix | undefined = suggestion
+          ? {
+              title: `Replace with '${suggestion}'`,
+              type: "replace",
+              insertLine: this.lineOf(fn.from),
+              insertText: suggestion,
+              fromOffset: fn.from,
+              toOffset: fn.to,
+            }
+          : undefined;
+        this.error(msg, fn, quickFix);
         throw new Panic();
       }
     } catch (error) {
@@ -292,14 +311,19 @@ class Parser {
     }
   }
 
-  // Parses exactly one transition: `from, read -> to, write, move`. Each
+  // Parses exactly one transition: `from, read -> to, write, move`. The arrow
+  // may be omitted, giving the comma form `from, read, to, write, move`. Each
   // read/write/move group is a bare symbol or a `{a,b}` tuple, so single-tape
   // and multi-tape machines share this shape.
   private parseTransition(): Transition {
     const from = this.expectIdentifier("a state name");
     this.expect("Comma", "','");
     const read = this.parseGroup();
-    this.expect("Arrow", "'->'");
+    if (this.at("Arrow")) {
+      this.pos++;
+    } else {
+      this.expect("Comma", "',' or '->'");
+    }
     const to = this.expectIdentifier("a state name");
     this.expect("Comma", "','");
     const write = this.parseGroup();
