@@ -344,14 +344,16 @@ function TreeVisualization(props: TreeVisualizationProps) {
 
   const getNodeBg = (node: TreeNode) => {
     if (isSelected(node)) return "var(--tab-active)";
+    if (node.config.halted && node.config.accepted) return "rgba(76,175,80,0.35)";
+    if (node.config.halted) return "rgba(244,67,54,0.35)";
     if (isHighlighted(node)) return "rgba(255,152,0,0.25)";
-    if (node.config.halted && node.config.accepted) return "rgba(46,125,50,0.12)";
-    if (node.config.halted) return "rgba(211,47,47,0.08)";
     return "var(--surface-light)";
   };
 
   const getNodeBorder = (node: TreeNode) => {
     if (isSelected(node)) return "3px solid var(--tab-active)";
+    if (node.config.halted && node.config.accepted) return "3px solid var(--text-green)";
+    if (node.config.halted) return "3px solid var(--text-red)";
     if (isHighlighted(node)) return "3px solid var(--accent-yellow)";
     return "2px solid var(--ink)";
   };
@@ -428,12 +430,13 @@ function TreeVisualization(props: TreeVisualizationProps) {
             <Show when={pos.node.config.halted}>
               <text
                 x={pos.x}
-                y={pos.y + 10}
+                y={pos.y + 12}
                 text-anchor="middle"
-                fill={getNodeColor(pos.node)}
+                fill={pos.node.config.accepted ? "var(--text-green)" : "var(--text-red)"}
                 font-family="var(--font-retro)"
-                font-size="7"
-                opacity="0.7"
+                font-size="9"
+                font-weight="bold"
+                opacity="0.9"
               >
                 {pos.node.config.accepted ? "ACC" : "REJ"}
               </text>
