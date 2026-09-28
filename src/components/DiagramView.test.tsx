@@ -161,6 +161,33 @@ describe("DiagramView Component", () => {
     setMachineForTests("states", 1, "x", 300);
   });
 
+  it("fits long state labels inside the state circle", async () => {
+    const { setMachineForTests } = await import("../store/machineStore") as any;
+    setMachineForTests("states", [
+      { id: "long", label: "state-name-that-is-much-too-long", x: 100, y: 100, isStart: true, isAccept: false, isReject: false },
+    ]);
+    setMachineForTests("transitions", []);
+
+    try {
+      render(() => <DiagramView />, container);
+
+      const stateLabelCall = mockCtx.fillText.mock.calls.find(([text]) =>
+        typeof text === "string" && text.startsWith("state-"),
+      );
+      expect(stateLabelCall).toBeTruthy();
+      expect(stateLabelCall?.[0]).toContain("…");
+      expect((mockCtx as any).font).toBe("8px Arial");
+    } finally {
+      setMachineForTests("states", [
+        { id: "s0", label: "q0", x: 100, y: 100, isStart: true, isAccept: false, isReject: false },
+        { id: "s1", label: "q1", x: 300, y: 100, isStart: false, isAccept: true, isReject: false },
+      ]);
+      setMachineForTests("transitions", [
+        { id: "t0", curr_state: "s0", next_state: "s1", input: ["1"], output: ["1"], direction: ["R"] },
+      ]);
+    }
+  });
+
   it("renders grid, fit, reset zoom, undo, and redo buttons", () => {
     render(() => <DiagramView />, container);
     const buttons = container.querySelectorAll(".diagram-container > button");

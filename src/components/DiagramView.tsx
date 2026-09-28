@@ -97,6 +97,38 @@ function drawArrowhead(ctx: CanvasRenderingContext2D, toX: number, toY: number, 
   ctx.restore();
 }
 
+function drawStateLabel(ctx: CanvasRenderingContext2D, label: string, x: number, y: number) {
+  const maxWidth = STATE_RADIUS * 2 - 8;
+  let fontSize = 14;
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  while (fontSize > 8) {
+    ctx.font = `${fontSize}px Arial`;
+    if (ctx.measureText(label).width <= maxWidth) break;
+    fontSize--;
+  }
+  ctx.font = `${fontSize}px Arial`;
+
+  let displayLabel = label;
+  if (ctx.measureText(displayLabel).width > maxWidth) {
+    const ellipsis = "…";
+    let low = 0;
+    let high = label.length;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (ctx.measureText(`${label.slice(0, middle)}${ellipsis}`).width <= maxWidth) {
+        low = middle;
+      } else {
+        high = middle - 1;
+      }
+    }
+    displayLabel = `${label.slice(0, low)}${ellipsis}`;
+  }
+
+  ctx.fillText(displayLabel, x, y);
+}
+
 function hitTestState(states: State[], x: number, y: number): State | null {
   for (const s of states) {
     if (dist(x, y, s.x, s.y) <= STATE_RADIUS) return s;
@@ -927,10 +959,7 @@ export default function DiagramView(props: {
       }
 
       ctx.fillStyle = palette.nodeText;
-      ctx.font = "14px Arial";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(state.label, state.x, state.y);
+      drawStateLabel(ctx, state.label, state.x, state.y);
 
       // Active state highlight (simulation)
       if (state.id === props.currentStateId) {
