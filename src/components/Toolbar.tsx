@@ -36,11 +36,25 @@ export interface ToolbarProps {
   isOwner?: boolean;
 }
 
+// Outer buttons and control-box outer height.
+const CONTROL_HEIGHT = "34px";
+// Buttons inside a control box shrink by 2x the container's 4px padding.
+const INNER_HEIGHT = "26px";
+
+const centerContent: Record<string, string> = {
+  display: "inline-flex",
+  "align-items": "center",
+  "justify-content": "center",
+  "box-sizing": "border-box",
+};
+
 const btnBase: Record<string, string> = {
+  ...centerContent,
   "font-family": "var(--font-retro)",
   "font-size": "11px",
   color: "white",
-  padding: "6px 10px",
+  height: CONTROL_HEIGHT,
+  padding: "0 10px",
   border: "4px solid var(--ink)",
   "box-shadow": "6px 4px 0 var(--shadow)",
   cursor: "pointer",
@@ -53,14 +67,17 @@ const btnBaseNoShadow: Record<string, string> = {
   "box-shadow": "none",
 };
 
+const fullHeightBtn: Record<string, string> = {};
+
 const inputStyle: Record<string, string> = {
-  padding: "6px 8px",
+  ...centerContent,
+  height: CONTROL_HEIGHT,
+  padding: "0px 6px",
   border: "4px solid var(--ink)",
   "background-color": "var(--input-bg)",
   "font-family": "var(--font-retro)",
-  "font-size": "11px",
+  "font-size": "9px",
   color: "var(--text)",
-  "box-sizing": "border-box",
   outline: "none",
 };
 
@@ -90,7 +107,8 @@ export default function Toolbar(props: ToolbarProps) {
   }
 
   function startHelpDrag(event: MouseEvent) {
-    if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    if (event.button !== 0 || (event.target as HTMLElement).closest("button"))
+      return;
     event.preventDefault();
     dragStartX = event.clientX;
     dragStartY = event.clientY;
@@ -100,11 +118,23 @@ export default function Toolbar(props: ToolbarProps) {
     document.body.style.userSelect = "none";
 
     const handleMove = (moveEvent: MouseEvent) => {
-      const maxX = Math.max(0, (window.innerWidth - (helpDialog?.offsetWidth ?? 0)) / 2 - 12);
-      const maxY = Math.max(0, (window.innerHeight - (helpDialog?.offsetHeight ?? 0)) / 2 - 12);
+      const maxX = Math.max(
+        0,
+        (window.innerWidth - (helpDialog?.offsetWidth ?? 0)) / 2 - 12,
+      );
+      const maxY = Math.max(
+        0,
+        (window.innerHeight - (helpDialog?.offsetHeight ?? 0)) / 2 - 12,
+      );
       setHelpOffset({
-        x: Math.max(-maxX, Math.min(maxX, dragOffsetX + moveEvent.clientX - dragStartX)),
-        y: Math.max(-maxY, Math.min(maxY, dragOffsetY + moveEvent.clientY - dragStartY)),
+        x: Math.max(
+          -maxX,
+          Math.min(maxX, dragOffsetX + moveEvent.clientX - dragStartX),
+        ),
+        y: Math.max(
+          -maxY,
+          Math.min(maxY, dragOffsetY + moveEvent.clientY - dragStartY),
+        ),
       });
     };
     const handleUp = () => stopHelpDrag();
@@ -169,15 +199,14 @@ export default function Toolbar(props: ToolbarProps) {
     if (!srcCanvas) return;
 
     const dpr = window.devicePixelRatio || 1;
-    const srcW = srcCanvas.width; // physical pixels
+    const srcW = srcCanvas.width;
     const srcH = srcCanvas.height;
-    const cssW = srcW / dpr; // CSS pixels
+    const cssW = srcW / dpr;
     const cssH = srcH / dpr;
 
     const states: State[] = machine.states;
     const transitions: Transition[] = machine.transitions;
 
-    // --- Compute diagram bounding box in CSS pixels ---
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
@@ -198,7 +227,6 @@ export default function Toolbar(props: ToolbarProps) {
     const diagramW = Math.max(maxX - minX + pad * 2, cssW);
     const diagramH = Math.max(maxY - minY + pad * 2, cssH);
 
-    // --- Table layout ---
     const numTrans = transitions.length;
     const useTwoCols = numTrans > 8;
     const leftCount = useTwoCols ? Math.ceil(numTrans / 2) : numTrans;
@@ -212,7 +240,6 @@ export default function Toolbar(props: ToolbarProps) {
     const tablePadTop = 10;
     const titleH = 28;
 
-    // Column widths
     const idxColW = 50;
     const ruleColW = 240;
     const colGap = 30;
@@ -222,25 +249,23 @@ export default function Toolbar(props: ToolbarProps) {
     const tableW = useTwoCols ? twoColTableW : singleTableW;
     const tableH = tablePadTop + titleH + maxRows * rowH + tablePadTop;
 
-    const canvasW = selection === "diagram"
-      ? diagramW
-      : selection === "table"
-        ? tableW + tablePadX * 2
-        : Math.max(diagramW, tableW + tablePadX * 2);
+    const canvasW =
+      selection === "diagram"
+        ? diagramW
+        : selection === "table"
+          ? tableW + tablePadX * 2
+          : Math.max(diagramW, tableW + tablePadX * 2);
     const canvasH = selection === "diagram" ? diagramH : tableTop + tableH + 30;
 
-    // --- Create export canvas ---
     const tmp = document.createElement("canvas");
     tmp.width = canvasW * dpr;
     tmp.height = canvasH * dpr;
     const ctx = tmp.getContext("2d")!;
     ctx.scale(dpr, dpr);
 
-    // White background
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvasW, canvasH);
 
-    // --- Draw diagram portion ---
     if (selection !== "table") {
       const offsetX = (canvasW - diagramW) / 2;
       const offsetY = (diagramH - cssH) / 2;
@@ -248,136 +273,120 @@ export default function Toolbar(props: ToolbarProps) {
     }
 
     if (selection !== "diagram") {
-      // --- Draw transition table ---
       const tableX = (canvasW - tableW) / 2;
       const tableY = tableTop;
 
-    // Table title
-    ctx.fillStyle = "#1a1a1a";
-    ctx.font = "bold 15px 'Times New Roman', Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(
-      "Transition Table",
-      canvasW / 2,
-      tableY + tablePadTop + titleH / 2,
-    );
+      ctx.fillStyle = "#1a1a1a";
+      ctx.font = "bold 15px 'Times New Roman', Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        "Transition Table",
+        canvasW / 2,
+        tableY + tablePadTop + titleH / 2,
+      );
 
-    const bodyTop = tableY + tablePadTop + titleH + 4;
+      const bodyTop = tableY + tablePadTop + titleH + 4;
 
-    // Draw outer border
-    ctx.strokeStyle = "#222";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(tableX, bodyTop, tableW, maxRows * rowH);
+      ctx.strokeStyle = "#222";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(tableX, bodyTop, tableW, maxRows * rowH);
 
-    // Draw cells
-    for (let r = 0; r < maxRows; r++) {
-      const rowY = bodyTop + r * rowH;
+      for (let r = 0; r < maxRows; r++) {
+        const rowY = bodyTop + r * rowH;
 
-      // Horizontal separator (skip first row top — already drawn)
-      if (r > 0) {
-        ctx.beginPath();
-        ctx.moveTo(tableX, rowY);
-        ctx.lineTo(tableX + tableW, rowY);
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        if (r > 0) {
+          ctx.beginPath();
+          ctx.moveTo(tableX, rowY);
+          ctx.lineTo(tableX + tableW, rowY);
+          ctx.strokeStyle = "#222";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        if (r < leftCount) {
+          const trans = transitions[r];
+          const fromState = states.find((s) => s.id === trans.curr_state);
+          const toState = states.find((s) => s.id === trans.next_state);
+          const fromLabel = fromState?.label ?? "?";
+          const toLabel = toState?.label ?? "?";
+
+          const sepX = tableX + idxColW + cellPadX;
+          ctx.beginPath();
+          ctx.moveTo(sepX, rowY);
+          ctx.lineTo(sepX, rowY + rowH);
+          ctx.strokeStyle = "#222";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = "#1a1a1a";
+          ctx.font = "italic 14px 'Times New Roman', Georgia, serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(
+            `I${r + 1}`,
+            tableX + (idxColW + cellPadX) / 2,
+            rowY + rowH / 2,
+          );
+
+          const ruleText = `${fromLabel}, ${trans.input} \u2192 ${toLabel}, ${trans.output}, ${trans.direction}`;
+          ctx.fillStyle = "#1a1a1a";
+          ctx.font = "14px 'Times New Roman', Georgia, serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(ruleText, sepX + cellPadX / 2, rowY + rowH / 2);
+        }
+
+        if (useTwoCols && r < rightCount) {
+          const trans = transitions[leftCount + r];
+          const fromState = states.find((s) => s.id === trans.curr_state);
+          const toState = states.find((s) => s.id === trans.next_state);
+          const fromLabel = fromState?.label ?? "?";
+          const toLabel = toState?.label ?? "?";
+
+          const rightTableX = tableX + singleTableW + colGap;
+          const rightTableEndX = rightTableX + singleTableW;
+
+          ctx.beginPath();
+          ctx.moveTo(rightTableX, rowY);
+          ctx.lineTo(rightTableX, rowY + rowH);
+          ctx.strokeStyle = "#222";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          const sepX = rightTableX + idxColW + cellPadX;
+          ctx.beginPath();
+          ctx.moveTo(sepX, rowY);
+          ctx.lineTo(sepX, rowY + rowH);
+          ctx.strokeStyle = "#222";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(rightTableEndX, rowY);
+          ctx.lineTo(rightTableEndX, rowY + rowH);
+          ctx.strokeStyle = "#222";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = "#1a1a1a";
+          ctx.font = "italic 14px 'Times New Roman', Georgia, serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(
+            `I${leftCount + r + 1}`,
+            rightTableX + (idxColW + cellPadX) / 2,
+            rowY + rowH / 2,
+          );
+
+          const ruleText = `${fromLabel}, ${trans.input} \u2192 ${toLabel}, ${trans.output}, ${trans.direction}`;
+          ctx.fillStyle = "#1a1a1a";
+          ctx.font = "14px 'Times New Roman', Georgia, serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(ruleText, sepX + cellPadX / 2, rowY + rowH / 2);
+        }
       }
-
-      // --- Left column ---
-      if (r < leftCount) {
-        const trans = transitions[r];
-        const fromState = states.find((s) => s.id === trans.curr_state);
-        const toState = states.find((s) => s.id === trans.next_state);
-        const fromLabel = fromState?.label ?? "?";
-        const toLabel = toState?.label ?? "?";
-
-        // Vertical separator between index and rule columns
-        const sepX = tableX + idxColW + cellPadX;
-        ctx.beginPath();
-        ctx.moveTo(sepX, rowY);
-        ctx.lineTo(sepX, rowY + rowH);
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Index cell
-        ctx.fillStyle = "#1a1a1a";
-        ctx.font = "italic 14px 'Times New Roman', Georgia, serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(
-          `I${r + 1}`,
-          tableX + (idxColW + cellPadX) / 2,
-          rowY + rowH / 2,
-        );
-
-        // Rule cell
-        const ruleText = `${fromLabel}, ${trans.input} \u2192 ${toLabel}, ${trans.output}, ${trans.direction}`;
-        ctx.fillStyle = "#1a1a1a";
-        ctx.font = "14px 'Times New Roman', Georgia, serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(ruleText, sepX + cellPadX / 2, rowY + rowH / 2);
-      }
-
-      // --- Right column (two-column layout) ---
-      if (useTwoCols && r < rightCount) {
-        const trans = transitions[leftCount + r];
-        const fromState = states.find((s) => s.id === trans.curr_state);
-        const toState = states.find((s) => s.id === trans.next_state);
-        const fromLabel = fromState?.label ?? "?";
-        const toLabel = toState?.label ?? "?";
-
-        const rightTableX = tableX + singleTableW + colGap;
-        const rightTableEndX = rightTableX + singleTableW;
-
-        // Left border of right column index cells
-        ctx.beginPath();
-        ctx.moveTo(rightTableX, rowY);
-        ctx.lineTo(rightTableX, rowY + rowH);
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Vertical separator between index and rule columns (right side)
-        const sepX = rightTableX + idxColW + cellPadX;
-        ctx.beginPath();
-        ctx.moveTo(sepX, rowY);
-        ctx.lineTo(sepX, rowY + rowH);
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Right border of right column
-        ctx.beginPath();
-        ctx.moveTo(rightTableEndX, rowY);
-        ctx.lineTo(rightTableEndX, rowY + rowH);
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Index cell
-        ctx.fillStyle = "#1a1a1a";
-        ctx.font = "italic 14px 'Times New Roman', Georgia, serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(
-          `I${leftCount + r + 1}`,
-          rightTableX + (idxColW + cellPadX) / 2,
-          rowY + rowH / 2,
-        );
-
-        // Rule cell
-        const ruleText = `${fromLabel}, ${trans.input} \u2192 ${toLabel}, ${trans.output}, ${trans.direction}`;
-        ctx.fillStyle = "#1a1a1a";
-        ctx.font = "14px 'Times New Roman', Georgia, serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(ruleText, sepX + cellPadX / 2, rowY + rowH / 2);
-      }
-    }
-
     }
 
     const link = document.createElement("a");
@@ -388,7 +397,7 @@ export default function Toolbar(props: ToolbarProps) {
 
   return (
     <div
-      class="toolbar-panel flex items-center gap-3 flex-wrap"
+      class="toolbar-panel flex items-center gap-2 flex-wrap"
       style={{
         "background-color": "var(--primary-red)",
         "border-bottom": "4px solid var(--ink)",
@@ -398,12 +407,14 @@ export default function Toolbar(props: ToolbarProps) {
         "box-shadow": "0 5px 0 var(--shadow)",
         "z-index": 10,
         padding: "8px",
+        "align-items": "center",
       }}
     >
       <Show when={props.onBack}>
         <button
           style={{
             ...btnBase,
+            ...fullHeightBtn,
             "background-color": "var(--brand-bg)",
             "font-size": "11px",
             "font-weight": "bold",
@@ -420,6 +431,9 @@ export default function Toolbar(props: ToolbarProps) {
         fallback={
           <button
             style={{
+              ...centerContent,
+              ...fullHeightBtn,
+              height: CONTROL_HEIGHT,
               "font-family": '"Lucida Console", Monaco, monospace',
               "font-size": "12px",
               color: "var(--text)",
@@ -429,7 +443,7 @@ export default function Toolbar(props: ToolbarProps) {
               "box-shadow": "6px 4px 0 var(--shadow)",
               cursor: "pointer",
               "white-space": "nowrap",
-              padding: "6px 10px",
+              padding: "0 10px",
             }}
             onClick={() => {
               setNameInput(props.filename || "Untitled");
@@ -441,17 +455,18 @@ export default function Toolbar(props: ToolbarProps) {
           </button>
         }
       >
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1" style={{ height: CONTROL_HEIGHT }}>
           <input
             style={{
-              padding: "6px 8px",
+              ...centerContent,
+              height: CONTROL_HEIGHT,
+              padding: "0 8px",
               border: "4px solid var(--ink)",
               "background-color": "var(--input-bg)",
               "font-family": '"Lucida Console", Monaco, monospace',
               "font-size": "12px",
               "font-weight": "bold",
               color: "var(--text)",
-              "box-sizing": "border-box",
               outline: "none",
               width: "160px",
             }}
@@ -474,18 +489,21 @@ export default function Toolbar(props: ToolbarProps) {
         </div>
       </Show>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2" style={{ height: CONTROL_HEIGHT }}>
         {/* Mode toggle */}
         <button
           style={{
+            ...centerContent,
+            ...fullHeightBtn,
+            height: CONTROL_HEIGHT,
             "font-family": "var(--font-retro)",
-            "font-size": "10px",
+            "font-size": "8px",
             "background-color": "var(--surface-light)",
             color: "var(--text)",
             "text-shadow": "none",
             border: "4px solid var(--ink)",
             "box-shadow": "none",
-            padding: "6px 10px",
+            padding: "0 10px",
             cursor: "pointer",
             "white-space": "nowrap",
           }}
@@ -504,15 +522,19 @@ export default function Toolbar(props: ToolbarProps) {
             padding: "4px",
             display: "flex",
             gap: "4px",
+            height: CONTROL_HEIGHT,
+            "align-items": "center",
+            "box-sizing": "border-box",
           }}
         >
           {props.testMode && (
             <button
               style={{
                 ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
                 "background-color": "var(--primary-blue)",
                 "font-size": "10px",
-                padding: "6px 10px",
+                padding: "0 10px",
                 border: "3px solid var(--ink)",
               }}
               onClick={props.onEditTestCases}
@@ -524,11 +546,20 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <label
               class="flex items-center gap-1"
-              style={{ "font-size": "8px", color: "var(--text)" }}
+              style={{
+                "font-size": "7px",
+                color: "var(--text)",
+                height: INNER_HEIGHT,
+              }}
             >
               <span style={{ "white-space": "nowrap" }}>INPUT</span>
               <input
-                style={{ ...inputStyle, width: "80px", "font-family": "var(--font-retro)" }}
+                style={{
+                  ...inputStyle,
+                  height: INNER_HEIGHT,
+                  width: "70px",
+                  "font-family": "var(--font-retro)",
+                }}
                 value={props.input}
                 onInput={(e) => props.onInputChange(e.currentTarget.value)}
                 onKeyDown={(event) => {
@@ -545,6 +576,7 @@ export default function Toolbar(props: ToolbarProps) {
           <button
             style={{
               ...btnBaseNoShadow,
+              height: INNER_HEIGHT,
               "background-color": props.paused
                 ? "var(--accent-yellow)"
                 : props.playing
@@ -552,6 +584,7 @@ export default function Toolbar(props: ToolbarProps) {
                   : "var(--primary-green)",
               "min-width": "36px",
               "text-align": "center",
+              padding: "0 10px",
               border: "3px solid var(--ink)",
             }}
             onClick={props.onPlay}
@@ -570,14 +603,26 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <>
               <button
-                style={{ ...btnBaseNoShadow, "background-color": "var(--accent-yellow)", border: "3px solid var(--ink)" }}
+                style={{
+                  ...btnBaseNoShadow,
+                  height: INNER_HEIGHT,
+                  "background-color": "var(--accent-yellow)",
+                  padding: "0 10px",
+                  border: "3px solid var(--ink)",
+                }}
                 onClick={props.onStep}
                 title="Step"
               >
                 {"\u25B8"}
               </button>
               <button
-                style={{ ...btnBaseNoShadow, "background-color": "var(--primary-blue)", border: "3px solid var(--ink)" }}
+                style={{
+                  ...btnBaseNoShadow,
+                  height: INNER_HEIGHT,
+                  "background-color": "var(--primary-blue)",
+                  padding: "0 10px",
+                  border: "3px solid var(--ink)",
+                }}
                 onClick={props.onReset}
                 title="Reset"
               >
@@ -588,15 +633,21 @@ export default function Toolbar(props: ToolbarProps) {
           {!props.testMode && (
             <label
               class="flex items-center gap-1"
-              style={{ "font-size": "10px", color: "var(--text)" }}
+              style={{
+                "font-size": "8px",
+                color: "var(--text)",
+                height: INNER_HEIGHT,
+              }}
             >
               <span style={{ "white-space": "nowrap" }}>SPD</span>
               <input
                 class="speed-slider cursor-pointer"
-                style={{
-                  width: "60px",
-                  "--slider-progress": `${((props.speed - 1) / 19) * 100}%`,
-                } as any}
+                style={
+                  {
+                    width: "50px",
+                    "--slider-progress": `${((props.speed - 1) / 19) * 100}%`,
+                  } as any
+                }
                 type="range"
                 min={1}
                 max={20}
@@ -608,10 +659,10 @@ export default function Toolbar(props: ToolbarProps) {
               />
               <span
                 style={{
-                  "min-width": "32px",
+                  "min-width": "24px",
                   "text-align": "right",
                   "font-family": "var(--font-retro)",
-                  "font-size": "10px",
+                  "font-size": "8px",
                 }}
               >
                 {props.speed}/s
@@ -622,10 +673,16 @@ export default function Toolbar(props: ToolbarProps) {
             <button
               style={{
                 ...btnBaseNoShadow,
-                "background-color": props.hasResults ? "var(--primary-blue)" : "#999",
+                height: INNER_HEIGHT,
+                "background-color": props.hasResults
+                  ? "var(--primary-blue)"
+                  : "#999",
                 color: props.hasResults ? "white" : "var(--ink)",
-                "text-shadow": props.hasResults ? "1px 1px 0 var(--black)" : "none",
+                "text-shadow": props.hasResults
+                  ? "1px 1px 0 var(--black)"
+                  : "none",
                 cursor: props.hasResults ? "pointer" : "default",
+                padding: "0 10px",
                 border: "3px solid var(--ink)",
               }}
               onClick={props.onViewResults}
@@ -640,24 +697,38 @@ export default function Toolbar(props: ToolbarProps) {
           <button
             style={{
               ...btnBase,
-              "background-color": props.dynamicMode ? "var(--primary-blue)" : "var(--frame-bg)",
+              ...fullHeightBtn,
+              "background-color": props.dynamicMode
+                ? "var(--primary-green)"
+                : "var(--surface-light)",
               color: props.dynamicMode ? "white" : "var(--text)",
-              "text-shadow": props.dynamicMode ? "1px 1px 0 var(--black)" : "none",
+              "text-shadow": props.dynamicMode
+                ? "1px 1px 0 var(--black)"
+                : "none",
               "font-size": "7px",
             }}
             onClick={props.onDynamicToggle}
-            title="Dynamic camera mode"
+            title={`Dynamic camera mode: ${props.dynamicMode ? "on" : "off"}`}
           >
-            CAM {props.dynamicMode ? "ON" : "OFF"}
+            CAM
           </button>
         )}
 
-        <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
+        <div
+          style={{
+            display: "flex",
+            "align-items": "center",
+            gap: "4px",
+            height: CONTROL_HEIGHT,
+          }}
+        >
           <select
             style={{
+              ...centerContent,
+              height: CONTROL_HEIGHT,
               "font-family": "var(--font-retro)",
-              "font-size": "8px",
-              padding: "4px 6px",
+              "font-size": "7px",
+              padding: "0 6px",
               background: "var(--surface-light)",
               color: "var(--text)",
               border: "4px solid var(--ink)",
@@ -677,7 +748,14 @@ export default function Toolbar(props: ToolbarProps) {
         </div>
 
         <Show when={isMultiTapeVariant(machine.variant)}>
-          <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
+          <div
+            style={{
+              display: "flex",
+              "align-items": "center",
+              gap: "4px",
+              height: CONTROL_HEIGHT,
+            }}
+          >
             <span
               style={{
                 "font-family": "var(--font-retro)",
@@ -692,10 +770,12 @@ export default function Toolbar(props: ToolbarProps) {
               min={2}
               max={10}
               style={{
+                ...centerContent,
+                height: CONTROL_HEIGHT,
                 "font-family": "var(--font-retro)",
                 "font-size": "8px",
                 width: "58px",
-                padding: "4px",
+                padding: "0 4px",
                 background: "var(--surface)",
                 color: "var(--text)",
                 border: "1px solid var(--ink)",
@@ -719,7 +799,10 @@ export default function Toolbar(props: ToolbarProps) {
       />
 
       <ComplexityDisplay complexity={props.complexity} />
-      <div class="flex items-center gap-2 ml-auto">
+      <div
+        class="flex items-center gap-2 ml-auto"
+        style={{ height: CONTROL_HEIGHT }}
+      >
         <div
           class="toolbar-control-group"
           style={{
@@ -729,13 +812,20 @@ export default function Toolbar(props: ToolbarProps) {
             padding: "4px",
             display: "flex",
             gap: "4px",
+            height: CONTROL_HEIGHT,
+            "align-items": "center",
+            "box-sizing": "border-box",
           }}
         >
           <Show when={props.onSave}>
             <button
+              onClick={props.onSave}
+              disabled={props.saving}
               style={{
                 ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
                 "font-size": "9px",
+                padding: "0 8px",
                 "background-color": props.saving
                   ? "var(--frame-bg)"
                   : props.saved
@@ -746,8 +836,6 @@ export default function Toolbar(props: ToolbarProps) {
                 "text-shadow": props.saving ? "none" : "1px 1px 0 var(--black)",
                 border: "3px solid var(--ink)",
               }}
-              onClick={props.onSave}
-              disabled={props.saving}
             >
               {props.saving ? "..." : props.saved ? "SAVED" : "SAVE"}
             </button>
@@ -756,6 +844,7 @@ export default function Toolbar(props: ToolbarProps) {
             <button
               style={{
                 ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
                 "background-color": "var(--primary-blue)",
                 color: "white",
                 cursor: "pointer",
@@ -768,20 +857,37 @@ export default function Toolbar(props: ToolbarProps) {
             </button>
           </Show>
           <button
-            style={{ ...btnBaseNoShadow, "font-size": "9px", "background-color": "var(--accent-yellow)", border: "3px solid var(--ink)" }}
+            style={{
+              ...btnBaseNoShadow,
+              height: INNER_HEIGHT,
+              "font-size": "9px",
+              padding: "0 8px",
+              "background-color": "var(--accent-yellow)",
+              border: "3px solid var(--ink)",
+            }}
             onClick={handleSaveJSON}
           >
             JSON
           </button>
           <button
-            style={{ ...btnBaseNoShadow, "font-size": "9px", "background-color": "var(--primary-green)", border: "3px solid var(--ink)" }}
+            style={{
+              ...btnBaseNoShadow,
+              height: INNER_HEIGHT,
+              "font-size": "9px",
+              padding: "0 8px",
+              "background-color": "var(--primary-green)",
+              border: "3px solid var(--ink)",
+            }}
             onClick={handlePNGButton}
           >
             PNG
           </button>
         </div>
       </div>
-      <div class="ml-auto flex items-center gap-2">
+      <div
+        class="ml-auto flex items-center gap-2"
+        style={{ height: CONTROL_HEIGHT }}
+      >
         <button
           ref={helpButton}
           type="button"
@@ -793,8 +899,9 @@ export default function Toolbar(props: ToolbarProps) {
           }}
           style={{
             ...btnBaseNoShadow,
-            width: "36px",
-            height: "36px",
+            ...centerContent,
+            width: CONTROL_HEIGHT,
+            height: CONTROL_HEIGHT,
             padding: 0,
             "font-size": "16px",
             "line-height": "1",
@@ -805,7 +912,15 @@ export default function Toolbar(props: ToolbarProps) {
         >
           ?
         </button>
-        <ThemeToggle />
+        <div
+          style={{
+            height: CONTROL_HEIGHT,
+            display: "flex",
+            "align-items": "center",
+          }}
+        >
+          <ThemeToggle />
+        </div>
       </div>
 
       <Show when={pngDialogOpen()}>
@@ -842,16 +957,32 @@ export default function Toolbar(props: ToolbarProps) {
             <strong style={{ color: "var(--text)", "font-size": "12px" }}>
               SAVE PNG
             </strong>
-            <button style={{ ...btnBase, "background-color": "var(--primary-blue)" }} onClick={() => handleExportPNG("diagram")}>
+            <button
+              style={{ ...btnBase, "background-color": "var(--primary-blue)" }}
+              onClick={() => handleExportPNG("diagram")}
+            >
               DIAGRAM ONLY
             </button>
-            <button style={{ ...btnBase, "background-color": "var(--accent-yellow)" }} onClick={() => handleExportPNG("table")}>
+            <button
+              style={{ ...btnBase, "background-color": "var(--accent-yellow)" }}
+              onClick={() => handleExportPNG("table")}
+            >
               INSTRUCTION TABLE ONLY
             </button>
-            <button style={{ ...btnBase, "background-color": "var(--primary-green)" }} onClick={() => handleExportPNG("both")}>
+            <button
+              style={{ ...btnBase, "background-color": "var(--primary-green)" }}
+              onClick={() => handleExportPNG("both")}
+            >
               BOTH TOGETHER
             </button>
-            <button style={{ ...btnBase, color: "var(--text)", "background-color": "var(--frame-bg)" }} onClick={() => setPngDialogOpen(false)}>
+            <button
+              style={{
+                ...btnBase,
+                color: "var(--text)",
+                "background-color": "var(--frame-bg)",
+              }}
+              onClick={() => setPngDialogOpen(false)}
+            >
               CANCEL
             </button>
           </div>
@@ -898,10 +1029,24 @@ export default function Toolbar(props: ToolbarProps) {
               onMouseDown={startHelpDrag}
             >
               <div>
-                <p style={{ "font-family": "var(--font-retro)", "font-size": "8px", opacity: 0.8 }}>
+                <p
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "8px",
+                    opacity: 0.8,
+                  }}
+                >
                   FIELD GUIDE
                 </p>
-                <h2 id="editor-help-title" style={{ "font-family": "var(--font-retro)", "font-size": "12px", "line-height": "1.7", "margin-top": "8px" }}>
+                <h2
+                  id="editor-help-title"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "12px",
+                    "line-height": "1.7",
+                    "margin-top": "8px",
+                  }}
+                >
                   EDITOR HELP
                 </h2>
               </div>
@@ -959,69 +1104,204 @@ export default function Toolbar(props: ToolbarProps) {
               }
             `}</style>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 overflow-y-auto p-5">
-              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
-                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+              <section
+                class="toolbar-help-section border-b-2 pb-4"
+                style={{ "border-color": "var(--ink)" }}
+              >
+                <h3
+                  class="mb-3"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--primary-red)",
+                    "line-height": "1.7",
+                    "border-left": "4px solid var(--primary-red)",
+                    "padding-left": "8px",
+                  }}
+                >
                   BUILD THE MACHINE
                 </h3>
                 <ul class="toolbar-help-list">
-                  <li>Click empty canvas space to add a state. Drag a state to reposition it, then right-click it to rename it or mark it as start, accept, reject, or halt.</li>
-                  <li>Drag from a state port to another state to create a transition. Hold Shift while connecting a state to itself to make a loop.</li>
-                  <li>Right-click a transition to edit its symbols, direction, or delete it.</li>
+                  <li>
+                    Click empty canvas space to add a state. Drag a state to
+                    reposition it, then right-click it to rename it or mark it
+                    as start, accept, reject, or halt.
+                  </li>
+                  <li>
+                    Drag from a state port to another state to create a
+                    transition. Hold Shift while connecting a state to itself to
+                    make a loop.
+                  </li>
+                  <li>
+                    Right-click a transition to edit its symbols, direction, or
+                    delete it.
+                  </li>
                 </ul>
               </section>
 
-              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
-                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+              <section
+                class="toolbar-help-section border-b-2 pb-4"
+                style={{ "border-color": "var(--ink)" }}
+              >
+                <h3
+                  class="mb-3"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--primary-red)",
+                    "line-height": "1.7",
+                    "border-left": "4px solid var(--primary-red)",
+                    "padding-left": "8px",
+                  }}
+                >
                   MOVE AROUND
                 </h3>
                 <ul class="toolbar-help-list">
-                  <li>Drag empty canvas space to pan. Use the mouse wheel to zoom.</li>
-                  <li>Middle-drag, or hold Space and left-drag, to pan without changing a state.</li>
-                  <li>Use the grid button in the diagram to toggle the alignment grid.</li>
+                  <li>
+                    Drag empty canvas space to pan. Use the mouse wheel to zoom.
+                  </li>
+                  <li>
+                    Middle-drag, or hold Space and left-drag, to pan without
+                    changing a state.
+                  </li>
+                  <li>
+                    Use the grid button in the diagram to toggle the alignment
+                    grid.
+                  </li>
                 </ul>
               </section>
 
-              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
-                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+              <section
+                class="toolbar-help-section border-b-2 pb-4"
+                style={{ "border-color": "var(--ink)" }}
+              >
+                <h3
+                  class="mb-3"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--primary-red)",
+                    "line-height": "1.7",
+                    "border-left": "4px solid var(--primary-red)",
+                    "padding-left": "8px",
+                  }}
+                >
                   RUN AND DEBUG
                 </h3>
                 <ul class="toolbar-help-list">
-                  <li>Enter an input, then use Run to animate the machine, Step to advance one transition, and Reset to start over.</li>
-                  <li>Adjust SPD to change animation speed. CAM toggles automatic camera tracking.</li>
-                  <li>Choose a machine variant from the selector. Multi-tape variants let you set the tape count; non-deterministic machines also have a computation tree.</li>
+                  <li>
+                    Enter an input, then use Run to animate the machine, Step to
+                    advance one transition, and Reset to start over.
+                  </li>
+                  <li>
+                    Adjust SPD to change animation speed. CAM toggles automatic
+                    camera tracking.
+                  </li>
+                  <li>
+                    Choose a machine variant from the selector. Multi-tape
+                    variants let you set the tape count; non-deterministic
+                    machines also have a computation tree.
+                  </li>
                 </ul>
               </section>
 
-              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
-                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+              <section
+                class="toolbar-help-section border-b-2 pb-4"
+                style={{ "border-color": "var(--ink)" }}
+              >
+                <h3
+                  class="mb-3"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--primary-red)",
+                    "line-height": "1.7",
+                    "border-left": "4px solid var(--primary-red)",
+                    "padding-left": "8px",
+                  }}
+                >
                   TEST INPUTS
                 </h3>
                 <ul class="toolbar-help-list">
-                  <li>Switch from SINGLE INPUT to I/O TESTING, then choose EDIT TESTS.</li>
-                  <li>Write cases as <code>makeiotest(name, cutoff, input, expectedOutput, acc);</code> or use <code>rej</code> for rejection.</li>
-                  <li>Use <code>*</code> when you do not need to check output. Run tests to see results beside each case.</li>
+                  <li>
+                    Switch from SINGLE INPUT to I/O TESTING, then choose EDIT
+                    TESTS.
+                  </li>
+                  <li>
+                    Write cases as{" "}
+                    <code>
+                      makeiotest(name, cutoff, input, expectedOutput, acc);
+                    </code>{" "}
+                    or use <code>rej</code> for rejection.
+                  </li>
+                  <li>
+                    Use <code>*</code> when you do not need to check output. Run
+                    tests to see results beside each case.
+                  </li>
                 </ul>
               </section>
 
-              <section class="toolbar-help-section border-b-2 pb-4" style={{ "border-color": "var(--ink)" }}>
-                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+              <section
+                class="toolbar-help-section border-b-2 pb-4"
+                style={{ "border-color": "var(--ink)" }}
+              >
+                <h3
+                  class="mb-3"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--primary-red)",
+                    "line-height": "1.7",
+                    "border-left": "4px solid var(--primary-red)",
+                    "padding-left": "8px",
+                  }}
+                >
                   EDIT AS CODE
                 </h3>
                 <ul class="toolbar-help-list">
-                  <li>Use the CODE panel to edit the machine description with syntax highlighting and completion.</li>
-                  <li>Compiler errors appear beneath the editor. Select an error to jump to its line; use the lightbulb to apply a suggested quick fix.</li>
-                  <li>Use TRANSITIONS to edit rules directly. TESTS shows outcomes, COMPLEXITY plots run cost, and TREE lets you inspect non-deterministic branches.</li>
+                  <li>
+                    Use the CODE panel to edit the machine description with
+                    syntax highlighting and completion.
+                  </li>
+                  <li>
+                    Compiler errors appear beneath the editor. Select an error
+                    to jump to its line; use the lightbulb to apply a suggested
+                    quick fix.
+                  </li>
+                  <li>
+                    Use TRANSITIONS to edit rules directly. TESTS shows
+                    outcomes, COMPLEXITY plots run cost, and TREE lets you
+                    inspect non-deterministic branches.
+                  </li>
                 </ul>
               </section>
 
               <section class="toolbar-help-section pb-4">
-                <h3 class="mb-3" style={{ "font-family": "var(--font-retro)", "font-size": "9px", color: "var(--primary-red)", "line-height": "1.7", "border-left": "4px solid var(--primary-red)", "padding-left": "8px" }}>
+                <h3
+                  class="mb-3"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    color: "var(--primary-red)",
+                    "line-height": "1.7",
+                    "border-left": "4px solid var(--primary-red)",
+                    "padding-left": "8px",
+                  }}
+                >
                   SAVE AND SHARE
                 </h3>
                 <ul class="toolbar-help-list">
-                  <li>Select the machine name to rename it. Save stores the current machine; JSON downloads a machine file.</li>
-                  <li>PNG offers diagram, instruction-table, or combined export.</li>
-                  <li>Use INVITE to collaborate on a saved machine when you have permission.</li>
+                  <li>
+                    Select the machine name to rename it. Save stores the
+                    current machine; JSON downloads a machine file.
+                  </li>
+                  <li>
+                    PNG offers diagram, instruction-table, or combined export.
+                  </li>
+                  <li>
+                    Use INVITE to collaborate on a saved machine when you have
+                    permission.
+                  </li>
                 </ul>
               </section>
             </div>
