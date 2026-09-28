@@ -1,3 +1,7 @@
+@import "./codeStyles.css";
+
+@import "./codeStyles.css";
+
 :root {
   /* Reds */
   --primary-red: #c84630;
@@ -55,15 +59,6 @@
   --input-bg: #fff;
   --brand-bg: rgb(223 155 34 / 70%);
   --filter-light: #f5e8c9;
-  --code-gutter-bg: #836150;
-  --code-gutter-text: #d9c8b8;
-  --code-active-gutter-bg: #2a211d;
-  --code-active-gutter-text: #d9b8a5;
-  --code-active-line: rgba(38, 32, 29, 0.4);
-  --code-selection: #7a5540;
-  --code-caret: #f4a261;
-  --code-bracket-bg: #4a3429;
-  --code-bracket-border: #a66a4c;
 }
 
 /* Clean graphite surfaces with muted red, navy, mustard, and sage accents. */

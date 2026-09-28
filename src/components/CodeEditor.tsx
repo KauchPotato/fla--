@@ -1,5 +1,6 @@
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { source, updateFromSource } from "../store/machineStore";
+import { lex } from "../engine/compiler/lexer";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
@@ -22,6 +23,11 @@ export default function CodeEditor(props: CodeEditorProps) {
   const [mode, setMode] = createSignal<
     "code" | "transitions" | "tests" | "complexity"
   >("code");
+  const tokenStream = createMemo(() =>
+    lex(source()).tokens
+      .map((token) => `${token.kind}(${JSON.stringify(token.text)}) [${token.from}, ${token.to})`)
+      .join("\n")
+  );
 
   createEffect(() => {
     source();
@@ -160,8 +166,49 @@ export default function CodeEditor(props: CodeEditorProps) {
                     : "translateX(0)",
           }}
         >
-          <div class="w-1/4 h-full overflow-hidden flex flex-col">
-            <Parser value={source()} onChange={handleInput} />
+          <div class="w-1/4 h-full min-w-0 overflow-hidden flex flex-col">
+            <div class="flex-1 min-h-0 overflow-hidden">
+              <Parser value={source()} onChange={handleInput} />
+            </div>
+            <section
+              aria-label="Lexer token stream"
+              class="flex flex-col min-h-0 shrink-0 m-2"
+              style={{
+                height: "30%",
+                border: "3px solid var(--ink)",
+                "background-color": "var(--surface-light)",
+                color: "var(--text)",
+              }}
+            >
+              <h3
+                style={{
+                  margin: 0,
+                  padding: "8px",
+                  "font-family": "var(--font-retro)",
+                  "font-size": "10px",
+                  "border-bottom": "3px solid var(--ink)",
+                  "background-color": "var(--surface)",
+                }}
+              >
+                TOKEN STREAM
+              </h3>
+              <pre
+                tabIndex={0}
+                aria-label="Lexer tokens"
+                class="flex-1 min-h-0 overflow-auto"
+                style={{
+                  margin: 0,
+                  padding: "8px",
+                  "font-family": "JetBrains Mono, Consolas, monospace",
+                  "font-size": "12px",
+                  "line-height": "1.6",
+                  "white-space": "pre-wrap",
+                  "overflow-wrap": "anywhere",
+                }}
+              >
+                {tokenStream()}
+              </pre>
+            </section>
           </div>
 
           <div class="w-1/4 h-full overflow-hidden flex flex-col">
