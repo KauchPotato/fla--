@@ -22,7 +22,7 @@ describe("lex — basic tokens", () => {
   });
 
   it("tokenizes single-character punctuation", () => {
-    const source = "( ) { } , ;";
+    const source = "( ) { } , / ;";
     const { tokens } = lex(source);
     expect(kinds(source)).toEqual([
       "LeftParen",
@@ -30,6 +30,7 @@ describe("lex — basic tokens", () => {
       "LeftBrace",
       "RightBrace",
       "Comma",
+      "Slash",
       "Semicolon",
       "EOF",
     ]);

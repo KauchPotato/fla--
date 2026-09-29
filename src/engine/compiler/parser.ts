@@ -20,11 +20,11 @@ import type { Token, TokenKind } from "./lexertokens";
 //   args       := "(" [ WORD ("," WORD)* ] ")"        — zero args allowed;
 //                                                      arity is checked in the
 //                                                      semantic stage, not here
-//   transition := NAME "," group ["->"] NAME "," group "," group
+//   transition := NAME (","|"/") group ["->"] NAME (","|"/") group (","|"/") group
 //                                                      — the arrow is optional;
-//                                                        comma-separated and arrow
-//                                                        forms are equivalent
-//   group      := "{" SYMBOL ("," SYMBOL)* "}" | SYMBOL
+//                                                        comma/slash-separated and
+//                                                        arrow forms are equivalent
+//   group      := "{" SYMBOL ((","|"/") SYMBOL)* "}" | SYMBOL
 //
 // Function names are case-insensitive; symbols and state names are not
 // (they are passed through verbatim). Arity, duplicate declarations, and
@@ -314,20 +314,21 @@ class Parser {
   // Parses exactly one transition: `from, read -> to, write, move`. The arrow
   // may be omitted, giving the comma form `from, read, to, write, move`. Each
   // read/write/move group is a bare symbol or a `{a,b}` tuple, so single-tape
-  // and multi-tape machines share this shape.
+  // and multi-tape machines share this shape. Slashes may replace commas
+  // throughout: `from / read / to / write / move`.
   private parseTransition(): Transition {
     const from = this.expectIdentifier("a state name");
-    this.expect("Comma", "','");
+    this.expectCommaOrSlash();
     const read = this.parseGroup();
     if (this.at("Arrow")) {
       this.pos++;
     } else {
-      this.expect("Comma", "',' or '->'");
+      this.expectCommaOrSlash();
     }
     const to = this.expectIdentifier("a state name");
-    this.expect("Comma", "','");
+    this.expectCommaOrSlash();
     const write = this.parseGroup();
-    this.expect("Comma", "','");
+    this.expectCommaOrSlash();
     const move = this.parseGroup();
     return {
       from,
@@ -360,7 +361,7 @@ class Parser {
         }
         const token = this.expectWord("a symbol");
         elements.push({ kind: "symbol", text: token.text, loc: this.loc(token.from, token.to) });
-        if (this.at("Comma")) {
+        if (this.at("Comma") || this.at("Slash")) {
           this.pos++;
           continue;
         }
@@ -430,6 +431,18 @@ class Parser {
 
   private expectWord(what: string): Token {
     return this.expect("Word", what);
+  }
+
+  // Accepts either a comma or a slash as a separator; used inside transitions
+  // so users can write `q0 / a / q1 / b / R` instead of commas.
+  private expectCommaOrSlash(): void {
+    if (this.at("Comma") || this.at("Slash")) {
+      this.pos++;
+      return;
+    }
+    const current = this.current();
+    this.error(`expected ',' or '/', found ${found(current)}`, current);
+    throw new Panic();
   }
 
   private expectIdentifier(what: string): Identifier {

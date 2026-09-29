@@ -25,6 +25,7 @@ const tokenMarks: Record<Exclude<TokenKind, "EOF">, Decoration> = {
   LeftBrace: bracket,
   RightBrace: bracket,
   Comma: whitePunctuation,
+  Slash: whitePunctuation,
   Semicolon: whitePunctuation,
 };
 

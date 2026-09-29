@@ -24,6 +24,7 @@ const punctuation: Partial<Record<string, TokenKind>> = {
   "{": "LeftBrace",
   "}": "RightBrace",
   ",": "Comma",
+  "/": "Slash",
   ";": "Semicolon",
 };
 

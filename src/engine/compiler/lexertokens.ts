@@ -7,6 +7,7 @@ export type TokenKind =
   | "RightBrace"
   | "Comma"
   | "Arrow"
+  | "Slash"
   | "Semicolon"
   | "Comment"
   | "BlockComment"

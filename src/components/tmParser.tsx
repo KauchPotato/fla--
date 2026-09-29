@@ -36,6 +36,7 @@ import {
   completionKeymap,
   closeBrackets,
   closeBracketsKeymap,
+  acceptCompletion,
 } from "@codemirror/autocomplete";
 import { lintKeymap } from "@codemirror/lint";
 import type { CollabSession } from "../collab/collabSession";
@@ -194,22 +195,24 @@ export const Parser = (props: ParserProps) => {
 
     const baseKeymap = hasCollab
       ? [
+          { key: "Tab", run: acceptCompletion },
+          ...completionKeymap,
           indentWithTab,
           ...closeBracketsKeymap,
           ...defaultKeymap,
           ...searchKeymap,
           ...foldKeymap,
-          ...completionKeymap,
           ...lintKeymap,
         ]
       : [
+          { key: "Tab", run: acceptCompletion },
+          ...completionKeymap,
           indentWithTab,
           ...closeBracketsKeymap,
           ...defaultKeymap,
           ...searchKeymap,
           ...historyKeymap,
           ...foldKeymap,
-          ...completionKeymap,
           ...lintKeymap,
         ];
 

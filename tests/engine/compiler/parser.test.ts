@@ -93,6 +93,27 @@ describe("parse — valid programs", () => {
     expect(t.move).toMatchObject({ kind: "symbol", text: "R" });
   });
 
+  it("accepts slashes as alternatives to commas in transitions", () => {
+    const { program, diagnostics } = parse("maketransitions(q0 / a -> q1 / b / R);");
+    expect(diagnostics).toEqual([]);
+    const t = program.transitions[0];
+    expect(t.from.name).toBe("q0");
+    expect(t.read).toMatchObject({ kind: "symbol", text: "a" });
+    expect(t.to.name).toBe("q1");
+    expect(t.write).toMatchObject({ kind: "symbol", text: "b" });
+    expect(t.move).toMatchObject({ kind: "symbol", text: "R" });
+  });
+
+  it("accepts slashes inside tuple groups", () => {
+    const { program, diagnostics } = parse("maketransitions(q0 / {a/b} -> q1 / {c/d} / {R/L});");
+    expect(diagnostics).toEqual([]);
+    const t = program.transitions[0];
+    expect(t.read).toMatchObject({ kind: "tuple" });
+    if (t.read.kind === "tuple") {
+      expect(t.read.elements.map((e) => e.text)).toEqual(["a", "b"]);
+    }
+  });
+
   it("dispatches function names case-insensitively", () => {
     const { program, diagnostics } = parse(
       "SETVARIANT(Multi);\nMakeStates(q0);\nMAKEINIT(q0);",
@@ -168,7 +189,7 @@ describe("parse — comments", () => {
       "maketransitions(q0, {a} ### read -> q1, {b}, {R});\nmakestates(q0);",
     );
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].message).toBe("expected ',' or '->', found 'makestates'");
+    expect(diagnostics[0].message).toBe("expected ',' or '/', found 'makestates'");
     expect(diagnostics[0].line).toBe(2);
     expect(program.transitions).toEqual([]);
     expect(program.declarations).toMatchObject([{ kind: "states" }]);
@@ -248,7 +269,7 @@ describe("parse — errors and panic recovery", () => {
       "maketransitions(q0, {a} q1, {b}, {R});\nsetalpha(x);",
     );
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].message).toBe("expected ',' or '->', found 'q1'");
+    expect(diagnostics[0].message).toBe("expected ',' or '/', found 'q1'");
     expect(program.transitions).toEqual([]);
     expect(program.declarations).toHaveLength(1);
   });
