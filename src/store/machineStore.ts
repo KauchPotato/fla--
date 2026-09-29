@@ -183,11 +183,13 @@ function updateFromSource(text: string, skipResync = false) {
 
   try {
     const result = parseMachineSource(text);
+    const errors: string[] = [];
+
+    // Collect diagnostics but don't block diagram building
     if (result.diagnostics.length > 0) {
-      setParseError(result.diagnostics.map((diagnostic) =>
+      errors.push(...result.diagnostics.map((diagnostic) =>
         `Line ${diagnostic.line}: ${diagnostic.message}`,
-      ).join(" | "));
-      return;
+      ));
     }
 
     const assembled = assemble(result.program);
@@ -196,7 +198,6 @@ function updateFromSource(text: string, skipResync = false) {
       : machineFromProgram(result.program);
     // Old pipeline active: assembler output is logged for inspection only.
     if (!USE_NEW_ASSEMBLER) console.log("[assembler]", assembled);
-    const errors: string[] = [];
 
     const variant = normalizeVariant(tm.variant || "single-tape");
     const tapeCount = effectiveTapeCount(variant, tm.tapeCount || 1);

@@ -105,7 +105,8 @@ describe("setVariant keeps user source text intact", () => {
       "maketest(a, accept);",
     ].join("\n");
     updateFromSource(userSource, true);
-    expect(machine.states).toHaveLength(0);
+    // Diagram updates even with errors — errors don't block diagram building
+    expect(machine.states.length).toBeGreaterThan(0);
 
     setVariant("computational");
 
