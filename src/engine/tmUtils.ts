@@ -21,12 +21,17 @@ export function normalizeVariant(v: string): Variant {
     v === "multi-tape" ||
     v === "multi-step" ||
     v === "multi-tape-multi-step" ||
-    v === "computational"
+    v === "computational" ||
+    v === "nondeterministic"
   ) {
     return v;
   }
   // Legacy / default
   return "single-tape";
+}
+
+export function isNondeterministicVariant(variant: Variant): boolean {
+  return variant === "nondeterministic";
 }
 
 export function isComputationalVariant(variant: Variant): boolean {
@@ -80,8 +85,10 @@ export function normalizeTransition(
   return {
     id: t.id ?? "",
     curr_state: t.curr_state ?? "",
+    fromPort: t.fromPort,
     input,
     next_state: t.next_state ?? "",
+    toPort: t.toPort,
     output,
     direction,
   };
