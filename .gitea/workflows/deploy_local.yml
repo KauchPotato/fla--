@@ -20,6 +20,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Build and run Yjs server
+        run: |
+          docker build --network=host -f Dockerfile.yjs -t yjs-server:${{ gitea.sha }} -t yjs-server:latest .
+          docker stop yjs-server || true
+          docker rm yjs-server || true
+          docker run -d \
+            --name yjs-server \
+            --restart unless-stopped \
+            -p 1234:1234 \
+            yjs-server:${{ gitea.sha }}
+
       - name: Build image
         run: docker build --network=host -t solidstart-app:${{ gitea.sha }} -t solidstart-app:latest .
 
