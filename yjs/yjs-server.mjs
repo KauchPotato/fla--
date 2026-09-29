@@ -1,5 +1,4 @@
-import ws from "ws";
-const { Server: WebSocketServer } = ws;
+import { WebSocketServer } from "ws";
 import http from "http";
 import { setupWSConnection } from "@y/websocket-server/utils";
 
@@ -14,8 +13,8 @@ const server = http.createServer((_req, res) => {
 });
 
 server.on("upgrade", (request, socket, head) => {
-  wss.handleUpgrade(request, socket, head, (ws) => {
-    wss.emit("connection", ws, request);
+  wss.handleUpgrade(request, socket, head, (client) => {
+    wss.emit("connection", client, request);
   });
 });
 
