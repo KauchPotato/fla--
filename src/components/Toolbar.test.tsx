@@ -140,9 +140,10 @@ describe("Toolbar Component", () => {
     const select = container.querySelector("select");
     expect(select).toBeTruthy();
     const options = Array.from(select!.querySelectorAll("option"));
-    expect(options.length).toBe(4);
+    expect(options.length).toBe(5);
     expect(options.map((o) => o.textContent)).toContain("SINGLE TAPE");
     expect(options.map((o) => o.textContent)).toContain("MULTI TAPE");
+    expect(options.map((o) => o.textContent)).toContain("COMPUTATIONAL");
   });
 
   // --- Test mode rendering ---
@@ -351,21 +352,21 @@ describe("Toolbar Component", () => {
 
   // --- RESULTS button state ---
 
-  it("RESULTS button has reduced opacity when no results", () => {
+  it("RESULTS button has default cursor when no results", () => {
     render(() => <Toolbar {...makeProps({ testMode: true, hasResults: false })} />, container);
     const resultsBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.trim() === "RESULTS",
     );
     expect(resultsBtn).toBeTruthy();
-    expect(resultsBtn!.style.opacity).toBe("0.5");
+    expect(resultsBtn!.style.cursor).toBe("default");
   });
 
-  it("RESULTS button has full opacity when results exist", () => {
+  it("RESULTS button has pointer cursor when results exist", () => {
     render(() => <Toolbar {...makeProps({ testMode: true, hasResults: true })} />, container);
     const resultsBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.trim() === "RESULTS",
     );
-    expect(resultsBtn!.style.opacity).toBe("1");
+    expect(resultsBtn!.style.cursor).toBe("pointer");
   });
 
   // --- JSON export ---

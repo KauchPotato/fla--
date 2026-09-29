@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, createEffect } from "solid-js";
+import { createSignal, onCleanup, onMount, createEffect, untrack } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run } from "../engine/simulator";
@@ -25,19 +25,14 @@ const PENDING_SAVE_KEY = "fla-pending-machine";
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
 export function toEngineMachine(): TuringMachine {
   return {
-    states: machine.states.map((s) => ({
-      ...s,
-      isHalt: false,
-    })),
-    transitions: machine.transitions.map((t) => ({
-      ...t,
-    })),
+    states: machine.states.map((s) => ({ ...s })),
+    transitions: machine.transitions.map((t) => ({ ...t })),
     tape: [],
     inputAlphabet: machine.inputAlphabet,
     tapeAlphabet: machine.tapeAlphabet,
     variant: machine.variant,
     tapeCount: machine.tapeCount,
-  } as unknown as TuringMachine;
+  };
 }
 
 function serializeMachine(): string {
@@ -89,6 +84,30 @@ export default function Editor() {
   const [playing, setPlaying] = createSignal(false);
   const [paused, setPaused] = createSignal(false);
   const [dynamicMode, setDynamicMode] = createSignal(false);
+  const [diagramHeight, setDiagramHeight] = createSignal(300);
+  let diagramStartY = 0;
+  let diagramStartHeight = 300;
+
+  function onDiagramResizeStart(e: MouseEvent) {
+    e.preventDefault();
+    diagramStartY = e.clientY;
+    diagramStartHeight = diagramHeight();
+    document.body.style.cursor = "ns-resize";
+    document.body.style.userSelect = "none";
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientY - diagramStartY;
+      const newH = Math.min(600, Math.max(150, diagramStartHeight + delta));
+      setDiagramHeight(newH);
+    };
+    const onUp = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
 
   // Test mode state
   const [testMode, setTestMode] = createSignal(false);
@@ -124,11 +143,17 @@ export default function Editor() {
   // Auto-load palindrome example when switching to multi-tape variant
   createEffect(() => {
     const v = machine.variant;
-    if (v === "multi-tape" || v === "multi-tape-multi-step") {
-      if (examples["multitape-copy"]) {
-        deserializeMachine(examples["multitape-copy"]);
+    untrack(() => {
+      if (v === "multi-tape" || v === "multi-tape-multi-step") {
+        if (examples["multitape-copy"]) {
+          deserializeMachine(examples["multitape-copy"]);
+        }
+      } else if (v === "computational") {
+        if (examples["computational-increment"]) {
+          deserializeMachine(examples["computational-increment"]);
+        }
       }
-    }
+    });
   });
 
   function restorePendingSave(): boolean {
@@ -742,8 +767,8 @@ export default function Editor() {
         onBack={handleBack}
       />
       <div class="flex flex-1 overflow-hidden">
-        <div class="overflow-hidden flex-1 p-2 flex flex-col gap-2">
-          <div class="flex-1 min-h-0">
+        <div class="overflow-hidden flex-1 p-2 flex flex-col gap-0">
+          <div style={{ "flex": "1", "min-height": "0" }}>
             <DiagramView
               currentStateId={activeStateId()}
               activeTransitionId={activeTransitionId()}
@@ -764,7 +789,7 @@ export default function Editor() {
           ref={(el: HTMLDivElement) => (dividerEl = el)}
           style={{
             width: "6px",
-            "background-color": "var(--dark-border, #4a3018)",
+            "background-color": "var(--ink)",
             cursor: "col-resize",
             "flex-shrink": 0,
             transition: "background-color 0.15s",
@@ -772,11 +797,11 @@ export default function Editor() {
           onMouseDown={handleDividerMouseDown}
           onMouseEnter={() => {
             if (dividerEl)
-              dividerEl.style.backgroundColor = "var(--btn-blue, #376ec0)";
+              dividerEl.style.backgroundColor = "var(--primary-blue)";
           }}
           onMouseLeave={() => {
             if (dividerEl)
-              dividerEl.style.backgroundColor = "var(--dark-border, #4a3018)";
+              dividerEl.style.backgroundColor = "var(--ink)";
           }}
         />
         <div

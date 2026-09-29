@@ -262,7 +262,8 @@ export default function turingParser(rawCode: string) {
             v === "single-tape" ||
             v === "multi-tape" ||
             v === "multi-step" ||
-            v === "multi-tape-multi-step"
+            v === "multi-tape-multi-step" ||
+            v === "computational"
           ) {
             variant = v;
           }

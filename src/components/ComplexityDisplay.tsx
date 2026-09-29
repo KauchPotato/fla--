@@ -1,12 +1,6 @@
 import { Show } from "solid-js";
 import type { ComplexityMetrics } from "../engine/simulator";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnBlue = "var(--btn-blue, #376ec0)";
-
 interface Props {
   complexity?: ComplexityMetrics | null;
 }
@@ -20,17 +14,17 @@ export function ComplexityDisplay(props: Props) {
             display: "flex",
             gap: "8px",
             "align-items": "center",
-            "background-color": frameBg,
-            border: `2px solid ${darkBorder}`,
+            "background-color": "var(--frame-bg)",
+            border: "2px solid var(--ink)",
             padding: "4px 8px",
-            "font-family": retroFont,
+            "font-family": "var(--font-retro)",
             "font-size": "9px",
-            color: darkBorder,
+            color: "var(--text)",
           }}
         >
           <span>
             T(n):{" "}
-            <span style={{ color: btnGreen, "font-weight": "bold" }}>
+            <span style={{ color: "var(--text-green)", "font-weight": "bold" }}>
               {c().timeComplexity}
             </span>
           </span>
@@ -38,22 +32,22 @@ export function ComplexityDisplay(props: Props) {
             style={{
               width: "1px",
               height: "16px",
-              "background-color": darkBorder,
+              "background-color": "var(--ink)",
               opacity: 0.3,
             }}
           />
           <span>
             S(n):{" "}
-            <span style={{ color: btnBlue, "font-weight": "bold" }}>
+            <span style={{ color: "var(--text-blue)", "font-weight": "bold" }}>
               {c().spaceComplexity}
             </span>
           </span>
           <Show when={c().haltedByStepLimit}>
             <span
               style={{
-                color: "var(--btn-red, #d23c2a)",
+                color: "var(--text-red)",
                 "font-weight": "bold",
-                border: "1px solid var(--btn-red, #d23c2a)",
+                border: "1px solid var(--primary-red)",
                 padding: "1px 4px",
                 "font-size": "8px",
               }}

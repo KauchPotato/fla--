@@ -47,6 +47,11 @@ export function generateCode(
     lines.push(`makeReject(${state.label});`);
   }
 
+  const haltStates = states.filter((s) => s.isHalt);
+  for (const state of haltStates) {
+    lines.push(`makeHalt(${state.label});`);
+  }
+
   for (const t of transitions) {
     const currState = states.find((s) => s.id === t.curr_state);
     const nextState = states.find((s) => s.id === t.next_state);

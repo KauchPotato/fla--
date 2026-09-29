@@ -388,6 +388,53 @@ describe("computeComplexity", () => {
   });
 });
 
+// ─── Computational halt semantics ────────────────────────────────────────────
+
+describe("computational halt semantics", () => {
+  // q0 on "1" → q_halt (write "0", L); q_halt also has a defined self-transition
+  // that must never fire because the machine halts on entering q_halt.
+  const machine: TuringMachine = {
+    states: [
+      { id: "q0", label: "q0", x: 0, y: 0, isStart: true, isAccept: false, isReject: false },
+      { id: "qh", label: "qhalt", x: 0, y: 0, isStart: false, isAccept: false, isReject: false, isHalt: true },
+    ],
+    transitions: [
+      { id: "0", curr_state: "q0", input: ["1"], next_state: "qh", output: ["0"], direction: ["L"] },
+      { id: "1", curr_state: "qh", input: ["0"], next_state: "qh", output: ["1"], direction: ["R"] },
+    ],
+    tape: [],
+    inputAlphabet: ["0", "1"],
+    tapeAlphabet: ["_", "0", "1"],
+    variant: "computational",
+    tapeCount: 1,
+  };
+
+  it("halts immediately upon entering the halt state", () => {
+    const config = initialConfiguration(machine, "1");
+    const next = step(machine, config);
+    expect(next!.stateId).toBe("qh");
+    expect(next!.halted).toBe(true);
+    expect(next!.accepted).toBe(false);
+  });
+
+  it("does not fire transitions out of the halt state", () => {
+    const config = initialConfiguration(machine, "1");
+    const arrived = step(machine, config)!;
+    expect(step(machine, arrived)).toBeNull();
+    expect(stepAll(machine, arrived)).toHaveLength(0);
+  });
+
+  it("run stops at the halt state with the output on the tape", () => {
+    const result = run(machine, "1");
+    const final = result.configurations[result.configurations.length - 1];
+    expect(final.halted).toBe(true);
+    expect(final.stateId).toBe("qh");
+    // Moving L from index 0 prepends a blank; the written "0" is the output
+    expect(final.tapes[0].content).toEqual(["_", "0"]);
+    expect(result.accepted).toBe(false);
+  });
+});
+
 // ─── buildComputationTree ────────────────────────────────────────────────────
 
 describe("buildComputationTree", () => {

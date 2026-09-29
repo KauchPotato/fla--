@@ -3,14 +3,6 @@ import type { TestCase } from "./TestModal";
 import testParser from "../engine/testParser";
 import type { MarkerTestResult } from "../engine/marker";
 
-const retroFont = "'Press Start 2P', monospace";
-const darkBorder = "var(--dark-border, #4a3018)";
-const frameBg = "var(--frame-bg, #e3d3b5)";
-const btnGreen = "var(--btn-green, #4d9a38)";
-const btnRed = "var(--btn-red, #d23c2a)";
-const btnYellow = "var(--btn-yellow, #df9b22)";
-const editorBg = "#9e7969";
-
 export function serializeTests(cases: TestCase[]): string {
   return cases
     .map(
@@ -81,46 +73,15 @@ export default function TestPanel(props: TestPanelProps) {
     props.testResults ? props.testResults.filter((r) => r.passed).length : 0,
   );
 
-  const btnBase: Record<string, string> = {
-    "font-family": retroFont,
-    "font-size": "11px",
-    color: "white",
-    padding: "10px 14px",
-    border: `3px solid ${darkBorder}`,
-    "box-shadow": `0 3px 0 ${darkBorder}`,
-    cursor: "pointer",
-    "text-shadow": "1px 1px 0 #000",
-    "white-space": "nowrap",
-  };
-
   return (
-    <div class="flex flex-col h-full" style={{ "background-color": editorBg }}>
+    <div class="flex flex-col h-full" style={{ "background-color": "var(--bg)" }}>
       <style>{`
         .test-textarea::placeholder {
           color: rgba(255, 255, 255, 0.5);
         }
       `}</style>
-      {/* Title bar */}
-      <div
-        style={{
-          "background-color": darkBorder,
-          color: "#f5e8c9",
-          padding: "8px 12px",
-          "font-family": retroFont,
-          "font-size": "12px",
-          "letter-spacing": "1px",
-          display: "flex",
-          "justify-content": "space-between",
-          "align-items": "center",
-          "flex-shrink": 0,
-          "text-shadow": "1px 1px 0 #000",
-        }}
-      >
-        <span>TESTS</span>
-        <span style={{ "font-size": "9px", opacity: 0.7 }}>I/O testing</span>
-      </div>
       {/* DSL text editor */}
-      <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
+      <div class="flex-1 min-h-0 overflow-auto flex flex-col">
         <textarea
           class="test-textarea"
           value={localText()}
@@ -137,13 +98,13 @@ export default function TestPanel(props: TestPanelProps) {
             flex: 1,
             resize: "none",
             border: "none",
-            "border-bottom": `2px solid ${darkBorder}`,
+            "border-bottom": "2px solid var(--ink)",
             padding: "12px",
             "font-family": "JetBrains Mono, Consolas, monospace",
             "font-size": "13px",
             "line-height": "1.5",
             color: "white",
-            "background-color": editorBg,
+            "background-color": "var(--bg)",
             outline: "none",
             "min-height": "80px",
           }}
@@ -154,36 +115,37 @@ export default function TestPanel(props: TestPanelProps) {
       <div
         class="flex items-center gap-3 px-4 py-2 shrink-0"
         style={{
-          "background-color": frameBg,
-          "border-top": `4px solid ${darkBorder}`,
-          "border-bottom": `4px solid ${darkBorder}`,
+          "background-color": "var(--surface)",
+          "border-top": "4px solid var(--ink)",
+          "border-bottom": "4px solid var(--ink)",
         }}
       >
         <button
-          style={{ ...btnBase, "background-color": btnYellow }}
+          style={{
+            "font-family": "var(--font-retro)",
+            "font-size": "11px",
+            color: "white",
+            padding: "10px 14px",
+            border: "3px solid var(--ink)",
+            "box-shadow": "0 3px 0 var(--ink)",
+            cursor: "pointer",
+            "text-shadow": "1px 1px 0 var(--black)",
+            "white-space": "nowrap",
+            "background-color": "var(--accent-yellow)",
+          }}
           onClick={props.onRunTests}
           disabled={parsedCases().length === 0}
         >
           RUN TESTS
         </button>
 
-        <span
-          style={{
-            "font-family": retroFont,
-            "font-size": "9px",
-            color: darkBorder,
-          }}
-        >
-          {parsedCases().length} test{parsedCases().length !== 1 ? "s" : ""}
-        </span>
-
         <Show when={props.testResults && props.testResults.length > 0}>
           <span
             style={{
-              "font-family": retroFont,
+              "font-family": "var(--font-retro)",
               "font-size": "9px",
               color:
-                passedCount() === props.testResults!.length ? btnGreen : btnRed,
+                passedCount() === props.testResults!.length ? "var(--text-green)" : "var(--text-red)",
             }}
           >
             {passedCount()}/{props.testResults!.length} passed
@@ -195,20 +157,6 @@ export default function TestPanel(props: TestPanelProps) {
       <div class="flex-1 min-h-0 overflow-y-auto p-2">
         <Show
           when={props.testResults && props.testResults.length > 0}
-          fallback={
-            <div
-              style={{
-                padding: "16px",
-                "text-align": "center",
-                color: "white",
-                opacity: 0.5,
-                "font-family": retroFont,
-                "font-size": "10px",
-              }}
-            >
-              No results yet. Define tests above and click RUN TESTS.
-            </div>
-          }
         >
           <div class="flex flex-col gap-2">
             <For each={props.testResults}>
@@ -232,11 +180,11 @@ export default function TestPanel(props: TestPanelProps) {
                       "flex-direction": "column",
                       gap: "4px",
                       padding: "8px 10px",
-                      border: `3px solid ${darkBorder}`,
+                      border: "3px solid var(--ink)",
                       "background-color": result.passed
-                        ? "#4d9a38"
-                        : "#d23c2a",
-                      "font-family": retroFont,
+                        ? "var(--primary-green)"
+                        : "var(--primary-red)",
+                      "font-family": "var(--font-retro)",
                       "font-size": "10px",
                       color: "white",
                       "text-shadow": "1px 1px 0 rgba(0,0,0,0.3)",

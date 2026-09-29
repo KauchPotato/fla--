@@ -1,0 +1,93 @@
+/* Main Layout */
+.layout-grid {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* Main Window */
+.retro-window {
+  background-color: var(--surface);
+  border-left: 12px solid var(--ink);
+  border-right: 12px solid var(--ink);
+  border-bottom: 12px solid var(--ink);
+  box-shadow: 34px 17px 0 var(--shadow);
+  padding: 16px;
+  width: 90%;
+  margin: 0 auto;
+}
+
+/* Welcome section */
+.retro-welcome-panel {
+  background-color: var(--surface-light);
+}
+
+.retro-welcome-title {
+  font-size: 12px;
+}
+
+.retro-welcome-text {
+  opacity: 0.8;
+  font-size: 14px;
+}
+
+/* Document cards (NEW DOCUMENT, templates) */
+.retro-doc-card {
+  background-color: var(--primary-red);
+  border: 4px solid var(--ink);
+  box-shadow: 12px 12px 0 var(--shadow);
+  cursor: pointer;
+}
+
+.retro-doc-card:hover {
+  background-color: var(--primary-red-hover);
+}
+
+.retro-doc-card-thumb {
+  background-color: white;
+  border: 4px solid var(--ink);
+  padding: 0 8px 8px;
+  margin: 8px 8px 0;
+}
+
+.retro-doc-card-label {
+  color: white;
+  font-size: 8px;
+  text-shadow: 1px 1px 0 var(--black);
+  text-align: center;
+}
+
+/* Section heading (e.g. "Recent documents") */
+.retro-section-title {
+  font-size: 11px;
+}
+
+/* Status/placeholder text (e.g. "LOADING...", "NO DOCUMENTS YET") */
+.retro-status-text {
+  font-size: 9px;
+}
+
+/* File grid cards (logged-in recent documents) */
+.retro-file-card {
+  border-color: var(--ink);
+  background-color: var(--surface);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.retro-file-card-preview {
+  border-color: var(--ink);
+  background-color: white;
+}
+
+.retro-file-card-name {
+  color: white;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.retro-file-card-meta {
+  color: white;
+  opacity: 0.6;
+  font-size: 10px;
+}
