@@ -27,8 +27,8 @@ jobs:
           docker rm yjs-server || true
           docker run -d \
             --name yjs-server \
+            --network host \
             --restart unless-stopped \
-            -p 1234:1234 \
             yjs-server:${{ gitea.sha }}
 
       - name: Build image
