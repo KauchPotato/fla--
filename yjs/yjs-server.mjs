@@ -134,6 +134,8 @@ function setupConnection(conn, docName) {
     );
     conn.send(encoding.toUint8Array(awarenessEncoder));
   }
+
+  return doc;
 }
 
 const wss = new WebSocketServer({ noServer: true });
@@ -142,7 +144,7 @@ wss.on("connection", (ws, request) => {
   const docName = request.url.slice(1).split("?")[0] || "default";
   console.log(`[${new Date().toISOString()}] Client connected from ${request.socket.remoteAddress} to room: ${docName}`);
 
-  setupConnection(ws, docName);
+  const doc = setupConnection(ws, docName);
 
   ws.on("message", (data) => {
     try {
