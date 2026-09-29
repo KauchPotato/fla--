@@ -53,21 +53,45 @@ export function createCollabSession(
   const ystatePositions = ydoc.getMap<{ x: number; y: number }>("statePositions");
 
   // In dev, y-websocket runs on a separate port (1234).
-  // In production, the Nitro plugin starts it on the same server.
+  // In production, connect to the Yjs server on port 1234 (host network mode).
   const wsUrl =
     import.meta.env.VITE_YJS_WS_URL ||
     (import.meta.env.DEV
       ? "ws://localhost:1234"
-      : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`);
+      : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:1234`);
+
+  console.log(`[collab] Connecting to Yjs server: ${wsUrl} (room: ${fileId})`);
 
   const provider = new WebsocketProvider(wsUrl, fileId, ydoc);
   const awareness = provider.awareness;
+
+  provider.on("status", (event: { status: string }) => {
+    console.log(`[collab] Provider status: ${event.status}`);
+  });
+
+  provider.on("connection-error", (event: Event) => {
+    console.error(`[collab] Connection error:`, event);
+  });
+
+  provider.on("connection-close", () => {
+    console.warn(`[collab] Connection closed`);
+  });
 
   awareness.setLocalStateField("user", {
     id: userId,
     name: userName,
     color: assignColor(userId),
     colorLight: assignColor(userId) + "40",
+  });
+
+  awareness.on("change", () => {
+    const states = awareness.getStates();
+    console.log(`[collab] Awareness change - ${states.size} participant(s)`);
+    states.forEach((state, clientId) => {
+      if (clientId !== awareness.clientID && state.user) {
+        console.log(`[collab]   - ${state.user.name} (${clientId})`);
+      }
+    });
   });
 
   const undoManager = new Y.UndoManager(ytext, {
@@ -95,6 +119,7 @@ export function createCollabSession(
   };
 
   provider.on("sync", (isSynced: boolean) => {
+    console.log(`[collab] Sync event: ${isSynced}`);
     if (isSynced) markSynced();
   });
 
