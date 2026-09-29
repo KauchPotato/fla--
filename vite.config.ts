@@ -6,7 +6,7 @@ import { solidStart } from "@solidjs/start/config";
 export default defineConfig({
   plugins: [
     tailwindcss(),
-    solidStart(),
+    solidStart({ devOverlay: false }),
     nitro()
   ],
   nitro: {

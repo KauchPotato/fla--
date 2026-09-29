@@ -1,10 +1,5 @@
 import type { State, Transition, Variant } from "../engine/types";
-import {
-  formatInput,
-  formatOutput,
-  formatDirection,
-  isMultiTapeVariant,
-} from "../engine/tmUtils";
+import { isMultiTapeVariant } from "../engine/tmUtils";
 
 export function generateCode(
   states: State[],
@@ -26,6 +21,11 @@ export function generateCode(
   }
 
   lines.push(`setBlank(${blank});`);
+
+  const formatGroup = (symbols: string[]) =>
+    isMultiTapeVariant(variant)
+      ? `{${symbols.join(",")}}`
+      : symbols[0] ?? blank;
 
   if (states.length > 0) {
     const stateLabels = states.map((s) => s.label).join(",");
@@ -56,11 +56,11 @@ export function generateCode(
     const currState = states.find((s) => s.id === t.curr_state);
     const nextState = states.find((s) => s.id === t.next_state);
     if (currState && nextState) {
-      const input = formatInput(t.input, tapeCount);
-      const output = formatOutput(t.output, tapeCount);
-      const direction = formatDirection(t.direction, tapeCount);
+      const input = formatGroup(t.input);
+      const output = formatGroup(t.output);
+      const direction = formatGroup(t.direction);
       lines.push(
-        `makeTransitions(${currState.label}/${input}->${nextState.label}/${output}/${direction});`
+        `makeTransitions(${currState.label}, ${input} -> ${nextState.label}, ${output}, ${direction});`
       );
     }
   }

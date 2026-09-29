@@ -2,7 +2,9 @@ import { createStore, produce } from "solid-js/store";
 import { createSignal } from "solid-js";
 import type { State, Transition, Variant } from "../engine/types";
 import { BLANK } from "../engine/types";
-import turingParser from "../engine/parser";
+import { parse as parseMachineSource } from "../engine/compiler/parser";
+import { assemble } from "../engine/compiler/assembler";
+import type { Group, Program } from "../engine/compiler/ast";
 import { generateCode } from "./codegen";
 import {
   isValidMoveSequence,
@@ -12,6 +14,7 @@ import {
   isComputationalVariant,
 } from "../engine/tmUtils";
 import { validateComputational } from "../engine/computational";
+import type { CollabSession } from "../collab/collabSession";
 
 export interface MachineData {
   states: State[];
@@ -38,6 +41,12 @@ const [machine, setMachine] = createStore<MachineData>(defaultMachine);
 
 const [source, setSource] = createSignal<string>("");
 const [parseError, setParseError] = createSignal<string | null>(null);
+
+// Current user ID for tracking who created states/transitions
+const [currentUserId, setCurrentUserId] = createSignal<string | null>(null);
+
+// Collab session for broadcasting state positions
+const [collabSession, setCollabSession] = createSignal<CollabSession | null>(null);
 
 // --- Helpers ---
 
@@ -66,8 +75,105 @@ function resync() {
   setParseError(null);
 }
 
+type ParsedState = Pick<State, "label" | "isStart" | "isAccept" | "isReject" | "isHalt">;
+
+interface ParsedMachine {
+  states: ParsedState[];
+  transitions: Pick<Transition, "curr_state" | "next_state" | "input" | "output" | "direction">[];
+  inputAlphabet: string[];
+  blank: string;
+  variant: Variant;
+  tapeCount: number;
+}
+
+function groupSymbols(group: Group): string[] {
+  return group.kind === "tuple"
+    ? group.elements.map((symbol) => symbol.text)
+    : [group.text];
+}
+
+// --- Assembly toggle: old inline builder vs. new assembler stage ---
+// The compiler pipeline is lexer -> parser -> analyzer -> assembler. The new
+// assembler (engine/compiler/assembler.ts) does the same Program ->
+// ParsedMachine flattening as machineFromProgram below; both produce
+// identical output, and the label->id mapping, symbol sanitization and tape
+// alphabet computation in updateFromSource stay shared either way.
+// Flip USE_NEW_ASSEMBLER to false to fall back to the old inline builder.
+// Code-level switch only (no UI) — flipped true now that the assembler has
+// soaked; machineFromProgram is kept around as a fallback for now.
+const USE_NEW_ASSEMBLER = true;
+
+function machineFromProgram(program: Program): ParsedMachine {
+  let variant: Variant = "single-tape";
+  let tapeCount = 1;
+  let inputAlphabet: string[] = [];
+  let blank = BLANK;
+
+  for (const setting of program.settings) {
+    const value = setting.args[0]?.text;
+    if (!value) continue;
+    if (setting.kind === "variant") {
+      const normalized = normalizeVariant(value);
+      if (normalized === value) variant = normalized;
+    } else {
+      const parsedCount = parseInt(value, 10);
+      if (!isNaN(parsedCount) && parsedCount >= 1) tapeCount = parsedCount;
+    }
+  }
+
+  const states: ParsedState[] = [];
+  const declarations = [...program.declarations].sort((a, b) => a.loc.from - b.loc.from);
+  for (const declaration of declarations) {
+    switch (declaration.kind) {
+      case "alphabet":
+        inputAlphabet = declaration.symbols.map((symbol) => symbol.text);
+        break;
+      case "blank":
+        blank = declaration.args[0]?.text || BLANK;
+        break;
+      case "states":
+        states.splice(
+          0,
+          states.length,
+          ...declaration.names.map((name) => ({
+            label: name.name,
+            isStart: false,
+            isAccept: false,
+            isReject: false,
+            isHalt: false,
+          })),
+        );
+        break;
+      case "marker": {
+        const state = states.find((candidate) => candidate.label === declaration.args[0]?.name);
+        if (!state) break;
+        if (declaration.role === "init") state.isStart = true;
+        else if (declaration.role === "accept") state.isAccept = true;
+        else if (declaration.role === "reject") state.isReject = true;
+        else state.isHalt = true;
+        break;
+      }
+    }
+  }
+
+  return {
+    states,
+    transitions: program.transitions.map((transition) => ({
+      curr_state: transition.from.name,
+      next_state: transition.to.name,
+      input: groupSymbols(transition.read),
+      output: groupSymbols(transition.write),
+      direction: groupSymbols(transition.move),
+    })),
+    inputAlphabet,
+    blank,
+    variant,
+    tapeCount,
+  };
+}
+
 /** Parse code text → update machine. Leaves machine untouched on error. */
-function updateFromSource(text: string) {
+function updateFromSource(text: string, skipResync = false) {
   setSource(text);
 
   if (text.trim() === "") {
@@ -76,14 +182,22 @@ function updateFromSource(text: string) {
   }
 
   try {
-    const result = turingParser(text);
-    if (!result || !result.TM) {
-      setParseError("Could not parse code. Check your syntax.");
-      return;
+    const result = parseMachineSource(text);
+    const errors: string[] = [];
+
+    // Collect diagnostics but don't block diagram building
+    if (result.diagnostics.length > 0) {
+      errors.push(...result.diagnostics.map((diagnostic) =>
+        `Line ${diagnostic.line}: ${diagnostic.message}`,
+      ));
     }
 
-    const tm = result.TM;
-    const errors: string[] = [];
+    const assembled = assemble(result.program);
+    const tm: ParsedMachine = USE_NEW_ASSEMBLER
+      ? assembled
+      : machineFromProgram(result.program);
+    // Old pipeline active: assembler output is logged for inspection only.
+    if (!USE_NEW_ASSEMBLER) console.log("[assembler]", assembled);
 
     const variant = normalizeVariant(tm.variant || "single-tape");
     const tapeCount = effectiveTapeCount(variant, tm.tapeCount || 1);
@@ -95,7 +209,7 @@ function updateFromSource(text: string) {
     }
 
     // Deduplicate state labels
-    const rawStates = tm.states || [];
+    const rawStates = tm.states;
     const labelSet = new Set<string>();
     const uniqueStates: any[] = [];
     for (const s of rawStates) {
@@ -111,13 +225,17 @@ function updateFromSource(text: string) {
       uniqueStates.push(s);
     }
 
+    // During collab the shared position map is authoritative (it covers
+    // positions synced before this client joined); fall back to local positions
+    const remotePositions = collabSession()?.getStatePositions();
+
     const newStates: State[] = uniqueStates.map((s: any, i: number) => {
-      const existing = posMap.get(s.label);
+      const pos = remotePositions?.get(s.label) ?? posMap.get(s.label);
       return {
         id: String(i),
         label: s.label,
-        x: existing ? existing.x : 100 + (i % 5) * 150,
-        y: existing ? existing.y : 100 + Math.floor(i / 5) * 150,
+        x: pos ? pos.x : 100 + (i % 5) * 150,
+        y: pos ? pos.y : 100 + Math.floor(i / 5) * 150,
         isStart: s.isStart || false,
         isAccept: s.isAccept || false,
         isReject: s.isReject || false,
@@ -135,7 +253,7 @@ function updateFromSource(text: string) {
     // Filter & sanitize transitions
     const newTransitions: Transition[] = [];
     let skipped = 0;
-    for (const t of tm.transitions || []) {
+    for (const t of tm.transitions) {
       const currId = labelToId.get(t.curr_state);
       const nextId = labelToId.get(t.next_state);
       if (!currId || !nextId) {
@@ -190,14 +308,22 @@ function updateFromSource(text: string) {
       errors.push(`${skipped} invalid transition(s) ignored`);
     }
 
+    const tapeAlphaSet = new Set<string>([tm.blank, ...tm.inputAlphabet]);
+    for (const transition of newTransitions) {
+      for (const symbol of transition.input) tapeAlphaSet.add(symbol);
+      for (const symbol of transition.output) tapeAlphaSet.add(symbol);
+    }
+    const tapeAlphabet = Array.from(tapeAlphaSet);
+
     // Apply to store
     setMachine(
       produce((m) => {
         m.states = newStates;
         m.transitions = newTransitions;
-        m.inputAlphabet = tm.inputAlphabet || [];
-        m.tapeAlphabet = tm.tapeAlphabet || ["_"];
-        m.blank = (tm as any).blank || "_";
+        m.inputAlphabet = tm.inputAlphabet;
+        m.tapeAlphabet = tapeAlphabet;
+
+        m.blank = tm.blank || BLANK;
         m.variant = variant;
         m.tapeCount = tapeCount;
       })
@@ -209,8 +335,8 @@ function updateFromSource(text: string) {
           states: newStates,
           transitions: newTransitions,
           tape: [],
-          inputAlphabet: tm.inputAlphabet || [],
-          tapeAlphabet: tm.tapeAlphabet || ["_"],
+          inputAlphabet: tm.inputAlphabet,
+          tapeAlphabet,
           variant,
           tapeCount,
         })
@@ -222,6 +348,11 @@ function updateFromSource(text: string) {
     } else {
       setParseError(null);
     }
+
+    // Only resync if not skipping (e.g., when called from collab updates)
+    if (!skipResync) {
+      resync();
+    }
   } catch (err) {
     setParseError("Parse error. Keep editing or fix syntax.");
   }
@@ -230,11 +361,22 @@ function updateFromSource(text: string) {
 // --- Mutation functions (all call resync) ---
 
 function addState(state: State) {
+  const userId = currentUserId();
+  if (userId && !state.createdBy) {
+    state = { ...state, createdBy: userId };
+  }
   setMachine(
     produce((m) => {
       m.states.push(state);
     })
   );
+
+  // Broadcast initial position via collab
+  const session = collabSession();
+  if (session) {
+    session.updateStatePosition(state.label, state.x, state.y);
+  }
+
   resync();
 }
 
@@ -245,6 +387,18 @@ function updateState(id: string, updates: Partial<State>) {
       if (idx !== -1) Object.assign(m.states[idx], updates);
     })
   );
+
+  // Broadcast position changes via collab
+  const session = collabSession();
+  if (session && (updates.x !== undefined || updates.y !== undefined)) {
+    const state = machine.states.find(s => s.id === id);
+    if (state) {
+      const x = updates.x ?? state.x;
+      const y = updates.y ?? state.y;
+      session.updateStatePosition(state.label, x, y);
+    }
+  }
+
   resync();
 }
 
@@ -261,6 +415,10 @@ function removeState(id: string) {
 }
 
 function addTransition(transition: Transition) {
+  const userId = currentUserId();
+  if (userId && !transition.createdBy) {
+    transition = { ...transition, createdBy: userId };
+  }
   setMachine(
     produce((m) => {
       m.transitions.push(transition);
@@ -317,6 +475,21 @@ function loadMachine(data: {
 }) {
   const variant = normalizeVariant(data.variant || "single-tape");
   const tapeCount = effectiveTapeCount(variant, data.tapeCount ?? 1);
+  const blank = data.blank || "_";
+  const inputAlphabet = data.inputAlphabet || [];
+
+  // Compute tape alphabet if not provided or empty
+  let tapeAlphabet = data.tapeAlphabet || [];
+  if (tapeAlphabet.length === 0) {
+    const tapeAlphaSet = new Set<string>([blank, ...inputAlphabet]);
+    for (const t of data.transitions || []) {
+      const input = Array.isArray(t.input) ? t.input : [t.input];
+      const output = Array.isArray(t.output) ? t.output : [t.output];
+      for (const sym of input) tapeAlphaSet.add(sym);
+      for (const sym of output) tapeAlphaSet.add(sym);
+    }
+    tapeAlphabet = Array.from(tapeAlphaSet);
+  }
 
   setMachine(
     produce((m) => {
@@ -336,9 +509,9 @@ function loadMachine(data: {
         const direction = Array.isArray(t.direction) ? t.direction : [t.direction];
         return normalizeTransition({ ...t, input, output, direction }, tapeCount);
       });
-      m.inputAlphabet = data.inputAlphabet || [];
-      m.tapeAlphabet = data.tapeAlphabet || ["_"];
-      m.blank = data.blank || "_";
+      m.inputAlphabet = inputAlphabet;
+      m.tapeAlphabet = tapeAlphabet;
+      m.blank = blank;
       m.variant = variant;
       m.tapeCount = tapeCount;
     })
@@ -359,7 +532,45 @@ function setVariant(variant: Variant) {
       }
     })
   );
-  resync();
+  if (source().trim() === "") {
+    resync();
+    return;
+  }
+  // Patch the settings lines in place instead of resync(): regenerating the
+  // file would wipe comments and the #tests section, which live only in the
+  // source text.
+  const variantLine = `setVariant(${variant});`;
+  const tapeCountLine = `setTapeCount(${machine.tapeCount});`;
+  const isVariantLine = (line: string) => /^\s*setvariant\s*\(/i.test(line);
+  const isTapeCountLine = (line: string) => /^\s*settapecount\s*\(/i.test(line);
+  const out: string[] = [];
+  let variantWritten = false;
+  let tapeCountWritten = false;
+  for (const line of source().split("\n")) {
+    if (isVariantLine(line)) {
+      if (!variantWritten) {
+        out.push(variantLine);
+        variantWritten = true;
+      }
+      continue;
+    }
+    if (isTapeCountLine(line)) {
+      if (isMultiTapeVariant(variant) && !tapeCountWritten) {
+        out.push(tapeCountLine);
+        tapeCountWritten = true;
+      }
+      continue;
+    }
+    out.push(line);
+  }
+  if (!variantWritten) {
+    out.unshift(variantLine);
+    variantWritten = true;
+  }
+  if (isMultiTapeVariant(variant) && !tapeCountWritten) {
+    out.splice(out.findIndex(isVariantLine) + 1, 0, tapeCountLine);
+  }
+  setSource(out.join("\n"));
 }
 
 function setTapeCount(tapeCount: number) {
@@ -376,7 +587,21 @@ function setTapeCount(tapeCount: number) {
       );
     })
   );
-  resync();
+  // Same reasoning as setVariant: patch the line, don't regenerate the file.
+  if (source().trim() === "") {
+    resync();
+    return;
+  }
+  const lines = source().split("\n");
+  const tapeCountLine = `setTapeCount(${newTapeCount});`;
+  const idx = lines.findIndex((line) => /^\s*settapecount\s*\(/i.test(line));
+  if (idx !== -1) {
+    lines[idx] = tapeCountLine;
+  } else {
+    const variantIdx = lines.findIndex((line) => /^\s*setvariant\s*\(/i.test(line));
+    lines.splice(variantIdx !== -1 ? variantIdx + 1 : 0, 0, tapeCountLine);
+  }
+  setSource(lines.join("\n"));
 }
 
 function generateId(): string {
@@ -387,6 +612,10 @@ export {
   machine,
   source,
   parseError,
+  currentUserId,
+  setCurrentUserId,
+  collabSession,
+  setCollabSession,
   updateFromSource,
   resync,
   addState,

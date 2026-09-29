@@ -24,6 +24,7 @@ vi.mock("../store/machineStore", async () => {
   });
   return {
     machine,
+    setMachineForTests: setMachine,
     addState: vi.fn(),
     updateState: vi.fn(),
     removeState: vi.fn(),
@@ -46,6 +47,9 @@ vi.mock("./TransitionForm", () => ({
 }));
 
 // Canvas / rendering mocks
+let nextAnimationFrame: FrameRequestCallback | undefined;
+let fillRectColors: string[] = [];
+let drawnTextFonts: string[] = [];
 const mockCtx = {
   save: vi.fn(),
   restore: vi.fn(),
@@ -59,15 +63,19 @@ const mockCtx = {
   arc: vi.fn(),
   stroke: vi.fn(),
   fill: vi.fn(),
-  fillText: vi.fn(),
+  fillText: vi.fn(() => drawnTextFonts.push((mockCtx as any).font)),
+  measureText: vi.fn((text: string) => ({ width: text.length * 6 })),
   strokeRect: vi.fn(),
-  fillRect: vi.fn(),
+  fillRect: vi.fn(() => fillRectColors.push((mockCtx as any).fillStyle)),
   closePath: vi.fn(),
   setLineDash: vi.fn(),
   strokeText: vi.fn(),
 };
 
 beforeEach(() => {
+  nextAnimationFrame = undefined;
+  fillRectColors = [];
+  drawnTextFonts = [];
   // Mock canvas getContext
   HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as any;
 
@@ -83,7 +91,10 @@ beforeEach(() => {
   });
 
   // Mock requestAnimationFrame / cancelAnimationFrame
-  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
+    nextAnimationFrame = callback;
+    return 1;
+  }));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
 
   // Mock devicePixelRatio
@@ -117,10 +128,70 @@ describe("DiagramView Component", () => {
     expect(canvas).toBeTruthy();
   });
 
-  it("renders three toolbar buttons (grid, fit, reset zoom)", () => {
+  it("redraws the canvas and node labels with dark theme colors", () => {
+    const previousTheme = document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = "light";
+    try {
+      render(() => <DiagramView />, container);
+      expect(fillRectColors[0]).toBe("#fff");
+      expect((mockCtx as any).fillStyle).toBe("#333");
+
+      document.documentElement.dataset.theme = "dark";
+      nextAnimationFrame?.(0);
+
+      expect(fillRectColors.at(-1)).toBe("#191e24");
+      expect((mockCtx as any).fillStyle).toBe("#e7ebef");
+    } finally {
+      if (previousTheme === undefined) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = previousTheme;
+    }
+  });
+
+  it("shrinks transition labels as connected states move closer", async () => {
+    const { setMachineForTests } = await import("../store/machineStore") as any;
+    setMachineForTests("states", 1, "x", 300);
+    render(() => <DiagramView />, container);
+    const wideArrowFontSize = Number.parseFloat(drawnTextFonts[0]);
+
+    setMachineForTests("states", 1, "x", 170);
+    nextAnimationFrame?.(0);
+    const closeArrowFontSize = Number.parseFloat(drawnTextFonts[3]);
+
+    expect(closeArrowFontSize).toBeLessThan(wideArrowFontSize);
+    setMachineForTests("states", 1, "x", 300);
+  });
+
+  it("fits long state labels inside the state circle", async () => {
+    const { setMachineForTests } = await import("../store/machineStore") as any;
+    setMachineForTests("states", [
+      { id: "long", label: "state-name-that-is-much-too-long", x: 100, y: 100, isStart: true, isAccept: false, isReject: false },
+    ]);
+    setMachineForTests("transitions", []);
+
+    try {
+      render(() => <DiagramView />, container);
+
+      const stateLabelCall = mockCtx.fillText.mock.calls.find(([text]) =>
+        typeof text === "string" && text.startsWith("state-"),
+      );
+      expect(stateLabelCall).toBeTruthy();
+      expect(stateLabelCall?.[0]).toContain("…");
+      expect((mockCtx as any).font).toBe("8px Arial");
+    } finally {
+      setMachineForTests("states", [
+        { id: "s0", label: "q0", x: 100, y: 100, isStart: true, isAccept: false, isReject: false },
+        { id: "s1", label: "q1", x: 300, y: 100, isStart: false, isAccept: true, isReject: false },
+      ]);
+      setMachineForTests("transitions", [
+        { id: "t0", curr_state: "s0", next_state: "s1", input: ["1"], output: ["1"], direction: ["R"] },
+      ]);
+    }
+  });
+
+  it("renders grid, fit, reset zoom, undo, and redo buttons", () => {
     render(() => <DiagramView />, container);
     const buttons = container.querySelectorAll(".diagram-container > button");
-    expect(buttons.length).toBe(3);
+    expect(buttons.length).toBe(5);
   });
 
   // --- Grid toggle button ---
@@ -318,6 +389,145 @@ describe("DiagramView Component", () => {
     expect(addedState.y).toBe(400);
   });
 
+  it("deselects on the first blank click, then creates on the next", () => {
+    render(() => <DiagramView />, container);
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
+    addState.mockClear();
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 500, 400));
+    canvas.dispatchEvent(makePointerEvent("pointermove", 506, 400));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 506, 400));
+
+    expect(addState).not.toHaveBeenCalled();
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 500, 400));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 500, 400));
+
+    expect(addState).toHaveBeenCalledOnce();
+  });
+
+  it("ends the initial arrow and transition shafts at state circumferences", () => {
+    mockCtx.moveTo.mockClear();
+    mockCtx.lineTo.mockClear();
+    render(() => <DiagramView />, container);
+
+    expect(mockCtx.lineTo).toHaveBeenCalledWith(70, 100);
+    expect(mockCtx.lineTo).toHaveBeenCalledWith(270, 100);
+  });
+
+  it("renders the arrow at its explicitly selected target port", async () => {
+    const store = await import("../store/machineStore") as any;
+    const originalTransitions = store.machine.transitions.map((transition: any) => ({ ...transition }));
+    store.setMachineForTests("transitions", [
+      { ...originalTransitions[0], fromPort: 1, toPort: 6 },
+    ]);
+    mockCtx.moveTo.mockClear();
+    mockCtx.lineTo.mockClear();
+
+    try {
+      render(() => <DiagramView />, container);
+      expect(mockCtx.moveTo.mock.calls.some(
+        ([x, y]) => Math.abs(x - 121.213) < 0.01 && Math.abs(y - 121.213) < 0.01,
+      )).toBe(true);
+      expect(mockCtx.lineTo).toHaveBeenCalledWith(300, 70);
+    } finally {
+      store.setMachineForTests("transitions", originalTransitions);
+    }
+  });
+
+  it("starts an arrow with a double-click and drag between states", () => {
+    addTransition.mockClear();
+    render(() => <DiagramView />, container);
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointermove", 270, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 270, 100));
+
+    expect(addTransition).toHaveBeenCalledOnce();
+    expect(addTransition).toHaveBeenCalledWith(
+      expect.objectContaining({ curr_state: "s0", next_state: "s1", fromPort: 0, toPort: 4 }),
+    );
+  });
+
+  it("snaps an arrow dropped inside a target state to its source-facing port", () => {
+    addTransition.mockClear();
+    render(() => <DiagramView />, container);
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointermove", 300, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 300, 100));
+
+    expect(addTransition).toHaveBeenCalledWith(
+      expect.objectContaining({ curr_state: "s0", next_state: "s1", fromPort: 0, toPort: 4 }),
+    );
+  });
+
+  it("toggles selection when the same state is clicked twice", () => {
+    mockCtx.arc.mockClear();
+    render(() => <DiagramView />, container);
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+    const renderFrame = () => {
+      const calls = (requestAnimationFrame as any).mock.calls;
+      calls[calls.length - 1][0](0);
+    };
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
+    renderFrame();
+    expect(mockCtx.arc.mock.calls.some((call) => call[2] === 38)).toBe(true);
+
+    mockCtx.arc.mockClear();
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
+    renderFrame();
+    expect(mockCtx.arc.mock.calls.some((call) => call[2] === 38)).toBe(false);
+  });
+
+  it("shows circumference squares only while an arrow is being drawn", () => {
+    mockCtx.fillRect.mockClear();
+    render(() => <DiagramView />, container);
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+    const renderFrame = () => {
+      const calls = (requestAnimationFrame as any).mock.calls;
+      calls[calls.length - 1][0](0);
+    };
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100));
+    mockCtx.fillRect.mockClear();
+    renderFrame();
+    expect(mockCtx.fillRect).toHaveBeenCalledTimes(18);
+
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100));
+    mockCtx.fillRect.mockClear();
+    renderFrame();
+    expect(mockCtx.fillRect).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts an arrow by dragging from a circumference port", () => {
+    addTransition.mockClear();
+    render(() => <DiagramView />, container);
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 130, 100));
+    canvas.dispatchEvent(makePointerEvent("pointermove", 270, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 270, 100));
+
+    expect(addTransition).toHaveBeenCalledWith(
+      expect.objectContaining({ curr_state: "s0", next_state: "s1", fromPort: 0, toPort: 4 }),
+    );
+  });
+
   // --- Right-click on a state shows context menu ---
 
   it("right-click on a state shows state context menu", () => {
@@ -329,7 +539,7 @@ describe("DiagramView Component", () => {
     canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100, { button: 2 }));
 
     // Context menu should appear with state options
-    expect(container.textContent).toContain("STATE");
+    expect(container.textContent).toContain("State: q0");
     expect(container.textContent).toContain("Set Accept");
     expect(container.textContent).toContain("Set Reject");
     expect(container.textContent).toContain("Rename");
@@ -564,28 +774,40 @@ describe("DiagramView Component", () => {
 
   // --- Arrow creation via drag from state to state ---
 
-  it("long-press on state then drag to another state creates transition", async () => {
-    vi.useFakeTimers();
+  it("double-clicking a state then dragging to another state creates transition", () => {
+    addTransition.mockClear();
     render(() => <DiagramView />, container);
     const canvas = container.querySelector("canvas") as HTMLCanvasElement;
 
-    // Long press on state s0 at (100, 100)
+    // Double-click state s0, then drag to state s1.
     canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100, { button: 0 }));
-    vi.advanceTimersByTime(600);
+    canvas.dispatchEvent(makePointerEvent("pointerup", 100, 100, { button: 0 }));
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 100, 100, { button: 0 }));
 
-    // Drag to state s1 at (300, 100)
-    canvas.dispatchEvent(makePointerEvent("pointermove", 300, 100));
-    canvas.dispatchEvent(makePointerEvent("pointerup", 300, 100));
+    canvas.dispatchEvent(makePointerEvent("pointermove", 270, 100));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 270, 100));
 
     expect(addTransition).toHaveBeenCalled();
     const added = (addTransition as any).mock.calls[0][0];
     expect(added.curr_state).toBe("s0");
     expect(added.next_state).toBe("s1");
+    expect(added.fromPort).toBe(0);
+    expect(added.toPort).toBe(4);
 
-    vi.useRealTimers();
   });
 
   // --- Right-click on empty area (no state, no arrow) shows no menu ---
+
+  it("recognizes an arrow clicked slightly off its line", () => {
+    render(() => <DiagramView />, container);
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+
+    canvas.dispatchEvent(makePointerEvent("pointerdown", 200, 110, { button: 2 }));
+    canvas.dispatchEvent(makePointerEvent("pointerup", 200, 110, { button: 2 }));
+
+    expect(container.textContent).toContain("TRANSITION");
+    expect(container.textContent).toContain("Edit");
+  });
 
   it("right-click on empty canvas area shows no context menu", () => {
     render(() => <DiagramView />, container);

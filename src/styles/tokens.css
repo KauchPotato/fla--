@@ -1,3 +1,7 @@
+@import "./codeStyles.css";
+
+@import "./codeStyles.css";
+
 :root {
   /* Reds */
   --primary-red: #c84630;
@@ -49,62 +53,73 @@
   --text-blue: var(--primary-blue);
   --text-red: var(--primary-red);
   --diagram-control-bg: var(--surface);
+  --diagram-canvas: var(--editor-bg);
+  --diagram-grid: rgba(74, 48, 24, 0.12);
+  --diagram-ink: #333;
+  --diagram-node-fill: #fff;
+  --diagram-node-text: #333;
+  --diagram-active: var(--active-orange);
+  --diagram-selection: #00897b;
+  --diagram-selection-glow: rgba(0, 137, 123, 0.8);
+  --diagram-temp-arrow: #666;
   --light-text: var(--surface-light);
   --text-on-ink: var(--surface);
   --tab-text: #000;
   --input-bg: #fff;
   --brand-bg: rgb(223 155 34 / 70%);
   --filter-light: #f5e8c9;
-  --code-gutter-bg: #836150;
-  --code-gutter-text: #d9c8b8;
-  --code-active-gutter-bg: #2a211d;
-  --code-active-gutter-text: #d9b8a5;
-  --code-active-line: rgba(38, 32, 29, 0.4);
-  --code-selection: #7a5540;
-  --code-caret: #f4a261;
-  --code-bracket-bg: #4a3429;
-  --code-bracket-border: #a66a4c;
 }
 
-/* RGB555 channels expanded with round(channel * 255 / 31). */
+/* Clean graphite surfaces with muted red, navy, mustard, and sage accents. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --primary-red: #a52942;
-  --primary-red-hover: #c64252;
-  --danger-red: #e64252;
-  --accent-yellow: #944219;
-  --tape-head-gold: #d6a542;
-  --primary-green: #426b4a;
-  --success-green: #a5ce84;
-  --primary-blue: #632184;
-  --tape-strip-bg: #190810;
-  --ink: #100010;
-  --bg: #210819;
-  --surface: #311029;
-  --surface-light: #421931;
-  --tab-active: #a52942;
+  --primary-red: #8b3a43;
+  --primary-red-hover: #a54a52;
+  --danger-red: #c24c4c;
+  --accent-yellow: #8e6b20;
+  --tape-head-gold: #d1a84d;
+  --primary-green: #446553;
+  --success-green: #a5c597;
+  --primary-blue: #2e5474;
+  --tape-strip-bg: #12161a;
+  --ink: #0e1114;
+  --bg: #171b20;
+  --surface: #20262c;
+  --surface-light: #2b333b;
+  --editor-border: #39424c;
+  --editor-bg: #191e24;
+  --tab-active: #8b3a43;
   --shadow: #00000066;
-  --accept-green: #63a552;
-  --reject-red: #e64252;
-  --active-orange: #e67331;
-  --text: #f7e6ef;
-  --text-green: #c6e6a5;
-  --text-blue: #d6b5f7;
-  --text-red: #f7a5b5;
-  --diagram-control-bg: #735273;
+  --accept-green: #6eaa79;
+  --reject-red: #c24c4c;
+  --active-orange: #c18b38;
+  --text: #e7ebef;
+  --text-green: #b6d2b4;
+  --text-blue: #b3c9df;
+  --text-red: #e2a7aa;
+  --diagram-control-bg: #323b44;
+  --diagram-canvas: var(--editor-bg);
+  --diagram-grid: rgba(231, 235, 239, 0.12);
+  --diagram-ink: #e7ebef;
+  --diagram-node-fill: #2b333b;
+  --diagram-node-text: #e7ebef;
+  --diagram-active: var(--active-orange);
+  --diagram-selection: #70c1b5;
+  --diagram-selection-glow: rgba(112, 193, 181, 0.8);
+  --diagram-temp-arrow: #a5b0ba;
   --light-text: var(--text);
   --text-on-ink: var(--text);
   --tab-text: var(--text);
-  --input-bg: #210819;
+  --input-bg: #1a2026;
   --brand-bg: var(--accent-yellow);
-  --filter-light: #f7e6ef;
-  --code-gutter-bg: #311029;
-  --code-gutter-text: #d6b5c5;
-  --code-active-gutter-bg: #421931;
+  --filter-light: #d9e0e5;
+  --code-gutter-bg: #20262c;
+  --code-gutter-text: #a5b0ba;
+  --code-active-gutter-bg: #2b333b;
   --code-active-gutter-text: var(--text);
-  --code-active-line: rgb(66 25 49 / 40%);
-  --code-selection: #522142;
-  --code-caret: #d6a542;
-  --code-bracket-bg: #421931;
-  --code-bracket-border: #944219;
+  --code-active-line: rgb(46 84 116 / 28%);
+  --code-selection: #385268;
+  --code-caret: #d1a84d;
+  --code-bracket-bg: #2b333b;
+  --code-bracket-border: #8e6b20;
 }
