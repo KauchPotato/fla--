@@ -53,12 +53,12 @@ export function createCollabSession(
   const ystatePositions = ydoc.getMap<{ x: number; y: number }>("statePositions");
 
   // In dev, y-websocket runs on a separate port (1234).
-  // In production, connect to the Yjs server on port 1234 (host network mode).
+  // In production, connect via reverse proxy at /yjs-ws path.
   const wsUrl =
     import.meta.env.VITE_YJS_WS_URL ||
     (import.meta.env.DEV
       ? "ws://localhost:1234"
-      : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:1234`);
+      : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/yjs-ws`);
 
   console.log(`[collab] Connecting to Yjs server: ${wsUrl} (room: ${fileId})`);
 
