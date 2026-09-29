@@ -1,0 +1,7 @@
+FROM node:24-slim
+WORKDIR /app
+COPY yjs/package*.json ./
+RUN npm install --omit=dev
+COPY yjs/yjs-server.mjs .
+EXPOSE 1234
+CMD ["node", "yjs-server.mjs"]
