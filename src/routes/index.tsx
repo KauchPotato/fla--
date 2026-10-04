@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import MachineThumbnail from "~/components/MachineThumbnail";
 import ThemeToggle from "~/components/ThemeToggle";
@@ -135,6 +135,12 @@ export default function Home() {
   const userInitial = () =>
     session().data?.user?.name?.[0]?.toUpperCase() ||
     session().data?.user?.email?.[0]?.toUpperCase() || "U";
+
+  onMount(() => {
+    if (isLoggedIn()) {
+      refetch();
+    }
+  });
 
   return (
     <div class="min-h-screen" style={{ "background-color": "var(--bg-color)" }}>

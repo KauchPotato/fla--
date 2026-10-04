@@ -214,6 +214,7 @@ export default function InviteModal(props: InviteModalProps) {
           <span class="font-bold text-sm tracking-wide">INVITE COLLABORATORS</span>
           <button
             onClick={props.onClose}
+            onMouseDown={(e) => e.stopPropagation()}
             class="text-white hover:text-gray-200 text-lg leading-none"
           >
             ×

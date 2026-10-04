@@ -1,0 +1,16 @@
+{
+  "states": [
+    { "id": "0", "label": "qflip", "x": 200, "y": 200, "isStart": true, "isAccept": false, "isReject": false, "isHalt": false },
+    { "id": "1", "label": "qhalt", "x": 500, "y": 200, "isStart": false, "isAccept": false, "isReject": false, "isHalt": true }
+  ],
+  "transitions": [
+    { "id": "0", "curr_state": "0", "input": ["0"], "next_state": "0", "output": ["1"], "direction": ["R"] },
+    { "id": "1", "curr_state": "0", "input": ["1"], "next_state": "0", "output": ["0"], "direction": ["R"] },
+    { "id": "2", "curr_state": "0", "input": ["_"], "next_state": "1", "output": ["_"], "direction": ["R"] }
+  ],
+  "inputAlphabet": ["0", "1"],
+  "tapeAlphabet": ["_", "0", "1"],
+  "blank": "_",
+  "variant": "computational",
+  "tapeCount": 1
+}
