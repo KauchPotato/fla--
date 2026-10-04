@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, createEffect, untrack } from "solid-js";
+import { createSignal, onCleanup, onMount, createEffect, Show } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Configuration, TuringMachine } from "../engine/types";
 import { initialConfiguration, step, run, buildComputationTree, isAccepted, bfsFlatten, computeComplexity, type TreeNode } from "../engine/simulator";
@@ -10,6 +10,9 @@ import {
   source,
   updateFromSource,
   loadMachine,
+  setCurrentUserId,
+  setCollabSession as setMachineCollabSession,
+  applyStatePositions,
 } from "../store/machineStore";
 import { authClient } from "~/lib/auth-client";
 import { examples } from "~/lib/examples";
@@ -20,6 +23,8 @@ import TestModal from "./TestModal";
 import type { TestCase, TestResult } from "./TestModal";
 import { TapeVisualizer } from "./TapeVisualizer";
 import type { ComplexityMetrics } from "../engine/simulator";
+import { createCollabSession, type CollabSession } from "../collab/collabSession";
+import InviteModal from "./InviteModal";
 
 const PENDING_SAVE_KEY = "fla-pending-machine";
 
@@ -86,6 +91,7 @@ export default function Editor() {
   const [paused, setPaused] = createSignal(false);
   const [dynamicMode, setDynamicMode] = createSignal(false);
   const [diagramHeight, setDiagramHeight] = createSignal(300);
+  const [diagramResetKey, setDiagramResetKey] = createSignal(0);
   let diagramStartY = 0;
   let diagramStartHeight = 300;
 
@@ -135,6 +141,16 @@ export default function Editor() {
   const [saved, setSaved] = createSignal(false);
   const [dirty, setDirty] = createSignal(false);
 
+  // Collab state
+  const [collabSession, setCollabSession] = createSignal<CollabSession | null>(null);
+  const [collabReady, setCollabReady] = createSignal(false);
+  const [fileLoaded, setFileLoaded] = createSignal(false);
+  const [isOwner, setIsOwner] = createSignal(false);
+  const [inviteModalOpen, setInviteModalOpen] = createSignal(false);
+  let unsubscribePositions: (() => void) | null = null;
+  let collabDecided = false;
+  let componentAlive = true;
+
   // Playback state
   let playHandle: number | undefined;
   let playConfigs: Configuration[] = [];
@@ -144,22 +160,6 @@ export default function Editor() {
   // NTM tree state
   let ntmTree: TreeNode | null = null;
   let ntmStepIndex = 0;
-
-  // Auto-load palindrome example when switching to multi-tape variant
-  createEffect(() => {
-    const v = machine.variant;
-    untrack(() => {
-      if (v === "multi-tape" || v === "multi-tape-multi-step") {
-        if (examples["multitape-copy"]) {
-          deserializeMachine(examples["multitape-copy"]);
-        }
-      } else if (v === "computational") {
-        if (examples["computational-increment"]) {
-          deserializeMachine(examples["computational-increment"]);
-        }
-      }
-    });
-  });
 
   // Invalidate NTM tree cache when input or variant changes
   createEffect(() => {
@@ -203,7 +203,10 @@ export default function Editor() {
   }
 
   onMount(async () => {
-    if (restorePendingSave()) return;
+    if (restorePendingSave()) {
+      setFileLoaded(true);
+      return;
+    }
 
     if (params.name) {
       const data = examples[params.name];
@@ -211,6 +214,7 @@ export default function Editor() {
         deserializeMachine(data);
         setFilename(params.name);
       }
+      setFileLoaded(true);
       return;
     }
 
@@ -228,6 +232,7 @@ export default function Editor() {
             setFilename(decodeURIComponent(name).replace(/\.json$/, ""));
 
           const owned = res.headers.get("X-Owned") !== "false";
+          setIsOwner(owned);
           if (!owned) setFileId(undefined);
 
           try {
@@ -235,19 +240,71 @@ export default function Editor() {
             if (data.states && data.transitions) {
               deserializeMachine(data);
               if (owned) setSaved(true);
-              return;
             }
           } catch {
-            // Treat as raw code
+            updateFromSource(text);
+            if (owned) setSaved(true);
           }
-
-          updateFromSource(text);
-          if (owned) setSaved(true);
         }
       } catch (err) {
         console.error("Failed to load file:", err);
       }
     }
+    setFileLoaded(true);
+  });
+
+  // Collab setup must wait for BOTH the file content and the auth session to
+  // resolve — reading session() in onMount races the auth fetch and silently
+  // skips collab whenever the file fetch wins
+  createEffect(() => {
+    if (!fileLoaded()) return;
+    if (collabDecided) return;
+
+    const user = session().data?.user;
+    const sessionPending = session().isPending ?? (session() as any).loading;
+    if (!user && sessionPending) return;
+
+    collabDecided = true;
+
+    if (!user) {
+      setCollabReady(true);
+      return;
+    }
+
+    const fileIdVal = params.fileId;
+    if (!fileIdVal) {
+      setCollabReady(true);
+      return;
+    }
+
+    fetch(`/api/files/${fileIdVal}/contributors/check`, {
+      credentials: "include",
+    })
+      .then((r) => (r.ok ? r.json() : { canCollab: false }))
+      .then(({ canCollab }) => {
+        if (!componentAlive) return;
+        if (canCollab) {
+          setCurrentUserId(user.id);
+          const collab = createCollabSession({
+            fileId: fileIdVal,
+            userName: user.name || user.email || "Anonymous",
+            userId: user.id,
+            initialContent: source(),
+          });
+          setCollabSession(collab);
+          setMachineCollabSession(collab);
+
+          // Listen for remote state position changes
+          unsubscribePositions = collab.onStatePositionsChange(() => {
+            const positions = collab.getStatePositions();
+            applyStatePositions(positions);
+          });
+        }
+        setCollabReady(true);
+      })
+      .catch(() => {
+        if (componentAlive) setCollabReady(true);
+      });
   });
 
   createEffect(() => {
@@ -259,7 +316,11 @@ export default function Editor() {
   });
 
   onCleanup(() => {
+    componentAlive = false;
     stopPlaying();
+    unsubscribePositions?.();
+    collabSession()?.destroy();
+    setCurrentUserId(null);
   });
 
   function stopPlaying() {
@@ -299,6 +360,7 @@ export default function Editor() {
 
   function handleReset() {
     stopPlaying();
+    setDiagramResetKey((key) => key + 1);
     setActiveStateId(undefined);
     setActiveTransitionId(undefined);
     setConfig(undefined);
@@ -509,21 +571,13 @@ export default function Editor() {
           return;
         }
         const interval = 1000 / speed();
-        if (stepPhase === "arrow") {
-          const cur = origPlayConfigs[playIndex];
-          setActiveStateId(undefined);
-          setActiveTransitionId(
-            transitionBetween(origPlayConfigs[playIndex - 1], cur),
-          );
-          setConfig(cur);
-          stepPhase = "state";
-        } else {
-          const cur = origPlayConfigs[playIndex];
-          setActiveTransitionId(undefined);
-          setActiveStateId(cur.stateId);
-          stepPhase = "arrow";
-          playIndex++;
-        }
+        const cur = origPlayConfigs[playIndex];
+        setConfig(cur);
+        setActiveStateId(cur.stateId);
+        setActiveTransitionId(
+          transitionBetween(origPlayConfigs[playIndex - 1], cur),
+        );
+        playIndex++;
         playHandle = window.setTimeout(runAnim, interval);
       };
       runAnim();
@@ -560,7 +614,6 @@ export default function Editor() {
   function handleStep() {
     stopPlaying();
     const engineMachine = toEngineMachine();
-
     if (isNondeterministicVariant(machine.variant)) {
       if (!ntmTree) {
         ntmTree = buildComputationTree(engineMachine, input(), 20, 200);
@@ -585,25 +638,27 @@ export default function Editor() {
       return;
     }
 
-    const current = config() ?? initialConfiguration(engineMachine, input());
-
-    if (stepPhase === "arrow") {
-      const next = step(engineMachine, current);
-      if (next) {
-        const transId = transitionBetween(current, next);
-        setActiveStateId(undefined);
-        setActiveTransitionId(transId);
-        setConfig(next);
-        stepPhase = "state";
-      } else {
-        setActiveTransitionId(undefined);
-        setConfig({ ...current, halted: true });
-      }
-    } else {
+    const configured = config();
+    if (!configured) {
+      const initial = initialConfiguration(engineMachine, input());
+      setConfig(initial);
+      setActiveStateId(initial.stateId);
       setActiveTransitionId(undefined);
-      setActiveStateId(current.stateId);
       stepPhase = "arrow";
+      return;
     }
+
+    const next = step(engineMachine, configured);
+    if (next) {
+      setConfig(next);
+      setActiveStateId(next.stateId);
+      setActiveTransitionId(transitionBetween(configured, next));
+    } else {
+      setConfig({ ...configured, halted: true });
+      setActiveStateId(configured.stateId);
+      setActiveTransitionId(undefined);
+    }
+    stepPhase = "arrow";
   }
 
   function tick() {
@@ -614,19 +669,11 @@ export default function Editor() {
     }
     const interval = 1000 / speed();
 
-    if (stepPhase === "arrow") {
-      const cur = playConfigs[playIndex];
-      setActiveStateId(undefined);
-      setActiveTransitionId(transitionBetween(playConfigs[playIndex - 1], cur));
-      setConfig(cur);
-      stepPhase = "state";
-    } else {
-      const cur = playConfigs[playIndex];
-      setActiveTransitionId(undefined);
-      setActiveStateId(cur.stateId);
-      stepPhase = "arrow";
-      playIndex++;
-    }
+    const cur = playConfigs[playIndex];
+    setConfig(cur);
+    setActiveStateId(cur.stateId);
+    setActiveTransitionId(transitionBetween(playConfigs[playIndex - 1], cur));
+    playIndex++;
     playHandle = window.setTimeout(tick, interval);
   }
 
@@ -831,6 +878,8 @@ export default function Editor() {
         fileId={fileId()}
         onRename={handleRename}
         onBack={handleBack}
+        onInvite={() => setInviteModalOpen(true)}
+        isOwner={isOwner()}
       />
       <div class="flex flex-1 overflow-hidden">
         <div class="overflow-hidden flex-1 p-2 flex flex-col gap-0">
@@ -839,7 +888,9 @@ export default function Editor() {
               currentStateId={activeStateId()}
               activeTransitionId={activeTransitionId()}
               dynamicMode={dynamicMode()}
+              resetKey={diagramResetKey()}
               testResults={computeTestLeds()}
+              collabSession={collabSession()}
             />
           </div>
           <TapeVisualizer
@@ -882,6 +933,8 @@ export default function Editor() {
             testResults={markerResults()}
             hasResults={testResults() !== undefined}
             singleInput={input()}
+            collabSession={collabReady() ? collabSession() : null}
+            ready={collabReady()}
             onSelectConfig={(cfg) => setConfig(cfg)}
             highlightedConfig={config()}
           />
@@ -915,6 +968,14 @@ export default function Editor() {
           onDynamicToggle={() => setDynamicMode((v: boolean) => !v)}
         />
       )}
+
+      {/* Invite collaborators modal */}
+      <InviteModal
+        open={inviteModalOpen()}
+        fileId={fileId() || ""}
+        isOwner={isOwner()}
+        onClose={() => setInviteModalOpen(false)}
+      />
     </div>
   );
 }

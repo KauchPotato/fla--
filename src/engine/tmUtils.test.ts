@@ -154,6 +154,12 @@ describe("normalizeTransition", () => {
     expect(result.direction).toEqual(["R", "S", "S"]);
   });
 
+  it("preserves diagram port indices when normalizing tape arrays", () => {
+    const result = normalizeTransition({ ...base, fromPort: 1, toPort: 6 }, 2);
+    expect(result.fromPort).toBe(1);
+    expect(result.toPort).toBe(6);
+  });
+
   it("truncates arrays longer than tapeCount", () => {
     const long: Partial<Transition> = {
       ...base,

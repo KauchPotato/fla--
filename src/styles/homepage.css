@@ -7,6 +7,16 @@
 }
 
 /* Main Window */
+.home-content .retro-window {
+  width: 100%;
+}
+
+.home-content .retro-window > h1 {
+  font-size: 1.25rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 .retro-window {
   background-color: var(--surface);
   border-left: 12px solid var(--ink);
@@ -21,15 +31,25 @@
 /* Welcome section */
 .retro-welcome-panel {
   background-color: var(--surface-light);
+  min-width: 0;
 }
 
 .retro-welcome-title {
   font-size: 12px;
+  line-height: 1.8;
+  max-width: 100%;
+  margin-inline: auto;
+  padding-inline: 12px;
+  overflow-wrap: anywhere;
 }
 
 .retro-welcome-text {
   opacity: 0.8;
   font-size: 14px;
+  font-family: "Lucida Console", Monaco, monospace;
+  line-height: 1.7;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Document cards (NEW DOCUMENT, templates) */
@@ -52,10 +72,20 @@
 }
 
 .retro-doc-card-label {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 8px;
   color: white;
-  font-size: 8px;
+  font-size: 10px;
+  font-family: "Lucida Console", Monaco, monospace;
   text-shadow: 1px 1px 0 var(--black);
   text-align: center;
+  line-height: 1.5;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* Section heading (e.g. "Recent documents") */
@@ -73,6 +103,8 @@
   border-color: var(--ink);
   background-color: var(--surface);
   box-shadow: 4px 4px 0 var(--ink);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .retro-file-card-preview {
@@ -81,13 +113,32 @@
 }
 
 .retro-file-card-name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   color: white;
   font-weight: bold;
   font-size: 12px;
+  font-family: "Lucida Console", Monaco, monospace;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .retro-file-card-meta {
   color: white;
   opacity: 0.6;
   font-size: 10px;
+  font-family: "Lucida Console", Monaco, monospace;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.retro-search-empty {
+  color: var(--text);
+  font-family: "Lucida Console", Monaco, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }

@@ -1,9 +1,11 @@
 import "./tmParser.css";
-import turingParser from "../engine/parser";
+import { lexerHighlighting } from "../engine/compiler/lexerHighlighting";
+import { createTmAutocompletion } from "../engine/compiler/tmCompletion";
+import { machine } from "../store/machineStore";
 
-import { createEffect, createSignal, onMount, onCleanup } from "solid-js";
+import { createEffect, onMount, onCleanup } from "solid-js";
 import { indentWithTab } from "@codemirror/commands";
-import { EditorState } from "@codemirror/state";
+import { EditorState, StateField, StateEffect } from "@codemirror/state";
 import {
   EditorView,
   keymap,
@@ -15,6 +17,10 @@ import {
   crosshairCursor,
   lineNumbers,
   highlightActiveLineGutter,
+  placeholder,
+  Decoration,
+  tooltips,
+  type DecorationSet,
 } from "@codemirror/view";
 import {
   defaultHighlightStyle,
@@ -27,23 +33,67 @@ import {
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import {
-  autocompletion,
   completionKeymap,
   closeBrackets,
   closeBracketsKeymap,
+  acceptCompletion,
 } from "@codemirror/autocomplete";
 import { lintKeymap } from "@codemirror/lint";
+import type { CollabSession } from "../collab/collabSession";
+
+interface Diagnostic {
+  phase: string;
+  line: number;
+  message: string;
+  from: number;
+  to: number;
+}
 
 type ParserProps = {
   value: string;
   onChange: (value: string) => void;
+  collabSession?: CollabSession | null;
+  onReady?: (api: { goToLine: (line: number) => void }) => void;
+  diagnostics?: Diagnostic[];
 };
 
 export const Parser = (props: ParserProps) => {
   let editorElement!: HTMLElement;
   let editorView: EditorView;
+  let syncingFromProps = false;
 
-  const [error, setError] = createSignal("");
+  const setDiagnosticsEffect = StateEffect.define<Diagnostic[]>();
+
+  const diagnosticsField = StateField.define<DecorationSet>({
+    create() {
+      return Decoration.none;
+    },
+    update(decorations, tr) {
+      for (const effect of tr.effects) {
+        if (effect.is(setDiagnosticsEffect)) {
+          const diags = effect.value;
+          const doc = tr.state.doc;
+          const marks: Array<{ from: number; to: number }> = [];
+
+          for (const diag of diags) {
+            if (diag.from >= 0 && diag.to > diag.from && diag.to <= doc.length) {
+              marks.push({ from: diag.from, to: diag.to });
+            }
+          }
+
+          marks.sort((a, b) => a.from - b.from || a.to - b.to);
+          const decorations = marks.map(m => errorMark.range(m.from, m.to));
+          return Decoration.set(decorations);
+        }
+      }
+      return decorations.map(tr.changes);
+    },
+    provide(field) {
+      return EditorView.decorations.from(field);
+    },
+  });
+
+  const errorMark = Decoration.mark({ class: "cm-error-squiggle" });
 
   onMount(() => {
     const editorTheme = EditorView.theme({
@@ -53,12 +103,12 @@ export const Parser = (props: ParserProps) => {
         border: "none",
         overflow: "hidden",
         backgroundColor: "var(--bg)",
-        color: "white",
+        color: "var(--code-word)",
       },
 
       ".cm-scroller": {
         overflow: "auto",
-        fontFamily: "JetBrains Mono, Consolas, monospace",
+        fontFamily: '"Lucida Console", Monaco, monospace',
       },
 
       ".cm-content": {
@@ -94,53 +144,105 @@ export const Parser = (props: ParserProps) => {
         backgroundColor: "var(--code-bracket-bg)",
         outline: "1px solid var(--code-bracket-border)",
       },
+
+      ".cm-tooltip": {
+        zIndex: "2000",
+      },
     });
+
+    const hasCollab = !!props.collabSession;
+
+    const baseExtensions = [
+      editorTheme,
+      lexerHighlighting,
+      placeholder(
+        "setVariant(single-tape); setAlpha(0,1);\nmakeStates(q0,q1); makeInit(q0); makeAccept(q1);\nmakeTransitions(q0, 0 -> q1, 1, R);",
+      ),
+      lineNumbers(),
+      foldGutter(),
+      highlightSpecialChars(),
+      drawSelection(),
+      dropCursor(),
+      EditorState.allowMultipleSelections.of(true),
+      indentOnInput(),
+      syntaxHighlighting(defaultHighlightStyle),
+      bracketMatching(),
+      closeBrackets(),
+      createTmAutocompletion(() => ({
+        states: machine.states.map((s) => s.label),
+        alphabet: machine.inputAlphabet,
+        blank: machine.blank,
+        variant: machine.variant,
+        tapeCount: machine.tapeCount,
+      })),
+      diagnosticsField,
+      rectangularSelection(),
+      crosshairCursor(),
+      highlightActiveLine(),
+      highlightActiveLineGutter(),
+      highlightSelectionMatches(),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged && (!syncingFromProps || hasCollab)) {
+          const value = update.state.doc.toString();
+          props.onChange(value);
+        }
+      }),
+    ];
+
+    const historyExtension = hasCollab
+      ? props.collabSession!.collabExtension
+      : [history(), keymap.of(historyKeymap)];
+
+    const baseKeymap = hasCollab
+      ? [
+          { key: "Tab", run: acceptCompletion },
+          ...completionKeymap,
+          indentWithTab,
+          ...closeBracketsKeymap,
+          ...defaultKeymap,
+          ...searchKeymap,
+          ...foldKeymap,
+          ...lintKeymap,
+        ]
+      : [
+          { key: "Tab", run: acceptCompletion },
+          ...completionKeymap,
+          indentWithTab,
+          ...closeBracketsKeymap,
+          ...defaultKeymap,
+          ...searchKeymap,
+          ...historyKeymap,
+          ...foldKeymap,
+          ...lintKeymap,
+        ];
 
     editorView = new EditorView({
       state: EditorState.create({
-        doc: props.value,
+        // With collab, ytext is the source of truth: CM starts empty and is
+        // populated from ytext after sync (seeding a non-empty CM duplicates lines)
+        doc: hasCollab ? "" : props.value,
         extensions: [
-          editorTheme,
-
-          lineNumbers(),
-          foldGutter(),
-          highlightSpecialChars(),
-          history(),
-          drawSelection(),
-          dropCursor(),
-          EditorState.allowMultipleSelections.of(true),
-          indentOnInput(),
-          syntaxHighlighting(defaultHighlightStyle),
-          bracketMatching(),
-          closeBrackets(),
-          autocompletion(),
-          rectangularSelection(),
-          crosshairCursor(),
-          highlightActiveLine(),
-          highlightActiveLineGutter(),
-          highlightSelectionMatches(),
-
-          keymap.of([
-            indentWithTab,
-            ...closeBracketsKeymap,
-            ...defaultKeymap,
-            ...searchKeymap,
-            ...historyKeymap,
-            ...foldKeymap,
-            ...completionKeymap,
-            ...lintKeymap,
-          ]),
-
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
-              const value = update.state.doc.toString();
-              props.onChange(value);
-            }
+          ...baseExtensions,
+          historyExtension,
+          keymap.of(baseKeymap),
+          tooltips({
+            parent: document.body,
           }),
         ],
       }),
 
       parent: editorElement,
+    });
+
+    props.onReady?.({
+      goToLine: (line: number) => {
+        const lineInfo = editorView.state.doc.line(line);
+        editorView.dispatch({
+          selection: { anchor: lineInfo.from, focus: true },
+          effects: EditorView.scrollIntoView(lineInfo.from, { y: "center" }),
+        });
+        editorView.focus();
+      },
     });
   });
 
@@ -149,48 +251,61 @@ export const Parser = (props: ParserProps) => {
    *
    * For example, if the diagram changes the source in the store,
    * the editor should reflect that change.
+   *
+   * When collab is active, push changes through Yjs so peers receive them.
    */
   createEffect(() => {
     const value = props.value;
 
     if (!editorView) return;
 
-    const currentValue = editorView.state.doc.toString();
+    if (props.collabSession) {
+      // Don't apply external changes until sync completes
+      if (!props.collabSession.isSynced()) return;
 
-    if (value !== currentValue) {
-      editorView.dispatch({
-        changes: {
-          from: 0,
-          to: currentValue.length,
-          insert: value,
-        },
-      });
+      const ytextContent = props.collabSession.ytext.toString();
+      if (value !== ytextContent) {
+        props.collabSession.applyExternalChange(value);
+      }
+    } else {
+      const currentValue = editorView.state.doc.toString();
+      if (value !== currentValue) {
+        syncingFromProps = true;
+        try {
+        editorView.dispatch({
+          changes: {
+            from: 0,
+            to: currentValue.length,
+            insert: value,
+          },
+        });
+        } finally {
+          syncingFromProps = false;
+        }
+      }
     }
+  });
+
+  createEffect(() => {
+    const diags = props.diagnostics ?? [];
+
+    if (!editorView) return;
+
+    editorView.dispatch({
+      effects: setDiagnosticsEffect.of(diags),
+    });
   });
 
   onCleanup(() => {
     editorView?.destroy();
   });
 
-  const parse = () => {
-    setError("");
-
-    const source = editorView.state.doc.toString();
-    const result = turingParser(source);
-
-    console.log(result);
-  };
-
   return (
     <main
       class="parser h-full flex flex-col"
-      style={{ "background-color": "var(--bg)" }}
+      style={{ "background-color": "var(--bg)", "min-height": "0" }}
     >
       <section ref={editorElement} class="codeEditor flex-1 min-h-0" />
-
-      <button style={{ "font-family": "var(--font-retro)" }} onClick={parse}>Parse</button>
-
-      {error() && <p>{error()}</p>}
     </main>
   );
 };

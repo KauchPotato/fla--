@@ -1,4 +1,4 @@
-import { createMemo, createSignal, Show, For, type Accessor } from "solid-js";
+import { createMemo, createSignal, onMount, Show, For, type Accessor } from "solid-js";
 import { buildComputationTree, isAccepted, type TreeNode } from "../engine/simulator";
 import { machine } from "../store/machineStore";
 import { isNondeterministicVariant } from "../engine/tmUtils";
@@ -234,7 +234,7 @@ export function ComputationTreePanel(props: ComputationTreePanelProps) {
           </Show>
 
           {/* Tree visualization */}
-          <div class="flex-1 min-h-0 overflow-auto p-3">
+          <div class="flex-1 min-h-0 overflow-hidden p-3">
             <Show when={tree()}>
               <TreeVisualization
                 tree={tree()!}
@@ -328,6 +328,99 @@ function calculateLayout(tree: TreeNode): { positions: NodePosition[]; width: nu
 
 function TreeVisualization(props: TreeVisualizationProps) {
   const layout = createMemo(() => calculateLayout(props.tree));
+  const [zoom, setZoom] = createSignal(1);
+  const [pan, setPan] = createSignal({ x: 0, y: 0 });
+  const [dragging, setDragging] = createSignal(false);
+  let viewport: HTMLDivElement | undefined;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let panStartX = 0;
+  let panStartY = 0;
+  let dragMoved = false;
+
+  function handlePointerDown(event: PointerEvent) {
+    if (event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest("button")) return;
+    event.preventDefault();
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    panStartX = pan().x;
+    panStartY = pan().y;
+    dragMoved = false;
+    setDragging(true);
+    (event.currentTarget as HTMLDivElement).setPointerCapture?.(event.pointerId);
+  }
+
+  function handlePointerMove(event: PointerEvent) {
+    if (!dragging()) return;
+    const deltaX = event.clientX - dragStartX;
+    const deltaY = event.clientY - dragStartY;
+    if (Math.hypot(deltaX, deltaY) > 4) dragMoved = true;
+    if (dragMoved) {
+      setPan({ x: panStartX + deltaX, y: panStartY + deltaY });
+    }
+  }
+
+  function handlePointerUp(event: PointerEvent) {
+    if (!dragging()) return;
+    setDragging(false);
+    (event.currentTarget as HTMLDivElement).releasePointerCapture?.(event.pointerId);
+  }
+
+  function handleWheel(event: WheelEvent) {
+    event.preventDefault();
+    const factor = event.deltaY < 0 ? 1.12 : 0.89;
+    changeZoom(factor);
+  }
+
+  function zoomAroundCenter(nextZoom: number) {
+    const bounds = viewport?.getBoundingClientRect();
+    const currentZoom = zoom();
+    if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+      setZoom(nextZoom);
+      return;
+    }
+
+    const centerX = bounds.width / 2;
+    const centerY = bounds.height / 2;
+    const currentPan = pan();
+    const worldCenterX = (centerX - currentPan.x) / currentZoom;
+    const worldCenterY = (centerY - currentPan.y) / currentZoom;
+    setPan({
+      x: centerX - worldCenterX * nextZoom,
+      y: centerY - worldCenterY * nextZoom,
+    });
+    setZoom(nextZoom);
+  }
+
+  function changeZoom(factor: number) {
+    zoomAroundCenter(Math.min(4, Math.max(0.05, zoom() * factor)));
+  }
+
+  function fitToView() {
+    if (!viewport) return;
+    const bounds = viewport.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+
+    const padding = 24;
+    const fittedZoom = Math.min(
+      4,
+      (bounds.width - padding * 2) / layout().width,
+      (bounds.height - padding * 2) / layout().height,
+    );
+    const nextZoom = Math.max(0.05, fittedZoom);
+    setZoom(nextZoom);
+    setPan({
+      x: (bounds.width - layout().width * nextZoom) / 2,
+      y: (bounds.height - layout().height * nextZoom) / 2,
+    });
+  }
+
+  onMount(fitToView);
 
   const isSelected = (node: TreeNode) => props.selectedNode() === node;
 
@@ -359,91 +452,192 @@ function TreeVisualization(props: TreeVisualizationProps) {
   };
 
   return (
-    <svg
-      width={layout().width}
-      height={layout().height}
-      style={{ display: "block", margin: "0 auto" }}
+    <div
+      class="flex h-full w-full min-h-0 flex-col"
+      style={{ "background-color": "var(--bg)" }}
     >
-      <defs>
-        <marker
-          id="arrowhead"
-          markerWidth="10"
-          markerHeight="10"
-          refX="9"
-          refY="3"
-          orient="auto"
-          markerUnits="strokeWidth"
+      <div
+        class="flex shrink-0 items-center justify-center gap-1 py-1"
+        style={{
+          "background-color": "var(--surface)",
+          "border-bottom": "1px solid var(--ink)",
+        }}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-label="Zoom in on computation tree"
+          title="Zoom in"
+          onClick={() => changeZoom(1.2)}
+          style={zoomButtonStyle}
         >
-          <polygon points="0 0, 10 3, 0 6" fill="var(--ink)" />
-        </marker>
-      </defs>
+          +
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom out on computation tree"
+          title="Zoom out"
+          onClick={() => changeZoom(1 / 1.2)}
+          style={zoomButtonStyle}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          aria-label="Fit computation tree to view"
+          title="Fit to view"
+          onClick={fitToView}
+          style={zoomButtonStyle}
+        >
+          ⛶
+        </button>
+        <button
+          type="button"
+          aria-label="Reset computation tree view"
+          title="Reset view"
+          onClick={() => {
+            setZoom(1);
+            setPan({ x: 0, y: 0 });
+          }}
+          style={zoomButtonStyle}
+        >
+          ↺
+        </button>
+        <span
+          aria-live="polite"
+          style={{
+            "min-width": "34px",
+            "text-align": "center",
+            color: "var(--text)",
+            "font-family": "var(--font-retro)",
+            "font-size": "8px",
+          }}
+        >
+          {Math.round(zoom() * 100)}%
+        </span>
+      </div>
 
-      {/* Draw arrows */}
-      <For each={layout().positions}>
-        {(pos) => (
-          <For each={pos.node.children}>
-            {(child) => {
-              const childPos = layout().positions.find((p) => p.node === child)!;
-              return (
-                <line
-                  x1={pos.x}
-                  y1={pos.y + 28}
-                  x2={childPos.x}
-                  y2={childPos.y - 28}
-                  stroke="var(--ink)"
-                  stroke-width="2"
-                  marker-end="url(#arrowhead)"
-                />
-              );
-            }}
-          </For>
-        )}
-      </For>
-
-      {/* Draw nodes */}
-      <For each={layout().positions}>
-        {(pos) => (
-          <g
-            style={{ cursor: "pointer" }}
-            onClick={() => props.onSelect(pos.node)}
-          >
-            <circle
-              cx={pos.x}
-              cy={pos.y}
-              r={28}
-              fill={getNodeBg(pos.node)}
-              stroke={getNodeBorder(pos.node)}
-              stroke-width={isSelected(pos.node) || isHighlighted(pos.node) ? 3 : 2}
-            />
-            <text
-              x={pos.x}
-              y={pos.y}
-              text-anchor="middle"
-              dominant-baseline="central"
-              fill={getNodeColor(pos.node)}
-              font-family="var(--font-retro)"
-              font-size="12"
-              font-weight={isSelected(pos.node) || isHighlighted(pos.node) ? "bold" : "normal"}
+      <div
+      ref={viewport}
+      role="region"
+      aria-label="Computation tree viewport"
+        class="relative w-full flex-1 min-h-0 overflow-hidden"
+      style={{
+        "touch-action": "none",
+        cursor: dragging() ? "grabbing" : "grab",
+        "background-color": "var(--bg)",
+      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onWheel={handleWheel}
+    >
+      <div
+        class="computation-tree-content absolute left-0 top-0"
+        style={{
+          width: `${layout().width}px`,
+          height: `${layout().height}px`,
+          transform: `translate(${pan().x}px, ${pan().y}px) scale(${zoom()})`,
+          "transform-origin": "top left",
+        }}
+      >
+        <svg width={layout().width} height={layout().height} style={{ display: "block" }}>
+          <defs>
+            <marker
+              id="arrowhead"
+              markerWidth="10"
+              markerHeight="10"
+              refX="9"
+              refY="3"
+              orient="auto"
+              markerUnits="strokeWidth"
             >
-              {nodeLabel(pos.node)}
-            </text>
-            <Show when={pos.node.config.halted}>
-              <text
-                x={pos.x}
-                y={pos.y + 12}
-                text-anchor="middle"
-                fill={pos.node.config.accepted ? "var(--text-green)" : "var(--text-red)"}
-                font-family="var(--font-retro)"
-                font-size="9"
-                font-weight="bold"
-                opacity="0.9"
+              <polygon points="0 0, 10 3, 0 6" fill="var(--ink)" />
+            </marker>
+          </defs>
+
+          <For each={layout().positions}>
+            {(pos) => (
+              <For each={pos.node.children}>
+                {(child) => {
+                  const childPos = layout().positions.find((p) => p.node === child)!;
+                  return (
+                    <line
+                      x1={pos.x}
+                      y1={pos.y + 28}
+                      x2={childPos.x}
+                      y2={childPos.y - 28}
+                      stroke="var(--ink)"
+                      stroke-width="2"
+                      marker-end="url(#arrowhead)"
+                    />
+                  );
+                }}
+              </For>
+            )}
+          </For>
+
+          <For each={layout().positions}>
+            {(pos) => (
+              <g
+                style={{ cursor: "pointer" }}
+                onClick={() => {
+                  if (!dragMoved) props.onSelect(pos.node);
+                }}
               >
-                {pos.node.config.accepted ? "ACC" : "REJ"}
-              </text>
-            </Show>
-          </g>
-        )}
-      </For>
-    </svg>
+                <circle
+                  cx={pos.x}
+                  cy={pos.y}
+                  r={28}
+                  fill={getNodeBg(pos.node)}
+                  stroke={getNodeBorder(pos.node)}
+                  stroke-width={isSelected(pos.node) || isHighlighted(pos.node) ? 3 : 2}
+                />
+                <text
+                  x={pos.x}
+                  y={pos.y}
+                  text-anchor="middle"
+                  dominant-baseline="central"
+                  fill={getNodeColor(pos.node)}
+                  font-family="var(--font-retro)"
+                  font-size="12"
+                  font-weight={isSelected(pos.node) || isHighlighted(pos.node) ? "bold" : "normal"}
+                >
+                  {nodeLabel(pos.node)}
+                </text>
+                <Show when={pos.node.config.halted}>
+                  <text
+                    x={pos.x}
+                    y={pos.y + 12}
+                    text-anchor="middle"
+                    fill={pos.node.config.accepted ? "var(--text-green)" : "var(--text-red)"}
+                    font-family="var(--font-retro)"
+                    font-size="9"
+                    font-weight="bold"
+                    opacity="0.9"
+                  >
+                    {pos.node.config.accepted ? "ACC" : "REJ"}
+                  </text>
+                </Show>
+              </g>
+            )}
+          </For>
+        </svg>
+      </div>
+      </div>
+    </div>
   );
 }
+
+const zoomButtonStyle = {
+  width: "28px",
+  height: "28px",
+  padding: 0,
+  border: "2px solid var(--ink)",
+  "background-color": "var(--surface-light)",
+  color: "var(--text)",
+  "font-family": "var(--font-retro)",
+  "font-size": "14px",
+  cursor: "pointer",
+};

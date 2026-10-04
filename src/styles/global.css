@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+@import url('https://fonts.cdnfonts.com/css/lucida-console');
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css";
@@ -7,3 +9,35 @@
 @import "./tape.css";
 @import "./buttons.css";
 @import "./utilities.css";
+
+.cm-tooltip,
+.cm-tooltip-autocomplete {
+  z-index: 9999 !important;
+  background-color: var(--surface) !important;
+  border: 3px solid var(--ink) !important;
+  box-shadow: 4px 4px 0 var(--shadow) !important;
+  font-family: var(--font-retro) !important;
+  font-size: 11px !important;
+  border-radius: 0 !important;
+}
+
+.cm-tooltip-autocomplete > ul > li {
+  padding: 6px 8px !important;
+  color: var(--text) !important;
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background-color: var(--tab-active) !important;
+  color: var(--text-on-ink) !important;
+}
+
+.cm-tooltip-autocomplete > .cm-completionInfo {
+  font-family: "Lucida Console", Monaco, monospace !important;
+  font-size: 10px !important;
+  max-width: 250px !important;
+  padding: 8px !important;
+  background-color: var(--surface-light) !important;
+  border-left: 3px solid var(--ink) !important;
+  color: var(--text) !important;
+  line-height: 1.4 !important;
+}

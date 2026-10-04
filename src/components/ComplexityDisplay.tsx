@@ -14,7 +14,7 @@ export function ComplexityDisplay(props: Props) {
             display: "flex",
             gap: "8px",
             "align-items": "center",
-            "background-color": "var(--frame-bg)",
+            "background-color": "var(--surface-light)",
             border: "2px solid var(--ink)",
             padding: "4px 8px",
             "font-family": "var(--font-retro)",
