@@ -804,7 +804,11 @@ export default function Editor() {
   }
 
   async function handleRename(newName: string) {
-    if (!fileId() || !newName.trim()) return;
+    if (!newName.trim()) return;
+    if (!fileId()) {
+      setFilename(newName.trim());
+      return;
+    }
     try {
       const res = await fetch(`/api/files/${fileId()}`, {
         method: "PATCH",
