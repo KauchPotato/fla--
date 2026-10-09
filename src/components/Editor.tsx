@@ -787,6 +787,7 @@ export default function Editor() {
           setFileId(newFileId);
           window.history.replaceState({}, "", `/documents/${newFileId}`);
         }
+        setIsOwner(true);
         setSaved(true);
         setDirty(false);
       } else {

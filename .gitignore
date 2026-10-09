@@ -32,3 +32,4 @@ coverage
 
 # Local-only tools and scratch
 /qoder
+.file-storage/
