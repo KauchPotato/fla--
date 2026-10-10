@@ -246,22 +246,73 @@ export function tmCompletionSource(
   };
 }
 
-function getKeywordInfo(keyword: string, isMultiTape: boolean): string {
-  const info: Record<string, string> = {
-    setvariant: "Set a supported machine variant",
-    settapecount: "Set the number of tapes (for multi-tape variant)",
-    setalpha: "Declare the input alphabet symbols",
-    setblank: "Declare the blank symbol",
-    makestates: "Declare state names; use marker calls to select initial and terminal states",
-    makeinit: "Mark a state as the initial state",
-    makeaccept: "Mark a state as the accept state",
-    makereject: "Mark a state as the reject state",
-    makehalt: "Mark a state as the halt state",
+function getKeywordInfo(keyword: string, isMultiTape: boolean): () => Node {
+  const entries: Record<string, { desc: string; example: string }> = {
+    setvariant: {
+      desc: "Set a supported machine variant",
+      example: "setvariant(single-tape);",
+    },
+    settapecount: {
+      desc: "Set the number of tapes (for multi-tape variant)",
+      example: "settapecount(3);",
+    },
+    setalpha: {
+      desc: "Declare the input alphabet symbols",
+      example: "setalpha(a, b);",
+    },
+    setblank: {
+      desc: "Declare the blank symbol",
+      example: "setblank(_);",
+    },
+    makestates: {
+      desc: "Declare state names",
+      example: "makeStates(q0, q1, q2);",
+    },
+    makeinit: {
+      desc: "Mark a state as the initial state",
+      example: "makeInit(q0);",
+    },
+    makeaccept: {
+      desc: "Mark a state as the accept state",
+      example: "makeAccept(q1);",
+    },
+    makereject: {
+      desc: "Mark a state as the reject state",
+      example: "makeReject(q2);",
+    },
+    makehalt: {
+      desc: "Mark a state as the halt state",
+      example: "makeHalt(qh);",
+    },
     maketransitions: isMultiTape
-      ? "Define a transition with brace tuples: from, {reads} -> to, {writes}, {moves}"
-      : "Define transitions (from, read -> to, write, move)",
+      ? {
+          desc: "Define a transition with brace tuples",
+          example: "maketransitions(q0, {a, _} -> q1, {b, _}, {R, L});",
+        }
+      : {
+          desc: "Define a transition",
+          example: "maketransitions(q0, a -> q1, b, R);",
+        },
   };
-  return info[keyword] || "";
+
+  return () => {
+    const entry = entries[keyword];
+    const container = document.createElement("div");
+    container.className = "cm-completion-info";
+
+    const descEl = document.createElement("div");
+    descEl.textContent = entry?.desc ?? "";
+    container.appendChild(descEl);
+
+    if (entry?.example) {
+      const exampleEl = document.createElement("div");
+      exampleEl.className = "cm-completion-info-example";
+      exampleEl.textContent = entry.example;
+      container.appendChild(exampleEl);
+    }
+
+    return container;
+  };
 }
 
 export function createTmAutocompletion(

@@ -1,5 +1,5 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { source, updateFromSource } from "../store/machineStore";
+import { createEffect, createMemo, createSignal, For, Show, onMount, onCleanup } from "solid-js";
+import { source, updateFromSource, machine } from "../store/machineStore";
 import { parse } from "../engine/compiler/parser";
 import { analyze } from "../engine/compiler/analyzer";
 import type { Diagnostic } from "../engine/compiler/parser";
@@ -13,6 +13,7 @@ import { ComplexityPanel } from "./ComplexityPanel";
 import type { CollabSession } from "../collab/collabSession";
 import { ComputationTreePanel } from "./ComputationTree";
 import type { Configuration } from "../engine/types";
+import AIChatPanel from "./AIChatPanel";
 
 type AnyDiagnostic = Diagnostic | SemanticDiagnostic;
 
@@ -99,7 +100,7 @@ export default function CodeEditor(props: CodeEditorProps) {
   let debounceHandle: number | undefined;
   let editingLocally = false;
   const [mode, setMode] = createSignal<
-    "code" | "transitions" | "tests" | "complexity" | "tree"
+    "code" | "transitions" | "tests" | "complexity" | "tree" | "ai"
   >("code");
   const diagnostics = createMemo(() => compileAndCollectDiagnostics(source()));
   const [errorGroupingEnabled, setErrorGroupingEnabled] = createSignal(true);
@@ -199,6 +200,49 @@ export default function CodeEditor(props: CodeEditorProps) {
     source();
   });
 
+  onMount(() => {
+    const allTabs: Array<"code" | "transitions" | "tests" | "complexity" | "tree" | "ai"> = [
+      "code",
+      "transitions",
+      "tests",
+      "complexity",
+      "tree",
+      "ai",
+    ];
+    const getVisibleTabs = () =>
+      allTabs.filter((t) => t !== "tree" || machine.variant === "nondeterministic");
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || !e.altKey) return;
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const visibleTabs = getVisibleTabs();
+        const idx = visibleTabs.indexOf(mode());
+        if (e.key === "ArrowLeft") {
+          const next = (idx - 1 + visibleTabs.length) % visibleTabs.length;
+          setMode(visibleTabs[next]);
+        } else {
+          const next = (idx + 1) % visibleTabs.length;
+          setMode(visibleTabs[next]);
+        }
+        return;
+      }
+
+      const num = parseInt(e.key);
+      if (num >= 1 && num <= 6) {
+        e.preventDefault();
+        const visibleTabs = getVisibleTabs();
+        const targetIdx = num - 1;
+        if (targetIdx < visibleTabs.length) {
+          setMode(visibleTabs[targetIdx]);
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", handleKeyDown));
+  });
+
   function handleInput(value: string) {
     editingLocally = true;
 
@@ -234,12 +278,14 @@ export default function CodeEditor(props: CodeEditorProps) {
     };
   }
 
-  const tabs = ["code", "transitions", "tests", "complexity", "tree"] as const;
-  const tabLabels = ["CODE", "TRANSITIONS", "TESTS", "COMPLEXITY", "TREE"];
+  const tabs = ["code", "transitions", "tests", "complexity", "tree", "ai"] as const;
+  const tabLabels = ["CODE", "TRANSITIONS", "TESTS", "COMPLEXITY", "TREE", "FL-AI"];
+  const isNondeterministic = createMemo(() => machine.variant === "nondeterministic");
 
   function translateX() {
     const idx = tabs.indexOf(mode());
-    return `translateX(-${idx * 20}%)`;
+    const pct = 100 / tabs.length;
+    return `translateX(-${idx * pct}%)`;
   }
 
   return (
@@ -283,11 +329,20 @@ export default function CodeEditor(props: CodeEditorProps) {
           COMPLEXITY
         </button>
 
+        <Show when={isNondeterministic()}>
+          <button
+            style={tabStyle(mode() === "tree")}
+            onClick={() => setMode("tree")}
+          >
+            TREE
+          </button>
+        </Show>
+
         <button
-          style={tabStyle(mode() === "tree")}
-          onClick={() => setMode("tree")}
+          style={tabStyle(mode() === "ai")}
+          onClick={() => setMode("ai")}
         >
-          TREE
+          FL-AI
         </button>
 
         <div style={{ flex: 1, "border-bottom": "3px solid var(--ink)" }} />
@@ -295,10 +350,10 @@ export default function CodeEditor(props: CodeEditorProps) {
 
       <div class="flex-1 overflow-hidden relative">
         <div
-          class="flex flex-row h-full w-[500%] transition-transform duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
+          class="flex flex-row h-full w-[600%] transition-transform duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{ transform: translateX() }}
         >
-          <div class="w-[20%] h-full min-w-0 overflow-hidden flex flex-col" ref={(el) => (containerRef = el)}>
+          <div class="w-[16.666%] h-full min-w-0 overflow-hidden flex flex-col" ref={(el) => (containerRef = el)}>
             <Show when={props.ready !== false}>
               <div class="flex-1 min-h-0 overflow-hidden">
               <Parser
@@ -335,7 +390,15 @@ export default function CodeEditor(props: CodeEditorProps) {
                 }}
                 onMouseDown={handleDragStart}
               >
-                <span style={{ color: "var(--text)", "font-weight": "bold" }}>ERRORS ({diagnostics().length})</span>
+                <span
+                  style={{
+                    color: "var(--white)",
+                    "font-weight": "bold",
+                    padding: "2px 8px",
+                    border: "3px solid var(--ink)",
+                    "background-color": diagnostics().length > 0 ? "var(--danger-red)" : "var(--success-green)",
+                  }}
+                >ERRORS ({diagnostics().length})</span>
                 <button
                   onClick={() => setErrorGroupingEnabled(!errorGroupingEnabled())}
                   style={{
@@ -548,11 +611,11 @@ export default function CodeEditor(props: CodeEditorProps) {
             </section>
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
             <TransitionPanel />
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
             <TestPanel
               testCases={props.testCases}
               onTestCasesChange={props.onTestCasesChange}
@@ -564,19 +627,23 @@ export default function CodeEditor(props: CodeEditorProps) {
             />
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
             <ComplexityPanel
               testCases={props.testCases}
               singleInput={props.singleInput}
             />
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
             <ComputationTreePanel
               singleInput={props.singleInput}
               onSelectConfig={props.onSelectConfig}
               highlightedConfig={props.highlightedConfig}
             />
+          </div>
+
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
+            <AIChatPanel active={mode() === "ai"} />
           </div>
         </div>
       </div>

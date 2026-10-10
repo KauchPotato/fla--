@@ -307,9 +307,12 @@ export default function TestPanel(props: TestPanelProps) {
       <div
         class="flex items-center gap-3 px-4 py-2 shrink-0"
         style={{
-          "background-color": "var(--surface)",
+          "background-color": "var(--surface-light)",
           "border-top": "4px solid var(--ink)",
           "border-bottom": "4px solid var(--ink)",
+          "box-shadow": "4px 4px 10px rgba(0,0,0,0.3)",
+          position: "relative",
+          "z-index": 10,
         }}
       >
         <button
@@ -319,7 +322,7 @@ export default function TestPanel(props: TestPanelProps) {
             color: "white",
             padding: "10px 14px",
             border: "3px solid var(--ink)",
-            "box-shadow": "0 3px 0 var(--ink)",
+            "box-shadow": "0 4px 10px rgba(0,0,0,0.3)",
             cursor: "pointer",
             "text-shadow": "1px 1px 0 var(--black)",
             "white-space": "nowrap",
@@ -350,85 +353,173 @@ export default function TestPanel(props: TestPanelProps) {
         <Show
           when={props.testResults && props.testResults.length > 0}
         >
-          <div class="flex flex-col gap-2">
-            <For each={props.testResults}>
-              {(result) => {
-                const tc = () =>
-                  props.testCases.find((c) => c.id === result.testId);
-                const formatTapes = (tapes: string[][]) =>
-                  tapes.length === 0
-                    ? "(empty)"
-                    : tapes
-                        .map((t, i) =>
-                          tapes.length > 1
-                            ? `T${i}:${t.join("") || "_"}`
-                            : t.join("") || "_",
-                        )
-                        .join(" ");
-                return (
-                  <div
-                    style={{
-                      display: "flex",
-                      "flex-direction": "column",
-                      gap: "4px",
-                      padding: "8px 10px",
-                      border: "3px solid var(--ink)",
-                      "background-color": result.passed
-                        ? "var(--primary-green)"
-                        : "var(--primary-red)",
-                      "font-family": "var(--font-retro)",
-                      "font-size": "10px",
-                      color: "white",
-                      "text-shadow": "1px 1px 0 rgba(0,0,0,0.3)",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        "align-items": "center",
-                        gap: "8px",
-                      }}
-                    >
-                      <span
+          <div
+            style={{
+              border: "3px solid var(--ink)",
+              "background-color": "var(--frame-bg)",
+              overflow: "hidden",
+            }}
+          >
+            <table
+              style={{
+                width: "100%",
+                "border-collapse": "collapse",
+                "font-family": "var(--font-retro)",
+                "font-size": "9px",
+                color: "var(--text)",
+              }}
+            >
+              <thead>
+                <tr
+                  style={{
+                    "background-color": "var(--surface)",
+                    "border-bottom": "2px solid var(--ink)",
+                    color: "var(--ink)",
+                  }}
+                >
+                  <th style={{ padding: "6px 8px", "text-align": "center", width: "40px" }}>
+                    STATUS
+                  </th>
+                  <th style={{ padding: "6px 8px", "text-align": "left", "border-left": "2px solid var(--ink)" }}>
+                    TEST
+                  </th>
+                  <th style={{ padding: "6px 8px", "text-align": "left", "border-left": "2px solid var(--ink)" }}>
+                    INPUT
+                  </th>
+                  <th style={{ padding: "6px 8px", "text-align": "center", "border-left": "2px solid var(--ink)" }}>
+                    EXP
+                  </th>
+                  <th style={{ padding: "6px 8px", "text-align": "center", "border-left": "2px solid var(--ink)" }}>
+                    GOT
+                  </th>
+                  <th style={{ padding: "6px 8px", "text-align": "center", "border-left": "2px solid var(--ink)" }}>
+                    STEPS
+                  </th>
+                  <th style={{ padding: "6px 8px", "text-align": "left", "border-left": "2px solid var(--ink)" }}>
+                    EXP TAPE
+                  </th>
+                  <th style={{ padding: "6px 8px", "text-align": "left", "border-left": "2px solid var(--ink)" }}>
+                    GOT TAPE
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={props.testResults}>
+                  {(result) => {
+                    const tc = () =>
+                      props.testCases.find((c) => c.id === result.testId);
+                    const formatTapes = (tapes: string[][]) =>
+                      tapes.length === 0
+                        ? "(empty)"
+                        : tapes
+                            .map((t, i) =>
+                              tapes.length > 1
+                                ? `T${i}:${t.join("") || "_"}`
+                                : t.join("") || "_",
+                            )
+                            .join(" ");
+                    return (
+                      <tr
                         style={{
+                          "border-bottom": "2px solid var(--ink)",
+                          "background-color": result.passed
+                            ? "var(--primary-green)"
+                            : "var(--primary-red)",
+                          "font-family": '"Lucida Console", Monaco, monospace',
+                          "font-size": "12px",
                           color: "white",
                           "font-weight": "bold",
-                          "font-size": "11px",
-                          "min-width": "36px",
+                          "text-shadow": "1px 1px 0 rgba(0,0,0,0.3)",
                         }}
                       >
-                        {result.passed ? "PASS" : "FAIL"}
-                      </span>
-                      <span style={{ flex: 1, "font-weight": "bold" }}>
-                        {result.title}
-                      </span>
-                      <span style={{ opacity: 0.7 }}>
-                        exp:{result.expectedResult}
-                      </span>
-                      <span style={{ opacity: 0.7 }}>
-                        got:{result.actualResult}
-                      </span>
-                      <span style={{ opacity: 0.6 }}>
-                        {result.steps} steps
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "10px",
-                        "font-size": "9px",
-                        opacity: 0.8,
-                        "padding-left": "44px",
-                      }}
-                    >
-                      <span>in:{tc()?.input ?? "?"}</span>
-                      <span>exp:{formatTapes(result.expectedTapes)}</span>
-                      <span>got:{formatTapes(result.actualTapes)}</span>
-                    </div>
-                  </div>
-                );
-              }}
-            </For>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "text-align": "center",
+                            "font-weight": "bold",
+                          }}
+                        >
+                          {result.passed ? "PASS" : "FAIL"}
+                        </td>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "border-left": "2px solid var(--ink)",
+                            "font-weight": "bold",
+                            "white-space": "nowrap",
+                            overflow: "hidden",
+                            "text-overflow": "ellipsis",
+                          }}
+                        >
+                          {result.title}
+                        </td>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "border-left": "2px solid var(--ink)",
+                            "white-space": "nowrap",
+                            overflow: "hidden",
+                            "text-overflow": "ellipsis",
+                          }}
+                        >
+                          {tc()?.input ?? "?"}
+                        </td>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "border-left": "2px solid var(--ink)",
+                            "text-align": "center",
+                          }}
+                        >
+                          {result.expectedResult}
+                        </td>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "border-left": "2px solid var(--ink)",
+                            "text-align": "center",
+                          }}
+                        >
+                          {result.actualResult}
+                        </td>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "border-left": "2px solid var(--ink)",
+                            "text-align": "center",
+                            opacity: 0.7,
+                          }}
+                        >
+                          {result.steps}
+                        </td>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "border-left": "2px solid var(--ink)",
+                            "white-space": "nowrap",
+                            overflow: "hidden",
+                            "text-overflow": "ellipsis",
+                          }}
+                        >
+                          {formatTapes(result.expectedTapes)}
+                        </td>
+                        <td
+                          style={{
+                            padding: "6px 8px",
+                            "border-left": "2px solid var(--ink)",
+                            "white-space": "nowrap",
+                            overflow: "hidden",
+                            "text-overflow": "ellipsis",
+                          }}
+                        >
+                          {formatTapes(result.actualTapes)}
+                        </td>
+                      </tr>
+                    );
+                  }}
+                </For>
+              </tbody>
+            </table>
           </div>
         </Show>
       </div>

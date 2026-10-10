@@ -111,7 +111,14 @@ describe("Toolbar Component", () => {
     );
     expect(dialog).toBeTruthy();
     expect(dialog?.textContent).toContain("BUILD THE MACHINE");
+
+    const tabs = dialog!.querySelectorAll<HTMLButtonElement>("button.help-tab");
+    const runTab = Array.from(tabs).find((b) => b.textContent?.trim() === "RUN");
+    runTab?.click();
     expect(dialog?.textContent).toContain("RUN AND DEBUG");
+
+    const saveTab = Array.from(tabs).find((b) => b.textContent?.trim() === "SAVE");
+    saveTab?.click();
     expect(dialog?.textContent).toContain("SAVE AND SHARE");
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));

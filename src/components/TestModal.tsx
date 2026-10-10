@@ -332,6 +332,14 @@ export default function TestModal(props: TestModalProps) {
                         <option value="halt">HALT</option>
                         <option value="cut">CUT</option>
                       </select>
+                      <input
+                        style={{ ...inputStyle, width: "50px", "font-size": "8px", padding: "4px 6px" }}
+                        type="number"
+                        min={0}
+                        value={tc.cutoff}
+                        onInput={(e) => updateCase(tc.id, "cutoff", Number(e.currentTarget.value) || 0)}
+                        title="Cutoff steps"
+                      />
                       <button
                         style={{
                           background: "none",

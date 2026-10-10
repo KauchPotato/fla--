@@ -41,3 +41,13 @@
   color: var(--text) !important;
   line-height: 1.4 !important;
 }
+
+.cm-completion-info-example {
+  margin-top: 4px;
+  padding: 4px 6px;
+  background-color: var(--code-bg, var(--surface)) !important;
+  color: var(--text-red) !important;
+  font-family: "Lucida Console", Monaco, monospace !important;
+  font-size: 10px !important;
+  border: 1px solid var(--ink) !important;
+}

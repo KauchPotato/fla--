@@ -148,8 +148,15 @@ describe("tmCompletionSource — keyword info text", () => {
       tapeCount: 2,
     })!.options.find((o) => o.label === "maketransitions");
 
-    expect(singleTape?.info).toMatch(/from, read -> to, write, move/);
-    expect(multiTape?.info).toMatch(/brace tuples/);
+    const singleInfo = typeof singleTape?.info === "function"
+      ? (singleTape.info() as HTMLElement).textContent ?? ""
+      : String(singleTape?.info ?? "");
+    const multiInfo = typeof multiTape?.info === "function"
+      ? (multiTape.info() as HTMLElement).textContent ?? ""
+      : String(multiTape?.info ?? "");
+
+    expect(singleInfo).toMatch(/maketransitions\(q0, a -> q1, b, R\)/);
+    expect(multiInfo).toMatch(/brace tuples/);
   });
 
   it("provides non-empty info for every keyword option", () => {
