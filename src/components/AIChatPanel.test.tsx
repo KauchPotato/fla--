@@ -25,7 +25,7 @@ describe("AIChatPanel Component", () => {
     document.body.appendChild(container);
     fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ content: "mock response" }),
+      json: async () => ({ content: "mock response", rateLimited: false }),
     });
     globalThis.fetch = fetchMock;
   });
@@ -52,23 +52,22 @@ describe("AIChatPanel Component", () => {
     expect(textarea?.placeholder).toContain("Ask to build, explain, or fix a TM");
   });
 
-  it("has SEND, EXPLAIN, FIX, and CLEAR buttons", () => {
+  it("has SEND and CLEAR buttons", () => {
     render(() => <AIChatPanel active={true} />, container);
     const buttons = container.querySelectorAll("button");
     const labels = Array.from(buttons).map((b) => b.textContent?.trim());
     expect(labels).toContain("SEND");
-    expect(labels).toContain("EXPLAIN");
-    expect(labels).toContain("FIX");
+    expect(labels).toContain("CLEAR");
   });
 
-  it("has a model speed selector with FAST and SMART options", () => {
+  it("has a model selector with GPT-20B and QWEN-27B options", () => {
     render(() => <AIChatPanel active={true} />, container);
     const select = container.querySelector("select");
     expect(select).toBeTruthy();
     const options = select?.querySelectorAll("option");
     expect(options?.length).toBe(2);
-    expect(options?.[0].textContent).toBe("FAST");
-    expect(options?.[1].textContent).toBe("SMART");
+    expect(options?.[0].textContent).toBe("GPT-20B");
+    expect(options?.[1].textContent).toBe("QWEN-27B");
   });
 
   it("SEND button is disabled when input is empty", () => {
@@ -99,10 +98,10 @@ describe("AIChatPanel Component", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("clears input after typing and clicking CLEAR when no messages", () => {
+  it("CLEAR button is disabled when no messages", () => {
     render(() => <AIChatPanel active={true} />, container);
     const buttons = container.querySelectorAll("button");
-    const clearBtn = Array.from(buttons).find((b) => b.textContent?.includes("\u{1F5D1}"));
+    const clearBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "CLEAR");
     expect(clearBtn?.disabled).toBe(true);
   });
 
@@ -173,36 +172,18 @@ describe("AIChatPanel Component", () => {
     expect(container.textContent).toContain("Server error");
   });
 
-  it("EXPLAIN button sends a direct message", async () => {
-    render(() => <AIChatPanel active={true} />, container);
-    const buttons = container.querySelectorAll("button");
-    const explainBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "EXPLAIN") as HTMLButtonElement;
-    explainBtn.click();
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.messages[0].content).toBe("explain this tm");
-  });
-
-  it("FIX button sends a direct message", async () => {
-    render(() => <AIChatPanel active={true} />, container);
-    const buttons = container.querySelectorAll("button");
-    const fixBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "FIX") as HTMLButtonElement;
-    fixBtn.click();
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.messages[0].content).toBe("fix this tm");
-  });
-
   it("includes editor content and smartModel in fetch body", async () => {
     mockSource.mockReturnValue("tm foo { }");
     mockSmartModel.mockReturnValue(true);
 
     render(() => <AIChatPanel active={true} />, container);
+    const textarea = container.querySelector("textarea")!;
+    textarea.value = "explain this tm";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+
     const buttons = container.querySelectorAll("button");
-    const explainBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "EXPLAIN") as HTMLButtonElement;
-    explainBtn.click();
+    const sendBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "SEND") as HTMLButtonElement;
+    sendBtn.click();
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.editorContent).toBe("tm foo { }");
@@ -222,7 +203,7 @@ describe("AIChatPanel Component", () => {
     await new Promise((r) => requestAnimationFrame(r));
     expect(container.textContent).toContain("You");
 
-    const clearBtn = Array.from(buttons).find((b) => b.textContent?.includes("\u{1F5D1}")) as HTMLButtonElement;
+    const clearBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "CLEAR") as HTMLButtonElement;
     clearBtn.disabled = false;
     clearBtn.click();
 
@@ -260,5 +241,191 @@ describe("AIChatPanel Component", () => {
     sendBtn.click();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens key modal when key button is clicked", () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    expect(keyBtn).toBeTruthy();
+    keyBtn.click();
+
+    expect(container.textContent).toContain("GROQ API KEY");
+    expect(container.querySelector('input[type="password"]')).toBeTruthy();
+  });
+
+  it("closes key modal when X button is clicked", async () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    expect(container.textContent).toContain("GROQ API KEY");
+
+    const closeBtn = container.querySelector('[aria-label="Close"]') as HTMLButtonElement;
+    closeBtn.click();
+
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(container.textContent).not.toContain("GROQ API KEY");
+  });
+
+  it("closes key modal when backdrop is clicked", async () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    expect(container.textContent).toContain("GROQ API KEY");
+
+    const modalContent = container.querySelector('[aria-label="Close"]')?.parentElement?.parentElement;
+    const backdrop = modalContent?.parentElement;
+    expect(backdrop).toBeTruthy();
+    backdrop!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(container.textContent).not.toContain("GROQ API KEY");
+  });
+
+  it("DONE button is disabled when key input is blank", () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    const doneBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "DONE");
+    expect(doneBtn?.disabled).toBe(true);
+  });
+
+  it("DONE button is enabled when key input has text", () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    const input = container.querySelector('input[type="password"]') as HTMLInputElement;
+    input.value = "gsk_test123";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const doneBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "DONE");
+    expect(doneBtn?.disabled).toBe(false);
+  });
+
+  it("validates key and closes modal on success", async () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    const input = container.querySelector('input[type="password"]') as HTMLInputElement;
+    input.value = "gsk_validkey";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const doneBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "DONE") as HTMLButtonElement;
+    doneBtn.click();
+
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/ai/chat", expect.objectContaining({
+      headers: expect.objectContaining({ "x-groq-key": "gsk_validkey" }),
+    }));
+    expect(container.textContent).not.toContain("GROQ API KEY");
+  });
+
+  it("shows error when key validation fails", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: "Invalid API key" }),
+    });
+
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    const input = container.querySelector('input[type="password"]') as HTMLInputElement;
+    input.value = "gsk_invalid";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const doneBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "DONE") as HTMLButtonElement;
+    doneBtn.click();
+
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(container.textContent).toContain("Invalid API key");
+    expect(container.textContent).toContain("GROQ API KEY");
+  });
+
+  it("REMOVE button removes the saved key", async () => {
+    localStorage.setItem("groq-api-key", "gsk_existingkey");
+
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    const removeBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "REMOVE");
+    expect(removeBtn).toBeTruthy();
+    (removeBtn as HTMLButtonElement).click();
+
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(container.textContent).not.toContain("GROQ API KEY");
+    expect(localStorage.getItem("groq-api-key")).toBeNull();
+
+    localStorage.removeItem("groq-api-key");
+  });
+
+  it("link to help section dispatches open-help-ai event", () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    const helpLink = Array.from(container.querySelectorAll("a")).find((a) => a.textContent?.includes("AI help section"));
+    expect(helpLink).toBeTruthy();
+
+    let eventFired = false;
+    window.addEventListener("open-help-ai", () => { eventFired = true; }, { once: true });
+    helpLink?.click();
+
+    expect(eventFired).toBe(true);
+  });
+
+  it("ADD KEY button is red when no key is set", () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "ADD KEY") as HTMLButtonElement;
+    expect(keyBtn).toBeTruthy();
+    expect(keyBtn.style.backgroundColor).toBe("var(--primary-red)");
+  });
+
+  it("ADD KEY button is green when a key is set", () => {
+    localStorage.setItem("groq-api-key", "gsk_testkey123");
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "ADD KEY") as HTMLButtonElement;
+    expect(keyBtn).toBeTruthy();
+    expect(keyBtn.style.backgroundColor).toBe("var(--primary-green)");
+    localStorage.removeItem("groq-api-key");
+  });
+
+  it("shows free key flavor text when no key is set", () => {
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    expect(container.textContent).toContain("Using your own API key is faster and completely free");
+  });
+
+  it("shows active key flavor text when a key is set", () => {
+    localStorage.setItem("groq-api-key", "gsk_testkey123");
+    render(() => <AIChatPanel active={true} />, container);
+    const buttons = container.querySelectorAll("button");
+    const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
+    keyBtn.click();
+
+    expect(container.textContent).toContain("You are using your own Groq API key");
+    localStorage.removeItem("groq-api-key");
   });
 });
