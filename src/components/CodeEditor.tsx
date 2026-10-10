@@ -652,90 +652,128 @@ export default function CodeEditor(props: CodeEditorProps) {
         <div
           style={{
             position: "fixed",
-            inset: "0",
-            "background-color": "var(--shadow)",
+            inset: 0,
+            "background-color": "rgba(0,0,0,0.6)",
             display: "flex",
             "align-items": "center",
             "justify-content": "center",
-            "z-index": "1000",
+            "z-index": 1000,
           }}
           onClick={cancelQuickFix}
         >
           <div
             style={{
               "background-color": "var(--surface)",
-              border: "3px solid var(--ink)",
-              "box-shadow": "6px 4px 0 var(--shadow)",
-              padding: "16px",
+              border: "4px solid var(--ink)",
+              "box-shadow": "12px 12px 0 var(--shadow)",
               "max-width": "500px",
+              "min-width": "360px",
               "font-family": "var(--font-retro)",
+              display: "flex",
+              "flex-direction": "column",
+              overflow: "hidden",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
-                "font-size": "11px",
-                "font-weight": "bold",
-                "margin-bottom": "12px",
-                color: "var(--text)",
+                "background-color": "var(--primary-red)",
+                color: "white",
+                padding: "12px 16px",
+                "font-size": "12px",
+                "letter-spacing": "1px",
+                display: "flex",
+                "justify-content": "space-between",
+                "align-items": "center",
+                border: "none",
+                "border-bottom": "4px solid var(--ink)",
+                "box-shadow": "0 10px 0 var(--shadow)",
+                position: "relative",
+                "z-index": 1,
               }}
             >
-              Apply Quick Fix?
-            </div>
-            <div
-              style={{
-                "font-size": "9px",
-                "margin-bottom": "16px",
-                color: "var(--text)",
-              }}
-            >
-              {pendingQuickFix()!.title}
-            </div>
-            <pre
-              style={{
-                "background-color": "var(--surface-light)",
-                border: "2px solid var(--ink)",
-                padding: "8px",
-                "font-size": "11px",
-                "font-family": "var(--font-mono)",
-                "max-height": "200px",
-                overflow: "auto",
-                "margin-bottom": "16px",
-                color: "var(--text)",
-              }}
-            >
-              {pendingQuickFix()!.insertText}
-            </pre>
-            <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
+              <span>QUICK FIX</span>
               <button
                 style={{
-                  "font-family": "var(--font-retro)",
-                  "font-size": "11px",
-                  padding: "6px 12px",
-                  border: "2px solid var(--ink)",
-                  "background-color": "var(--surface)",
-                  cursor: "pointer",
+                  width: "36px",
+                  height: "36px",
+                  flex: "none",
+                  border: "3px solid var(--ink)",
+                  "background-color": "var(--surface-light)",
                   color: "var(--text)",
+                  "font-family": "var(--font-retro)",
+                  "font-size": "22px",
+                  cursor: "pointer",
+                  display: "flex",
+                  "align-items": "center",
+                  "justify-content": "center",
+                  padding: "0",
                 }}
                 onClick={cancelQuickFix}
+                title="Close"
               >
-                Cancel
+                {"\u00d7"}
               </button>
-              <button
+            </div>
+            <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "16px" }}>
+              <div
                 style={{
-                  "font-family": "var(--font-retro)",
-                  "font-size": "11px",
-                  padding: "6px 12px",
-                  border: "2px solid var(--ink)",
-                  "background-color": "var(--success-green)",
-                  cursor: "pointer",
-                  color: "var(--text-on-ink)",
-                  "font-weight": "bold",
+                  "font-size": "10px",
+                  color: "var(--text)",
+                  "font-family": '"Lucida Console", Monaco, monospace',
                 }}
-                onClick={applyQuickFix}
               >
-                Apply
-              </button>
+                {pendingQuickFix()!.title}
+              </div>
+              <pre
+                style={{
+                  "background-color": "var(--surface-light)",
+                  border: "2px solid var(--ink)",
+                  padding: "8px",
+                  "font-size": "11px",
+                  "font-family": "var(--font-mono)",
+                  "max-height": "200px",
+                  overflow: "auto",
+                  color: "var(--text)",
+                  margin: 0,
+                }}
+              >
+                {pendingQuickFix()!.insertText}
+              </pre>
+              <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
+                <button
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    padding: "6px 12px",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--surface)",
+                    "box-shadow": "4px 3px 0 var(--shadow)",
+                    cursor: "pointer",
+                    color: "var(--text)",
+                    "font-weight": "bold",
+                  }}
+                  onClick={cancelQuickFix}
+                >
+                  CANCEL
+                </button>
+                <button
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    padding: "6px 12px",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--primary-green)",
+                    "box-shadow": "4px 3px 0 var(--shadow)",
+                    cursor: "pointer",
+                    color: "white",
+                    "font-weight": "bold",
+                  }}
+                  onClick={applyQuickFix}
+                >
+                  APPLY
+                </button>
+              </div>
             </div>
           </div>
         </div>

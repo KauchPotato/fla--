@@ -1,4 +1,4 @@
-import { Show, For, createEffect, createSignal, onCleanup } from "solid-js";
+import { Show, For, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
 import ThemeToggle from "./ThemeToggle";
 import type { ComplexityMetrics } from "../engine/simulator";
@@ -209,6 +209,15 @@ export default function Toolbar(props: ToolbarProps) {
     window.addEventListener("keydown", handleHelpKeyDown, true);
     onCleanup(() => window.removeEventListener("keydown", handleHelpKeyDown, true));
     queueMicrotask(() => helpCloseButton?.focus());
+  });
+
+  onMount(() => {
+    const openHelpAIHandler = () => {
+      setHelpTab("ai");
+      setHelpOpen(true);
+    };
+    window.addEventListener("open-help-ai", openHelpAIHandler);
+    onCleanup(() => window.removeEventListener("open-help-ai", openHelpAIHandler));
   });
 
   function closeHelp() {
@@ -1140,8 +1149,13 @@ export default function Toolbar(props: ToolbarProps) {
                     border: "3px solid var(--ink)",
                     "background-color": "var(--surface-light)",
                     color: "var(--text)",
+                    "font-family": "var(--font-retro)",
                     "font-size": "22px",
                     cursor: "pointer",
+                    display: "flex",
+                    "align-items": "center",
+                    "justify-content": "center",
+                    padding: "0",
                   }}
                 >
                   ×
@@ -1428,25 +1442,90 @@ export default function Toolbar(props: ToolbarProps) {
                       "font-weight": "bold",
                     }}
                   >
-                    AI ASSISTANT
+                    FL-AI ASSISTANT
                   </h3>
                   <ul class="toolbar-help-list">
                     <li>
-                      Open the AI panel from the editor tabs. Choose FAST for quick responses or SMART for detailed analysis.
+                      Get your free API key (see below) and{" "}
+                      <a
+                        href="#"
+                        onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent("open-groq-key-modal")); }}
+                        style={{ color: "var(--primary-blue)", "text-decoration": "underline" }}
+                      >
+                        paste it here
+                      </a>
+                      .
                     </li>
                     <li>
-                      Click EXPLAIN to get a brief description of what your machine does. The AI identifies the language pattern and describes the algorithm.
+                      Open the FL-AI panel from the editor tabs to start chatting with the FL-AI assistant.
                     </li>
                     <li>
-                      Click FIX to automatically detect and correct errors. The AI checks for missing declarations, incomplete transitions, and common mistakes.
+                      Type questions in the input box. Ask FL-AI to build new machines, explain existing ones, suggest optimizations, or fix errors.
                     </li>
                     <li>
-                      Type custom questions in the input box. Ask the AI to build new machines, suggest optimizations, or explain specific transitions.
-                    </li>
-                    <li>
-                      When the AI outputs code, click APPLY TO EDITOR to insert it. Use CLEAR to reset the conversation.
+                      When FL-AI outputs code, click APPLY TO EDITOR to insert it. Use CLEAR to reset the conversation.
                     </li>
                   </ul>
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--primary-green)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                      "margin-top": "16px",
+                    }}
+                  >
+                    HOW TO GET YOUR API KEY
+                  </h3>
+                  <ol class="toolbar-help-list" style={{ "list-style-type": "decimal", "padding-left": "20px" }}>
+                    <li>
+                      Go to{" "}
+                      <a
+                        href="https://console.groq.com/home"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--primary-blue)", "text-decoration": "underline" }}
+                      >
+                        console.groq.com
+                      </a>{" "}
+                      and create a free account.
+                    </li>
+                    <li>
+                      Go to{" "}
+                      <a
+                        href="https://console.groq.com/settings/billing/plans"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--primary-blue)", "text-decoration": "underline" }}
+                      >
+                        Settings → Billing → Plans
+                      </a>{" "}
+                      and make sure you are on the <strong>Free</strong> tier.
+                    </li>
+                    <li>
+                      Navigate to the <strong>API Keys</strong> section in your dashboard.
+                    </li>
+                    <li>
+                      Click the <strong>CREATE API KEY</strong> button.
+                    </li>
+                    <li>
+                      Give your key a name (e.g., "fla-- assistant").
+                    </li>
+                    <li>
+                      Set an expiration date—we recommend 1 week for security.
+                    </li>
+                    <li>
+                      Copy the generated key (it starts with <code>gsk_</code>).
+                    </li>
+                    <li>
+                      Click the <strong>ADD KEY</strong> button in the AI panel and paste your key.
+                    </li>
+                  </ol>
                 </section>
               </Show>
               <Show when={helpTab() === "save"}>

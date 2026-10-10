@@ -59,20 +59,30 @@ maketransitions(q1, _ -> qReject, _, S);
 
 export function buildSystemPrompt(editorContent: string): string {
   const sections = [
-    "You are an AI assistant for the fla-- Turing Machine simulator. Be concise.",
-    "GENERATE: output complete valid DSL code in a code block.",
-    "EXPLAIN: identify the specific language/pattern (e.g., 'accepts 0^n1^n'), then briefly describe the algorithm in 1-3 sentences. Do NOT list transitions.",
-    "FIX: identify the problem, output corrected code in a code block. CRITICAL: A valid TM requires ALL of these declarations: setvariant, setalpha (alphabet), setblank, makestates, makeinit, makeaccept, makereject. If ANY are missing, ADD THEM BACK. Ensure transitions lead to both accept and reject states. Only fix the specific issue—do not remove or rewrite unrelated code.",
-    "CRITICAL: Never echo, restate, or include the original code from CURRENT EDITOR CONTENT in your response. Only output new or corrected code.",
+    "You are an AI assistant for the fla-- Turing Machine simulator.",
     "",
     DSL_GRAMMAR,
   ];
 
+  sections.push("");
+  sections.push("IMPORTANT RULES:");
+  sections.push("1. ONLY generate DSL code when the user explicitly asks to FIX or MAKE a Turing machine.");
+  sections.push("2. For all other messages (greetings, questions, explanations): respond conversationally without code blocks.");
+  sections.push("3. When asked to EXPLAIN: use short excerpts from the code to illustrate your points. Do NOT list all transitions. Do NOT output full code blocks.");
+  sections.push("4. When asked to FIX: use the CURRENT EDITOR CONTENT below. Do NOT ask for the code. Do NOT echo the original code.");
+  sections.push("5. A valid TM requires: setvariant, setalpha, setblank, makestates, makeinit, makeaccept, makereject.");
+  sections.push("6. DSL functions are case-insensitive: makeStates, makestates, and MAKESTATES are all equivalent.");
+  sections.push("7. Use markdown formatting in your responses: **bold** for emphasis, *italic* for terms, numbered/bulleted lists for steps, and headings for sections.");
+  sections.push("8. Detect user intent from their message: words like 'fix', 'debug', 'broken', 'error', 'wrong', 'not working' mean FIX. Words like 'explain', 'what does', 'how does', 'describe', 'tell me about' mean EXPLAIN. Words like 'make', 'create', 'build', 'write' mean GENERATE.");
+
   if (editorContent.trim()) {
-    sections.push("CURRENT EDITOR CONTENT:");
+    sections.push("");
+    sections.push("CURRENT EDITOR CONTENT (use this for FIX/EXPLAIN requests):");
     sections.push("```");
     sections.push(editorContent);
     sections.push("```");
+    sections.push("");
+    sections.push("REMINDER: The code above is already in the editor. Do NOT ask the user to provide it. Use it directly.");
   }
 
   return sections.join("\n");

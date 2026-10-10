@@ -699,7 +699,21 @@ export default function AIChatPanel(props: AIChatPanelProps) {
                     <strong style={{ color: "var(--primary-red)" }}>
                       No API key set.
                     </strong>{" "}
-                    Click ADD KEY below to set your Groq API key.
+                    Click ADD KEY below to set your Groq API key. Need help? Check the{" "}
+                    <a
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        window.dispatchEvent(new CustomEvent("open-help-ai"));
+                      }}
+                      style={{
+                        color: "var(--primary-blue)",
+                        "text-decoration": "underline",
+                      }}
+                    >
+                      AI help section
+                    </a>
+                    .
                   </p>
                 </Show>
                 <input

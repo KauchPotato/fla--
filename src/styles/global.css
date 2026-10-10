@@ -51,3 +51,105 @@
   font-size: 10px !important;
   border: 1px solid var(--ink) !important;
 }
+
+.markdown-content p {
+  margin: 0 0 8px 0;
+}
+
+.markdown-content p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content strong {
+  font-weight: bold;
+}
+
+.markdown-content em {
+  font-style: italic;
+}
+
+.markdown-content ul,
+.markdown-content ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.markdown-content li {
+  margin: 4px 0;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4,
+.markdown-content h5,
+.markdown-content h6 {
+  margin: 12px 0 8px 0;
+  font-weight: bold;
+}
+
+.markdown-content h1 {
+  font-size: 18px;
+}
+
+.markdown-content h2 {
+  font-size: 16px;
+}
+
+.markdown-content h3 {
+  font-size: 15px;
+}
+
+.markdown-content code {
+  background-color: var(--bg);
+  padding: 2px 4px;
+  border: 1px solid var(--ink);
+  font-family: "Lucida Console", Monaco, monospace;
+  font-size: 12px;
+}
+
+.markdown-content pre {
+  background-color: var(--bg);
+  padding: 8px;
+  border: 2px solid var(--ink);
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.markdown-content pre code {
+  background: none;
+  padding: 0;
+  border: none;
+}
+
+.markdown-content blockquote {
+  border-left: 3px solid var(--ink);
+  padding-left: 12px;
+  margin: 8px 0;
+  opacity: 0.8;
+}
+
+.markdown-content a {
+  color: var(--primary-blue);
+  text-decoration: underline;
+}
+
+.markdown-content a:hover {
+  color: var(--btn-red-hover);
+}
+
+@keyframes loading-dots {
+  0%, 20% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.loading-dots {
+  animation: loading-dots 1.5s infinite;
+}

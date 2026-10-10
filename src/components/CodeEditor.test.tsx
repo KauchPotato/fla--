@@ -1,8 +1,20 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import CodeEditor from "./CodeEditor";
 import { Parser } from "./tmParser";
+
+beforeAll(() => {
+  if (typeof Range !== "undefined" && !Range.prototype.getClientRects) {
+    Range.prototype.getClientRects = function() {
+      return {
+        length: 0,
+        item: () => null,
+        [Symbol.iterator]: function* () {},
+      } as DOMRectList;
+    };
+  }
+});
 
 const { mockSource, mockUpdateFromSource, mockMachine, mockSmartModel, mockSetSmartModel } = vi.hoisted(() => ({
   mockSource: vi.fn(() => ""),

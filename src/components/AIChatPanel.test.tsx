@@ -376,6 +376,7 @@ describe("AIChatPanel Component", () => {
   });
 
   it("link to help section dispatches open-help-ai event", () => {
+    localStorage.setItem("groq-api-key", "gsk_testkey123");
     render(() => <AIChatPanel active={true} />, container);
     const buttons = container.querySelectorAll("button");
     const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
@@ -389,6 +390,7 @@ describe("AIChatPanel Component", () => {
     helpLink?.click();
 
     expect(eventFired).toBe(true);
+    localStorage.removeItem("groq-api-key");
   });
 
   it("ADD KEY button is red when no key is set", () => {
@@ -399,23 +401,25 @@ describe("AIChatPanel Component", () => {
     expect(keyBtn.style.backgroundColor).toBe("var(--primary-red)");
   });
 
-  it("ADD KEY button is green when a key is set", () => {
+  it("MANAGE KEY button is green when a key is set", () => {
     localStorage.setItem("groq-api-key", "gsk_testkey123");
     render(() => <AIChatPanel active={true} />, container);
     const buttons = container.querySelectorAll("button");
-    const keyBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "ADD KEY") as HTMLButtonElement;
+    const keyBtn = Array.from(buttons).find((b) => b.textContent?.trim() === "MANAGE KEY") as HTMLButtonElement;
     expect(keyBtn).toBeTruthy();
     expect(keyBtn.style.backgroundColor).toBe("var(--primary-green)");
     localStorage.removeItem("groq-api-key");
   });
 
-  it("shows free key flavor text when no key is set", () => {
+  it("shows no key message when no key is set", () => {
     render(() => <AIChatPanel active={true} />, container);
     const buttons = container.querySelectorAll("button");
     const keyBtn = Array.from(buttons).find((b) => b.title?.includes("Groq API key")) as HTMLButtonElement;
     keyBtn.click();
 
-    expect(container.textContent).toContain("Using your own API key is faster and completely free");
+    expect(container.textContent).toContain("No API key set");
+    const helpLink = Array.from(container.querySelectorAll("a")).find((a) => a.textContent?.includes("AI help section"));
+    expect(helpLink).toBeTruthy();
   });
 
   it("shows active key flavor text when a key is set", () => {
