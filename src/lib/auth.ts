@@ -20,8 +20,8 @@ export const auth = betterAuth({
 
   socialProviders: {
     github: {
-      clientId: process.env.GITHUB_CLIENT_ID!,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+      clientId: process.env.HUB_CLIENT_ID!,
+      clientSecret: process.env.HUB_CLIENT_SECRET!,
     },
 
     google: {
