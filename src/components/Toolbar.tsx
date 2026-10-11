@@ -28,7 +28,11 @@ export interface ToolbarProps {
   onSave?: () => void;
   saving?: boolean;
   saved?: boolean;
+  onSubmit?: () => void;
+  submitting?: boolean;
   filename?: string;
+  /** False on a problem page: the name shown is the question's, not editable. */
+  nameEditable?: boolean;
   fileId?: string;
   onRename?: (name: string) => void;
   onBack?: () => void;
@@ -441,15 +445,16 @@ export default function Toolbar(props: ToolbarProps) {
               background: "var(--surface-light)",
               border: "4px solid var(--ink)",
               "box-shadow": "6px 4px 0 var(--shadow)",
-              cursor: "pointer",
+              cursor: props.nameEditable === false ? "default" : "pointer",
               "white-space": "nowrap",
               padding: "0 10px",
             }}
             onClick={() => {
+              if (props.nameEditable === false) return;
               setNameInput(props.filename || "Untitled");
               setEditingName(true);
             }}
-            title="Click to rename"
+            title={props.nameEditable === false ? undefined : "Click to rename"}
           >
             {props.filename || "Untitled"}
           </button>
@@ -817,6 +822,28 @@ export default function Toolbar(props: ToolbarProps) {
             "box-sizing": "border-box",
           }}
         >
+          {/* Kept beside SAVE so a collapsed question panel never hides the
+              only way to submit. */}
+          <Show when={props.onSubmit}>
+            <button
+              onClick={props.onSubmit}
+              disabled={props.submitting}
+              aria-label="Submit your machine for grading"
+              style={{
+                ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
+                "font-size": "9px",
+                padding: "0 8px",
+                "background-color": "var(--primary-green)",
+                color: "white",
+                cursor: props.submitting ? "wait" : "pointer",
+                "text-shadow": "1px 1px 0 var(--black)",
+                border: "3px solid var(--ink)",
+              }}
+            >
+              {props.submitting ? "..." : "SUBMIT"}
+            </button>
+          </Show>
           <Show when={props.onSave}>
             <button
               onClick={props.onSave}

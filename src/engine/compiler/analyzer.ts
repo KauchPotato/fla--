@@ -34,6 +34,13 @@ export interface SemanticDiagnostic {
   from: number;
   to: number;
   quickFix?: QuickFix;
+  /**
+   * Set when the diagnostic describes an *incomplete* machine rather than an
+   * illegal one. Halting-by-having-no-rule is a legitimate design (it is how
+   * most deciders reject), so tooling must be able to tell "unfinished" from
+   * "wrong" without matching on message text.
+   */
+  code?: "missing-transition";
 }
 
 export interface AnalysisResult {
@@ -447,7 +454,10 @@ function validateTransitions(
 
     if (missingKeys.length > 0) {
       const stateLoc = ctx.states.get(stateName)!;
-      diags.push(diag(stateLoc, `state '${stateName}' is missing transitions for: ${missingKeys.join(", ")}`));
+      diags.push({
+        ...diag(stateLoc, `state '${stateName}' is missing transitions for: ${missingKeys.join(", ")}`),
+        code: "missing-transition",
+      });
     }
   }
 }

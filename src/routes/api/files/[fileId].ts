@@ -65,14 +65,16 @@ export async function GET(event) {
 
   if (!upstream.ok) return new Response("Not found", { status: 404 });
 
-  return new Response(upstream.body, {
-    headers: {
-      "Content-Type": version.mime_type ?? "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(file.filename)}"`,
-      "X-Version-Number": String(version.version_number),
-      "X-Owned": String(file.user_id === session.user.id),
-    },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": version.mime_type ?? "application/octet-stream",
+    "Content-Disposition": `attachment; filename="${encodeURIComponent(file.filename)}"`,
+    "X-Version-Number": String(version.version_number),
+    "X-Owned": String(file.user_id === session.user.id),
+  };
+  // Tells the editor to reopen the statement this solution was written for.
+  if (file.problem_slug) headers["X-Problem-Slug"] = file.problem_slug;
+
+  return new Response(upstream.body, { headers });
 }
 
 // PUT /api/files/:fileId — save a new version (this is what "edit and save" calls)

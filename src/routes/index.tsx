@@ -12,6 +12,7 @@ type FileRow = {
   version_number: number;
   mime_type: string;
   size_bytes: number;
+  problem_slug: string | null;
 };
 
 function formatRelativeTime(iso: string) {
@@ -171,6 +172,18 @@ export default function Home() {
               onInput={(event) => setSearchQuery(event.currentTarget.value)}
             />
           </div>
+          <a
+            href="/problems"
+            class="retro-btn-base retro-btn-auth retro-btn-signin flex items-center"
+          >
+            PROBLEMS
+          </a>
+          <a
+            href="/daily"
+            class="retro-btn-base retro-btn-auth retro-btn-signout flex items-center"
+          >
+            DAILY
+          </a>
         </div>
 
         {/* Right: User Actions */}
@@ -283,6 +296,11 @@ export default function Home() {
                               >
                                 {file.filename}
                               </p>
+                              <Show when={file.problem_slug}>
+                                <p class="retro-file-card-meta" style={{ color: "white" }}>
+                                  PROBLEM: {file.problem_slug}
+                                </p>
+                              </Show>
                               <p
                                 class="retro-file-card-meta"
                                 style={{ color: "white" }}

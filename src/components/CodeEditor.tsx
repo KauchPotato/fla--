@@ -7,6 +7,8 @@ import type { SemanticDiagnostic, QuickFix } from "../engine/compiler/analyzer";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
+import ProblemTestCaseList from "./ProblemTestCaseList";
+import type { ProblemCase } from "../engine/problemTypes";
 import type { TestCase } from "./TestModal";
 import type { MarkerTestResult } from "../engine/marker";
 import { ComplexityPanel } from "./ComplexityPanel";
@@ -89,6 +91,8 @@ export interface CodeEditorProps {
   testResults?: MarkerTestResult[];
   hasResults: boolean;
   singleInput: string;
+  /** Problem mode: the case set belongs to the problem, so it is not editable. */
+  readOnlyTests?: boolean;
   collabSession?: CollabSession | null;
   ready?: boolean;
   onSelectConfig?: (config: Configuration | undefined) => void;
@@ -553,15 +557,38 @@ export default function CodeEditor(props: CodeEditorProps) {
           </div>
 
           <div class="w-[20%] h-full overflow-hidden flex flex-col">
-            <TestPanel
-              testCases={props.testCases}
-              onTestCasesChange={props.onTestCasesChange}
-              onRunTests={props.onRunTests}
-              testResults={props.testResults}
-              hasResults={props.hasResults}
-              active={mode() === "tests"}
-              collabSession={props.collabSession}
-            />
+            <Show
+              when={!props.readOnlyTests}
+              fallback={
+                <div class="flex flex-col h-full min-h-0 overflow-hidden">
+                  <h3 class="panel-title">LOCKED TESTS</h3>
+                  <div class="flex-1 min-h-0 overflow-y-auto">
+                    <ProblemTestCaseList cases={props.testCases as ProblemCase[]} />
+                    <p class="retro-problem-hidden-note">
+                      THE PROBLEM OWNS THESE CASES — ONLY THE MACHINE IS EDITABLE.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="pixel-btn btn-step"
+                    onClick={props.onRunTests}
+                    aria-label="Run the visible test cases locally"
+                  >
+                    RUN VISIBLE CASES
+                  </button>
+                </div>
+              }
+            >
+              <TestPanel
+                testCases={props.testCases}
+                onTestCasesChange={props.onTestCasesChange}
+                onRunTests={props.onRunTests}
+                testResults={props.testResults}
+                hasResults={props.hasResults}
+                active={mode() === "tests"}
+                collabSession={props.collabSession}
+              />
+            </Show>
           </div>
 
           <div class="w-[20%] h-full overflow-hidden flex flex-col">
