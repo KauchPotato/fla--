@@ -13,6 +13,14 @@ interface Contributor {
   added_at: string;
 }
 
+interface PendingInvite {
+  id: string;
+  invitee_id: string;
+  created_at: string;
+  name?: string | null;
+  email?: string | null;
+}
+
 interface InviteModalProps {
   open: boolean;
   fileId: string;
@@ -27,6 +35,8 @@ export default function InviteModal(props: InviteModalProps) {
   const [searching, setSearching] = createSignal(false);
   const [contributors, setContributors] = createSignal<Contributor[]>([]);
   const [contributorDetails, setContributorDetails] = createSignal<User[]>([]);
+  const [pendingInvites, setPendingInvites] = createSignal<PendingInvite[]>([]);
+  const [recentCollaborators, setRecentCollaborators] = createSignal<User[]>([]);
   const [inviting, setInviting] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
 
@@ -43,9 +53,31 @@ export default function InviteModal(props: InviteModalProps) {
   createEffect(() => {
     if (props.open && props.fileId) {
       loadContributors();
+      loadPendingInvites();
+      loadRecentCollaborators();
       setCenterPosition();
     }
   });
+
+  async function loadRecentCollaborators() {
+    try {
+      const res = await fetch("/api/users/recent", { credentials: "include" });
+      if (res.ok) {
+        const rows = await res.json();
+        // The API returns user_id; the modal's User shape uses id
+        setRecentCollaborators(
+          rows.map((r: any) => ({
+            id: r.user_id,
+            name: r.name,
+            email: r.email,
+            image: r.image,
+          })),
+        );
+      }
+    } catch (err) {
+      console.error("Failed to load recent collaborators:", err);
+    }
+  }
 
   function setCenterPosition() {
     setPosX((window.innerWidth - 420) / 2);
@@ -101,6 +133,19 @@ export default function InviteModal(props: InviteModalProps) {
     }
   }
 
+  async function loadPendingInvites() {
+    try {
+      const res = await fetch(`/api/files/${props.fileId}/invites`, {
+        credentials: "include",
+      });
+      if (res.ok) {
+        setPendingInvites(await res.json());
+      }
+    } catch (err) {
+      console.error("Failed to load pending invites:", err);
+    }
+  }
+
   createEffect(() => {
     const q = searchQuery();
     if (searchTimeout) clearTimeout(searchTimeout);
@@ -135,16 +180,15 @@ export default function InviteModal(props: InviteModalProps) {
     setInviting(user.id);
     setError(null);
     try {
-      const res = await fetch(`/api/files/${props.fileId}/contributors`, {
+      const res = await fetch(`/api/files/${props.fileId}/invites`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId: user.id }),
         credentials: "include",
       });
       if (res.ok) {
-        setSearchResults((prev) => prev.filter((u) => u.id !== user.id));
         setSearchQuery("");
-        await loadContributors();
+        await Promise.all([loadContributors(), loadPendingInvites()]);
       } else {
         const data = await res.json();
         setError(data.error || "Failed to invite user");
@@ -153,6 +197,20 @@ export default function InviteModal(props: InviteModalProps) {
       setError("Network error");
     } finally {
       setInviting(null);
+    }
+  }
+
+  async function cancelInvite(inviteId: string) {
+    try {
+      const res = await fetch(`/api/invites/${inviteId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.ok || res.status === 404) {
+        await loadPendingInvites();
+      }
+    } catch (err) {
+      console.error("Failed to cancel invite:", err);
     }
   }
 
@@ -175,6 +233,9 @@ export default function InviteModal(props: InviteModalProps) {
 
   const isContributor = (userId: string) =>
     contributors().some((c) => c.user_id === userId);
+
+  const isPending = (userId: string) =>
+    pendingInvites().some((i) => i.invitee_id === userId);
 
   return (
     <Show when={props.open}>
@@ -282,18 +343,34 @@ export default function InviteModal(props: InviteModalProps) {
                         </div>
                         <button
                           onClick={() => inviteUser(user)}
-                          disabled={inviting() === user.id || isContributor(user.id)}
+                          disabled={
+                            inviting() === user.id ||
+                            isContributor(user.id) ||
+                            isPending(user.id)
+                          }
                           class="px-3 py-1 text-xs font-bold"
                           style={{
                             border: "2px solid var(--ink)",
-                            "background-color":
-                              isContributor(user.id) ? "var(--ink)" : "var(--primary-green)",
+                            "background-color": isPending(user.id)
+                              ? "var(--accent-yellow)"
+                              : isContributor(user.id)
+                                ? "var(--ink)"
+                                : "var(--primary-green)",
                             color: "white",
-                            cursor: isContributor(user.id) ? "default" : "pointer",
+                            cursor:
+                              isContributor(user.id) || isPending(user.id)
+                                ? "default"
+                                : "pointer",
                             opacity: inviting() === user.id ? 0.6 : 1,
                           }}
                         >
-                          {isContributor(user.id) ? "ADDED" : inviting() === user.id ? "..." : "INVITE"}
+                          {isContributor(user.id)
+                            ? "ADDED"
+                            : isPending(user.id)
+                              ? "PENDING"
+                              : inviting() === user.id
+                                ? "..."
+                                : "INVITE"}
                         </button>
                       </div>
                     )}
@@ -303,6 +380,141 @@ export default function InviteModal(props: InviteModalProps) {
               <Show when={error()}>
                 <div class="text-xs text-red-400 mt-2">{error()}</div>
               </Show>
+            </div>
+          </Show>
+
+          <Show
+            when={
+              props.isOwner && recentCollaborators().length > 0
+            }
+          >
+            <div>
+              <label class="block text-xs font-bold mb-2 tracking-wide">
+                RECENT COLLABORATORS
+              </label>
+              <div class="flex flex-col gap-1">
+                <For each={recentCollaborators()}>
+                  {(user) => (
+                    <div
+                      class="flex items-center justify-between p-2"
+                      style={{
+                        border: "1px solid var(--ink)",
+                        "background-color": "var(--bg)",
+                      }}
+                    >
+                      <div class="flex items-center gap-2">
+                        <Show
+                          when={user.image}
+                          fallback={
+                            <div
+                              class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
+                              style={{
+                                "background-color": "var(--primary-blue)",
+                                color: "white",
+                              }}
+                            >
+                              {user.name?.[0] || user.email[0].toUpperCase()}
+                            </div>
+                          }
+                        >
+                          <img
+                            src={user.image!}
+                            alt=""
+                            class="w-8 h-8 rounded-full"
+                          />
+                        </Show>
+                        <div>
+                          <div class="text-sm font-bold">{user.name || "Unknown"}</div>
+                          <div class="text-xs text-gray-400">{user.email}</div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => inviteUser(user)}
+                        disabled={
+                          inviting() === user.id ||
+                          isContributor(user.id) ||
+                          isPending(user.id)
+                        }
+                        class="px-3 py-1 text-xs font-bold"
+                        style={{
+                          border: "2px solid var(--ink)",
+                          "background-color": isPending(user.id)
+                            ? "var(--accent-yellow)"
+                            : isContributor(user.id)
+                              ? "var(--ink)"
+                              : "var(--primary-green)",
+                          color: "white",
+                          cursor:
+                            isContributor(user.id) || isPending(user.id)
+                              ? "default"
+                              : "pointer",
+                          opacity: inviting() === user.id ? 0.6 : 1,
+                        }}
+                      >
+                        {isContributor(user.id)
+                          ? "ADDED"
+                          : isPending(user.id)
+                            ? "PENDING"
+                            : inviting() === user.id
+                              ? "..."
+                              : "INVITE"}
+                      </button>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </div>
+          </Show>
+
+          <Show when={props.isOwner && pendingInvites().length > 0}>
+            <div>
+              <label class="block text-xs font-bold mb-2 tracking-wide">
+                PENDING INVITATIONS ({pendingInvites().length})
+              </label>
+              <div class="flex flex-col gap-1">
+                <For each={pendingInvites()}>
+                  {(invite) => (
+                    <div
+                      class="flex items-center justify-between p-2"
+                      style={{
+                        border: "1px solid var(--ink)",
+                        "background-color": "var(--bg)",
+                      }}
+                    >
+                      <div class="flex items-center gap-2">
+                        <div
+                          class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
+                          style={{
+                            "background-color": "var(--accent-yellow)",
+                            color: "white",
+                          }}
+                        >
+                          {(invite.name || invite.email || "?")[0].toUpperCase()}
+                        </div>
+                        <div>
+                          <div class="text-sm font-bold">
+                            {invite.name || "Unknown"}
+                          </div>
+                          <div class="text-xs text-gray-400">
+                            {invite.email || "Awaiting response"}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => cancelInvite(invite.id)}
+                        class="px-2 py-1 text-xs"
+                        style={{
+                          border: "2px solid var(--ink)",
+                          "background-color": "var(--primary-red, #ff4444)",
+                          color: "white",
+                        }}
+                      >
+                        CANCEL
+                      </button>
+                    </div>
+                  )}
+                </For>
+              </div>
             </div>
           </Show>
 

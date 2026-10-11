@@ -1,0 +1,343 @@
+/* Daily puzzle surface. Tokens only, so the dark theme in tokens.css applies. */
+
+.retro-daily-page {
+  height: 100vh;
+  overflow-y: auto;
+  background-color: var(--bg);
+}
+
+.retro-daily-main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 3rem;
+}
+
+/* Top strip: date, kind, streak, countdown */
+.retro-daily-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  background-color: var(--surface);
+  border: 4px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+
+.retro-daily-chip {
+  font-family: var(--font-retro);
+  font-size: 8px;
+  color: var(--white);
+  padding: 5px 7px;
+  border: 3px solid var(--ink);
+  background-color: var(--primary-blue);
+  text-shadow: 1px 1px 0 var(--black);
+}
+
+.retro-daily-chip-build {
+  background-color: var(--primary-green);
+}
+
+.retro-daily-streak {
+  font-family: var(--font-retro);
+  font-size: 9px;
+  color: var(--ink);
+  background-color: var(--accent-yellow);
+  border: 3px solid var(--ink);
+  padding: 4px 7px;
+}
+
+.retro-daily-countdown {
+  margin-left: auto;
+  font-family: var(--font-retro);
+  font-size: 8px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.retro-daily-countdown span {
+  color: var(--text-blue);
+}
+
+/* The guess grid. Every row shares one column template — label column, one
+ * column per prediction, score column — which is what makes the separators and
+ * the inputs above them line up down the board instead of centring per row. */
+.retro-daily-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.retro-daily-row,
+.retro-daily-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.retro-daily-row {
+  display: grid;
+  grid-template-columns: var(--daily-cols, 5rem auto auto);
+  align-items: center;
+  justify-items: start;
+  gap: 6px 10px;
+}
+
+/* A probe answers no column in particular, so it runs under all of them. */
+.retro-daily-probe-body {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.retro-daily-slot {
+  min-width: 0;
+}
+
+.retro-daily-row-label {
+  font-family: var(--font-retro);
+  font-size: 8px;
+  color: var(--text);
+  opacity: 0.7;
+  margin-right: 6px;
+  min-width: 4.5rem;
+  text-align: right;
+}
+
+/* One prediction inside a guess row. A guess is several predictions, so each
+ * gets its input written above it and a rule down its left: without both, three
+ * runs of cells read as one long answer with junk after it. */
+.retro-daily-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 3px solid var(--ink);
+}
+
+.retro-daily-slot:first-of-type {
+  border-left: none;
+  padding-left: 0;
+}
+
+.retro-daily-slot-input {
+  font-family: var(--font-retro);
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: var(--text);
+  opacity: 0.6;
+}
+
+.retro-daily-score {
+  align-self: center;
+  margin-left: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-retro);
+  font-size: 8px;
+  color: var(--text);
+  background-color: var(--surface-light);
+  border: 3px solid var(--ink);
+}
+
+.retro-daily-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 4px;
+  font-family: var(--font-retro);
+  font-size: 10px;
+  /* An unscored cell sits on --surface-light, and --light-text IS that colour in
+     the light theme — cream on cream. Only the scored states, which paint
+     themselves dark, may use it. */
+  color: var(--text);
+  background-color: var(--surface-light);
+  border: 3px solid var(--ink);
+  box-sizing: border-box;
+}
+
+.retro-daily-cell-exact {
+  background-color: var(--accept-green);
+  color: var(--white);
+}
+
+.retro-daily-cell-wrong {
+  background-color: var(--tape-strip-bg);
+  color: var(--light-text);
+  opacity: 0.85;
+}
+
+.retro-daily-cell-result {
+  min-width: 46px;
+  font-size: 8px;
+}
+
+.retro-daily-cell-empty {
+  background-color: transparent;
+  border-style: dashed;
+  border-color: var(--ink);
+}
+
+.retro-daily-probe-tape {
+  font-family: "Lucida Console", Monaco, monospace;
+  font-size: 12px;
+  color: var(--text);
+  background-color: var(--surface-light);
+  border: 3px solid var(--ink);
+  padding: 2px 6px;
+}
+
+.retro-daily-hint {
+  font-family: "Lucida Console", Monaco, monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--text);
+  opacity: 0.8;
+}
+
+/* Inputs */
+.retro-daily-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* The row you are writing. Its boxes live in the same columns as the guess
+ * groups above them, so each tape box is visibly the answer to the input it sits
+ * under — which a form below the board could not say. */
+.retro-daily-compose .retro-daily-slot {
+  align-items: stretch;
+  gap: 5px;
+}
+
+.retro-daily-compose input,
+.retro-daily-compose select {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: "Lucida Console", Monaco, monospace;
+  font-size: 12px;
+  color: var(--text);
+  background-color: var(--input-bg);
+  border: 3px solid var(--ink);
+  padding: 4px 6px;
+}
+
+.retro-daily-compose .retro-daily-slot-input {
+  text-align: left;
+}
+
+.retro-daily-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.retro-daily-actions .pixel-btn {
+  font-size: 9px;
+  padding: 10px 12px;
+}
+
+.retro-daily-actions .pixel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.retro-daily-status {
+  font-family: var(--font-retro);
+  font-size: 8px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+/* Lockout and reveal */
+.retro-daily-lock {
+  margin-top: 16px;
+  padding: 14px;
+  text-align: center;
+  background-color: var(--surface);
+  border: 4px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.retro-daily-lock-title {
+  font-family: var(--font-retro);
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--text);
+}
+
+.retro-daily-reveal {
+  margin-top: 16px;
+  padding: 12px;
+  background-color: var(--surface-light);
+  border: 4px solid var(--ink);
+}
+
+.retro-daily-reveal h3 {
+  font-family: var(--font-retro);
+  font-size: 9px;
+  margin-bottom: 8px;
+}
+
+.retro-daily-reveal pre {
+  font-family: "Lucida Console", Monaco, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+/* Heatmap */
+.retro-daily-heatmap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 16px);
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.retro-daily-heat-cell {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  background-color: var(--surface-light);
+}
+
+.retro-daily-heat-solved {
+  background-color: var(--accept-green);
+}
+
+.retro-daily-heat-missed {
+  background-color: var(--danger-red);
+}
+
+.retro-daily-heat-played {
+  background-color: var(--accent-yellow);
+}
+
+.retro-daily-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-daily-cell,
+  .retro-daily-heat-cell {
+    transition: none;
+  }
+}

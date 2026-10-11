@@ -197,4 +197,62 @@ describe("CodeEditor Component", () => {
       expect(header?.style.cursor).toBe("row-resize");
     });
   });
+
+  describe("problem mode", () => {
+    const cases = [
+      { id: "1", name: "no ones", input: "00", expectedOutput: "00", expected: "acc" as const, cutoff: 0 },
+    ];
+
+    function renderLocked(onRunTests = vi.fn()) {
+      render(
+        () => (
+          <CodeEditor
+            testCases={cases}
+            onTestCasesChange={() => {}}
+            onRunTests={onRunTests}
+            hasResults={false}
+            singleInput="1011"
+            readOnlyTests
+          />
+        ),
+        container,
+      );
+      return onRunTests;
+    }
+
+    it("replaces the editable tests panel with a locked list", () => {
+      renderLocked();
+      const text = container.textContent ?? "";
+      expect(text).toContain("LOCKED TESTS");
+      expect(text).toContain("no ones");
+      expect(text).toContain("RUN VISIBLE CASES");
+      expect(text).not.toContain("RUN TESTS (");
+    });
+
+    it("runs the visible cases locally from the locked panel", () => {
+      const onRunTests = renderLocked();
+      const button = [...container.querySelectorAll("button")].find(
+        (b) => b.textContent === "RUN VISIBLE CASES",
+      ) as HTMLButtonElement;
+      button.click();
+      expect(onRunTests).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the editable panel when not in problem mode", () => {
+      render(
+        () => (
+          <CodeEditor
+            testCases={cases}
+            onTestCasesChange={() => {}}
+            onRunTests={() => {}}
+            hasResults={false}
+            singleInput="1011"
+          />
+        ),
+        container,
+      );
+      expect(container.textContent).not.toContain("LOCKED TESTS");
+      expect(container.textContent).toContain("RUN TESTS (1)");
+    });
+  });
 });

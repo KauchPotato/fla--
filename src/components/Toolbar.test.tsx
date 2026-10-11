@@ -810,4 +810,74 @@ describe("Toolbar Component", () => {
     (machine as any).variant = "single-tape";
     (machine as any).tapeCount = 1;
   });
+
+  describe("problem mode", () => {
+    const buttonLabels = (root: HTMLElement) =>
+      [...root.querySelectorAll("button")].map((b) => b.textContent);
+
+    it("hides SUBMIT when there is no submit handler", () => {
+      render(() => <Toolbar {...makeProps()} />, container);
+      expect(buttonLabels(container)).not.toContain("SUBMIT");
+    });
+
+    it("calls the submit handler", () => {
+      const onSubmit = vi.fn();
+      render(() => <Toolbar {...makeProps({ onSubmit })} />, container);
+      const submit = [...container.querySelectorAll("button")].find(
+        (b) => b.textContent === "SUBMIT",
+      ) as HTMLButtonElement;
+      submit.click();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops SAVE and INVITE when the problem panel owns them", () => {
+      render(
+        () =>
+          <Toolbar
+            {...makeProps({
+              onSubmit: vi.fn(),
+              filename: "Even Number Of Ones",
+              fileId: "f1",
+              isOwner: true,
+            })}
+          />,
+        container,
+      );
+      expect(buttonLabels(container)).not.toContain("SAVE");
+      expect(buttonLabels(container)).not.toContain("INVITE");
+    });
+
+    it("disables and dots SUBMIT while a submission is in flight", () => {
+      render(
+        () => <Toolbar {...makeProps({ onSubmit: vi.fn(), submitting: true })} />,
+        container,
+      );
+      const submit = container.querySelector(
+        "button[aria-label='Submit your machine for grading']",
+      ) as HTMLButtonElement;
+      expect(submit.disabled).toBe(true);
+      expect(submit.textContent).toBe("...");
+    });
+
+    it("keeps the name visible but not editable on a problem page", () => {
+      render(
+        () => (
+          <Toolbar
+            {...makeProps({ filename: "Even Number Of Ones", nameEditable: false })}
+          />
+        ),
+        container,
+      );
+      const nameButton = [...container.querySelectorAll("button")].find(
+        (b) => b.textContent === "Even Number Of Ones",
+      ) as HTMLButtonElement;
+      expect(nameButton.title).toBe("");
+
+      nameButton.click();
+      const hasRenameField = [...container.querySelectorAll("input")].some(
+        (i) => (i as HTMLInputElement).value === "Even Number Of Ones",
+      );
+      expect(hasRenameField).toBe(false);
+    });
+  });
 });

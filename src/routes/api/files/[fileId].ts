@@ -65,14 +65,16 @@ export async function GET(event) {
 
   if (!upstream.ok) return new Response("Not found", { status: 404 });
 
-  return new Response(upstream.body, {
-    headers: {
-      "Content-Type": version.mime_type ?? "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(file.filename)}"`,
-      "X-Version-Number": String(version.version_number),
-      "X-Owned": String(file.user_id === session.user.id),
-    },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": version.mime_type ?? "application/octet-stream",
+    "Content-Disposition": `attachment; filename="${encodeURIComponent(file.filename)}"`,
+    "X-Version-Number": String(version.version_number),
+    "X-Owned": String(file.user_id === session.user.id),
+  };
+  // Tells the editor to reopen the statement this solution was written for.
+  if (file.problem_slug) headers["X-Problem-Slug"] = file.problem_slug;
+
+  return new Response(upstream.body, { headers });
 }
 
 // PUT /api/files/:fileId — save a new version (this is what "edit and save" calls)
@@ -226,6 +228,14 @@ export async function DELETE(event) {
     file.id,
     session.user.id,
   ]);
+
+  // Best-effort: drop the collab room's persisted updates so a deleted file
+  // cannot resurrect on the yjs server (FK cascade doesn't cover yjs_updates)
+  try {
+    await pool.query(`DELETE FROM yjs_updates WHERE room_name = $1`, [file.id]);
+  } catch (err) {
+    console.error("Failed to clean up yjs_updates:", err);
+  }
 
   return new Response(null, { status: 204 });
 }

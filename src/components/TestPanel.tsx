@@ -1,6 +1,6 @@
 import { createMemo, createSignal, createEffect, onMount, onCleanup, For, Show } from "solid-js";
 import type { TestCase } from "./TestModal";
-import testParser from "../engine/testParser";
+import testParser, { serializeTests } from "../engine/testParser";
 import type { MarkerTestResult } from "../engine/marker";
 import { applyTextDiff, type CollabSession } from "../collab/collabSession";
 import { lexerHighlighting } from "../engine/compiler/lexerHighlighting";
@@ -33,15 +33,6 @@ import {
   closeBracketsKeymap,
 } from "@codemirror/autocomplete";
 import { lintKeymap } from "@codemirror/lint";
-
-export function serializeTests(cases: TestCase[]): string {
-  return cases
-    .map(
-      (c) =>
-        `makeiotest(${c.name}, ${c.cutoff}, ${c.input}, ${c.expectedOutput || "*"}, ${c.expected});`,
-    )
-    .join("\n");
-}
 
 export interface TestPanelProps {
   testCases: TestCase[];

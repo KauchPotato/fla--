@@ -23,10 +23,27 @@ import TestModal from "./TestModal";
 import type { TestCase, TestResult } from "./TestModal";
 import { TapeVisualizer } from "./TapeVisualizer";
 import type { ComplexityMetrics } from "../engine/simulator";
-import { createCollabSession, type CollabSession } from "../collab/collabSession";
+import { createCollabSession, type CollabSession, type Peer } from "../collab/collabSession";
+
+type CollabUser = { id: string; name?: string | null; email?: string | null };
 import InviteModal from "./InviteModal";
+import ProblemPanel from "./ProblemPanel";
+import {
+  problem,
+  submitting,
+  isProblemMode,
+  isDailyBuild,
+  loadDailyBuild,
+  loadProblem,
+  loadProgress,
+  recordVerdict,
+  submitCurrentProblem,
+  clearProblem,
+} from "../store/problemStore";
+import { commitAnswer, loadToday, today as dailyToday } from "../store/dailyStore";
 
 const PENDING_SAVE_KEY = "fla-pending-machine";
+const PROBLEM_PANEL_KEY = "fla-problem-panel";
 
 /** Adapt our store's MachineData to the engine's TuringMachine interface */
 export function toEngineMachine(): TuringMachine {
@@ -70,8 +87,8 @@ function deserializeMachine(data: any) {
   });
 }
 
-export default function Editor() {
-  const params = useParams<{ fileId?: string; name?: string }>();
+export default function Editor(props: { daily?: boolean }) {
+  const params = useParams<{ fileId?: string; name?: string; slug?: string }>();
   const session = authClient.useSession();
   const [complexity, setComplexity] = createSignal<ComplexityMetrics | null>(
     null,
@@ -136,6 +153,13 @@ export default function Editor() {
 
   // Save state
   const [fileId, setFileId] = createSignal<string | undefined>(params.fileId);
+  // A solution saved from a problem page is a separate document: the problem's
+  // own identity (and the URL) must not move when the solver saves their work.
+  const [solutionFileId, setSolutionFileId] = createSignal<string | undefined>(
+    undefined,
+  );
+  const saveTargetId = () =>
+    isProblemMode() ? solutionFileId() : fileId();
   const [filename, setFilename] = createSignal("Untitled document");
   const [saving, setSaving] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
@@ -146,10 +170,26 @@ export default function Editor() {
   const [collabReady, setCollabReady] = createSignal(false);
   const [fileLoaded, setFileLoaded] = createSignal(false);
   const [isOwner, setIsOwner] = createSignal(false);
+  const [sharedView, setSharedView] = createSignal(false);
   const [inviteModalOpen, setInviteModalOpen] = createSignal(false);
+  const [peers, setPeers] = createSignal<Peer[]>([]);
   let unsubscribePositions: (() => void) | null = null;
+  let unsubscribePeers: (() => void) | null = null;
   let collabDecided = false;
   let componentAlive = true;
+
+  // Autosave: ON by default, locked ON while a collab session is active
+  const [autosavePref, setAutosavePref] = createSignal(
+    (() => {
+      try {
+        return localStorage.getItem("fla-autosave") !== "off";
+      } catch {
+        return true;
+      }
+    })(),
+  );
+  const autosaveEnabled = () => (collabSession() ? true : autosavePref());
+  const autosaveLocked = () => !!collabSession();
 
   // Playback state
   let playHandle: number | undefined;
@@ -178,7 +218,12 @@ export default function Editor() {
     }
     if (!raw) return false;
 
-    let pending: { href?: string; filename?: string; machine?: any };
+    let pending: {
+      href?: string;
+      filename?: string;
+      machine?: any;
+      solutionFileId?: string;
+    };
     try {
       pending = JSON.parse(raw);
     } catch {
@@ -198,11 +243,62 @@ export default function Editor() {
 
     localStorage.removeItem(PENDING_SAVE_KEY);
     if (pending.filename) setFilename(pending.filename);
+    if (pending.solutionFileId) setSolutionFileId(pending.solutionFileId);
     if (pending.machine) deserializeMachine(pending.machine);
     return true;
   }
 
+  /** Cases this caller is allowed to see: public only, or everything for the author. */
+  function applyProblemCases() {
+    const current = problem();
+    if (!current) return;
+    setTestCases(current.cases);
+    setTestResults(undefined);
+    setMarkerResults(undefined);
+  }
+
   onMount(async () => {
+    const slug = params.slug;
+
+    // Today's generated puzzle: the daily row is the whole problem, so there is
+    // no slug to fetch and no progress badge to read. `/api/daily/today` is the
+    // only source, and it has already stripped the reference machine.
+    if (props.daily) {
+      const loaded = await loadToday();
+      const puzzle = loaded?.puzzle;
+      if (!puzzle || puzzle.kind !== "build" || puzzle.problemSlug || !loadDailyBuild(puzzle)) {
+        window.location.href = "/daily";
+        return;
+      }
+      if (!restorePendingSave()) {
+        setFilename(`Daily puzzle ${puzzle.date}`);
+        if (puzzle.starterSource) updateFromSource(puzzle.starterSource);
+      }
+      applyProblemCases();
+      setFileLoaded(true);
+      return;
+    }
+
+    if (slug) {
+      const loaded = await loadProblem(slug, session().data?.user?.id ?? null);
+      if (!loaded) {
+        window.location.href = "/problems";
+        return;
+      }
+      if (!restorePendingSave()) {
+        const current = problem()!;
+        setFilename(current.title);
+        if (current.starterSource) updateFromSource(current.starterSource);
+      }
+      applyProblemCases();
+      if (session().data?.user) void loadProgress(slug);
+      // Ask whether this problem is today's puzzle: same editor, but a SUBMIT
+      // now spends one of the day's graded guesses.
+      void loadToday();
+      setFileLoaded(true);
+      return;
+    }
+
     if (restorePendingSave()) {
       setFileLoaded(true);
       return;
@@ -233,7 +329,20 @@ export default function Editor() {
 
           const owned = res.headers.get("X-Owned") !== "false";
           setIsOwner(owned);
+          setSharedView(!owned);
           if (!owned) setFileId(undefined);
+
+          // A solution file knows which problem it answers, so the statement
+          // reopens beside it. Own files keep pointing at themselves on save.
+          const linkedSlug = res.headers.get("X-Problem-Slug");
+          if (
+            linkedSlug &&
+            (await loadProblem(linkedSlug, session().data?.user?.id ?? null))
+          ) {
+            if (owned) setSolutionFileId(params.fileId);
+            applyProblemCases();
+            void loadProgress(linkedSlug);
+          }
 
           try {
             const data = JSON.parse(text);
@@ -280,36 +389,62 @@ export default function Editor() {
     fetch(`/api/files/${fileIdVal}/contributors/check`, {
       credentials: "include",
     })
-      .then((r) => (r.ok ? r.json() : { canCollab: false }))
-      .then(({ canCollab }) => {
+      .then((r) =>
+        r.ok ? r.json() : { canCollab: false, status: r.status }
+      )
+      .then(({ canCollab, status }) => {
         if (!componentAlive) return;
-        if (canCollab) {
-          setCurrentUserId(user.id);
-          const collab = createCollabSession({
-            fileId: fileIdVal,
-            userName: user.name || user.email || "Anonymous",
-            userId: user.id,
-            initialContent: source(),
-          });
-          setCollabSession(collab);
-          setMachineCollabSession(collab);
-
-          // Listen for remote state position changes
-          unsubscribePositions = collab.onStatePositionsChange(() => {
-            const positions = collab.getStatePositions();
-            applyStatePositions(positions);
-          });
+        console.log(`[collab] check room=${fileIdVal} canCollab=${canCollab} status=${status ?? "ok"}`);
+        if (!canCollab) {
+          console.warn(
+            `[collab] no session for file ${fileIdVal} (check status: ${status ?? "ok"})`,
+          );
         }
+        if (canCollab) startCollab(fileIdVal, user);
         setCollabReady(true);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error("[collab] access check failed:", err);
         if (componentAlive) setCollabReady(true);
       });
   });
 
+  function startCollab(fid: string, user: CollabUser) {
+    console.log(`[collab] starting session room=${fid} initialContentLen=${source().length}`);
+    setCurrentUserId(user.id);
+    const collab = createCollabSession({
+      fileId: fid,
+      userName: user.name || user.email || "Anonymous",
+      userId: user.id,
+      initialContent: source(),
+    });
+    setCollabSession(collab);
+    setMachineCollabSession(collab);
+
+    // Listen for remote state position changes
+    unsubscribePositions = collab.onStatePositionsChange(() => {
+      const positions = collab.getStatePositions();
+      applyStatePositions(positions);
+    });
+    // Live presence list
+    unsubscribePeers = collab.onPeersChange(() => setPeers(collab.getPeers()));
+    setPeers(collab.getPeers());
+  }
+
+  function stopCollab() {
+    unsubscribePositions?.();
+    unsubscribePeers?.();
+    unsubscribePositions = null;
+    unsubscribePeers = null;
+    collabSession()?.destroy();
+    setCollabSession(null);
+    setMachineCollabSession(null);
+    setPeers([]);
+  }
+
   createEffect(() => {
     const _ = source();
-    if (fileId()) {
+    if (saveTargetId()) {
       setDirty(true);
       setSaved(false);
     }
@@ -318,9 +453,10 @@ export default function Editor() {
   onCleanup(() => {
     componentAlive = false;
     stopPlaying();
-    unsubscribePositions?.();
-    collabSession()?.destroy();
+    stopCollab();
+    window.clearTimeout(autosaveHandle);
     setCurrentUserId(null);
+    clearProblem();
   });
 
   function stopPlaying() {
@@ -747,6 +883,7 @@ export default function Editor() {
             href: window.location.href,
             filename: filename(),
             machine: JSON.parse(serializeMachine()),
+            solutionFileId: solutionFileId(),
           }),
         );
       } catch (err) {
@@ -765,9 +902,16 @@ export default function Editor() {
       const fd = new FormData();
       fd.append("file", new File([blob], `${filename()}.json`));
 
+      const target = saveTargetId();
+      const slug = problem()?.slug;
+      // Only a brand-new solution can carry the problem link; an update keeps
+      // the column the row was created with. A generated daily has no row in
+      // `problems`, so linking to its synthetic slug would dangle.
+      if (!target && slug && !isDailyBuild()) fd.append("problemSlug", slug);
+
       let res: Response;
-      if (fileId()) {
-        res = await fetch(`/api/files/${fileId()}`, {
+      if (target) {
+        res = await fetch(`/api/files/${target}`, {
           method: "PUT",
           body: fd,
           credentials: "include",
@@ -782,10 +926,15 @@ export default function Editor() {
 
       if (res.ok) {
         const data = await res.json();
-        if (!fileId()) {
+        if (!target) {
           const newFileId = data.file_id || data.id;
-          setFileId(newFileId);
-          window.history.replaceState({}, "", `/documents/${newFileId}`);
+          if (isProblemMode()) {
+            // The solution is a side document: the problem page keeps its URL.
+            setSolutionFileId(newFileId);
+          } else {
+            setFileId(newFileId);
+            window.history.replaceState({}, "", `/documents/${newFileId}`);
+          }
         }
         setSaved(true);
         setDirty(false);
@@ -797,6 +946,173 @@ export default function Editor() {
     } finally {
       setSaving(false);
     }
+  }
+
+  const forkName = () => `Fork of: ${filename()}`;
+
+  // Anything the viewer doesn't own — someone's shared doc or a built-in
+  // example — forks instead of saving.
+  const isExampleDoc = () =>
+    !!params.name && !fileId() && !!examples[params.name];
+  const forkMode = () =>
+    !isProblemMode() && (sharedView() || isExampleDoc());
+
+  // Non-owners fork a shared document: they get their own copy, owned by
+  // them, and collab re-points at the new (empty) room which seeds from the
+  // current content. Forks never carry the problem slug.
+  async function handleFork() {
+    const user = session().data?.user;
+    if (!user) {
+      try {
+        localStorage.setItem(
+          PENDING_SAVE_KEY,
+          JSON.stringify({
+            href: window.location.href,
+            filename: forkName(),
+            machine: JSON.parse(serializeMachine()),
+          }),
+        );
+      } catch (err) {
+        console.error("Failed to stash machine before login:", err);
+      }
+      window.location.href = `/login?redirect=${encodeURIComponent(
+        window.location.pathname + window.location.search,
+      )}`;
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const content = serializeMachine();
+      const blob = new Blob([content], { type: "application/json" });
+      const fd = new FormData();
+      fd.append("file", new File([blob], `${forkName()}.json`));
+
+      const res = await fetch("/api/files", {
+        method: "POST",
+        body: fd,
+        credentials: "include",
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const newFileId = data.file_id || data.id;
+        setFileId(newFileId);
+        setIsOwner(true);
+        setSharedView(false);
+        setFilename(forkName());
+        setSaved(true);
+        setDirty(false);
+        window.history.replaceState({}, "", `/documents/${newFileId}`);
+
+        // Re-point collab at the fork's own room. collabReady must flip so
+        // the code editor remounts with a yCollab binding for the NEW ytext.
+        stopCollab();
+        setCollabReady(false);
+        startCollab(newFileId, user);
+        setCollabReady(true);
+      } else {
+        console.error("Fork failed:", res.status, await res.text());
+      }
+    } catch (err) {
+      console.error("Fork error:", err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Autosave: silent PUT of the machine JSON after 2s of no changes. Only
+  // meaningful for owned, saved documents outside problem mode; collab locks
+  // it ON.
+  let autosaveHandle: number | undefined;
+
+  async function autosavePut() {
+    const target = saveTargetId();
+    if (!target || saving()) return;
+    setSaving(true);
+    try {
+      const content = serializeMachine();
+      const blob = new Blob([content], { type: "application/json" });
+      const fd = new FormData();
+      fd.append("file", new File([blob], `${filename()}.json`));
+      const res = await fetch(`/api/files/${target}`, {
+        method: "PUT",
+        body: fd,
+        credentials: "include",
+      });
+      if (res.ok) {
+        setSaved(true);
+        setDirty(false);
+      } else {
+        console.error("Autosave failed:", res.status, await res.text());
+      }
+    } catch (err) {
+      console.error("Autosave error:", err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  createEffect(() => {
+    const _ = source();
+    if (!fileLoaded()) return;
+    if (!autosaveEnabled() || sharedView() || isProblemMode()) return;
+    const target = saveTargetId();
+    if (!target || !dirty()) return;
+    window.clearTimeout(autosaveHandle);
+    autosaveHandle = window.setTimeout(() => {
+      if (dirty() && !saving()) void autosavePut();
+    }, 2000);
+  });
+
+  function handleToggleAutosave() {
+    setAutosavePref((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("fla-autosave", next ? "on" : "off");
+      } catch {
+        // preference persistence is best-effort
+      }
+      return next;
+    });
+  }
+
+  /**
+   * Today's puzzle when the open problem is the scheduled build daily — either a
+   * catalog problem (`/problems/[slug]`) or a generated one (`/daily/build`),
+   * which is why the match is on the daily's own slug rather than on a problem.
+   * The editor is the same surface either way; only what a SUBMIT costs changes.
+   */
+  function dailyBuild() {
+    const daily = dailyToday();
+    const current = problem();
+    if (!daily?.puzzle || daily.puzzle.kind !== "build") return null;
+    if (!current || daily.puzzle.slug !== current.slug) return null;
+    return daily;
+  }
+
+  async function handleSubmit() {
+    const machine = JSON.parse(serializeMachine());
+    const daily = dailyBuild();
+
+    if (daily) {
+      const budget = daily.puzzle!.answerBudget;
+      const result = await commitAnswer({ machine });
+      if (result) {
+        recordVerdict({
+          accepted: result.accepted,
+          passed: result.passed ?? 0,
+          total: result.total,
+          cases: result.cases ?? [],
+          notes: result.notes ?? [],
+          recorded: true,
+          attempts: budget - result.answersLeft,
+        });
+      }
+      return;
+    }
+
+    if (isProblemMode()) await submitCurrentProblem(machine);
   }
 
   function handleBack() {
@@ -854,6 +1170,69 @@ export default function Editor() {
     document.addEventListener("mouseup", onUp);
   }
 
+  // Problem panel: width and collapsed state survive reloads.
+  const MIN_PANEL = 280;
+  const MAX_PANEL = 640;
+  let panelEl: HTMLDivElement | undefined;
+
+  function readPanelPref(): { collapsed: boolean; width: number } {
+    const fallback = { collapsed: false, width: 360 };
+    try {
+      const raw = localStorage.getItem(PROBLEM_PANEL_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      const width = Number(parsed?.width);
+      return {
+        collapsed: !!parsed?.collapsed,
+        width: Number.isFinite(width) ? Math.min(MAX_PANEL, Math.max(MIN_PANEL, width)) : fallback.width,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writePanelPref(collapsed: boolean, width: number) {
+    try {
+      localStorage.setItem(PROBLEM_PANEL_KEY, JSON.stringify({ collapsed, width }));
+    } catch {
+      /* storage is a convenience here, not a requirement */
+    }
+  }
+
+  const panelPref = readPanelPref();
+  const [panelCollapsed, setPanelCollapsed] = createSignal(panelPref.collapsed);
+  // Only the initial width: dragging writes to the element directly.
+  const [panelWidth] = createSignal(panelPref.width);
+
+  function toggleProblemPanel() {
+    const next = !panelCollapsed();
+    setPanelCollapsed(next);
+    writePanelPref(next, panelEl?.getBoundingClientRect().width ?? panelWidth());
+  }
+
+  function handlePanelDividerMouseDown(e: MouseEvent) {
+    if (!panelEl) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = panelEl.getBoundingClientRect().width;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (ev: MouseEvent) => {
+      const newW = Math.min(MAX_PANEL, Math.max(MIN_PANEL, startW + (ev.clientX - startX)));
+      panelEl!.style.width = newW + "px";
+    };
+    const onUp = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      writePanelPref(panelCollapsed(), panelEl?.getBoundingClientRect().width ?? panelWidth());
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
+
   return (
     <div class="flex flex-col h-screen w-screen overflow-hidden">
       <Toolbar
@@ -875,17 +1254,66 @@ export default function Editor() {
         onEditTestCases={handleEditTestCases}
         onViewResults={handleViewResults}
         hasResults={testResults() !== undefined}
-        onSave={handleSave}
+        onSave={isProblemMode() || forkMode() ? undefined : handleSave}
+        onFork={forkMode() ? handleFork : undefined}
+        forkMode={forkMode()}
         saving={saving()}
         saved={saved() && !dirty()}
+        onSubmit={isProblemMode() ? handleSubmit : undefined}
+        submitting={submitting()}
         filename={filename()}
+        nameEditable={!isProblemMode()}
         fileId={fileId()}
         onRename={handleRename}
         onBack={handleBack}
-        onInvite={() => setInviteModalOpen(true)}
+        onInvite={isProblemMode() ? undefined : () => setInviteModalOpen(true)}
         isOwner={isOwner()}
+        showAutosave={!isProblemMode() && !!fileId() && isOwner()}
+        autosave={autosaveEnabled()}
+        autosaveLocked={autosaveLocked()}
+        onToggleAutosave={handleToggleAutosave}
+        peers={peers()}
       />
       <div class="flex flex-1 overflow-hidden">
+        <Show when={problem()}>
+          <Show
+            when={!panelCollapsed()}
+            fallback={
+              <button
+                type="button"
+                class="retro-problem-expand"
+                onClick={toggleProblemPanel}
+                aria-label="Show the question panel"
+              >
+                QUEST
+              </button>
+            }
+          >
+            <div
+              ref={(el: HTMLDivElement) => (panelEl = el)}
+              class="retro-problem-shell p-2"
+              style={{ width: panelWidth() + "px" }}
+            >
+              <ProblemPanel
+                onCollapse={toggleProblemPanel}
+                onSubmit={handleSubmit}
+                onSave={handleSave}
+                saving={saving()}
+                saved={saved() && !dirty()}
+                daily={(() => {
+                  const daily = dailyBuild();
+                  if (!daily) return null;
+                  return {
+                    answersLeft: daily.answersLeft,
+                    locked: !daily.solved && daily.answersLeft === 0,
+                    solved: daily.solved,
+                  };
+                })()}
+              />
+            </div>
+            <div class="retro-problem-divider" onMouseDown={handlePanelDividerMouseDown} />
+          </Show>
+        </Show>
         <div class="overflow-hidden flex-1 p-2 flex flex-col gap-0">
           <div style={{ "flex": "1", "min-height": "0" }}>
             <DiagramView
@@ -937,6 +1365,7 @@ export default function Editor() {
             testResults={markerResults()}
             hasResults={testResults() !== undefined}
             singleInput={input()}
+            readOnlyTests={isProblemMode()}
             collabSession={collabReady() ? collabSession() : null}
             ready={collabReady()}
             onSelectConfig={(cfg) => setConfig(cfg)}

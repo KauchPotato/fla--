@@ -6,6 +6,7 @@ import { machine, setVariant, setTapeCount } from "../store/machineStore";
 import type { State, Transition, Variant } from "../engine/types";
 import { isMultiTapeVariant } from "../engine/tmUtils";
 import { lex } from "../engine/compiler/lexer";
+import type { Peer } from "../collab/collabSession";
 
 export interface ToolbarProps {
   complexity?: ComplexityMetrics | null;
@@ -29,7 +30,18 @@ export interface ToolbarProps {
   onSave?: () => void;
   saving?: boolean;
   saved?: boolean;
+  onFork?: () => void;
+  forkMode?: boolean;
+  showAutosave?: boolean;
+  autosave?: boolean;
+  autosaveLocked?: boolean;
+  onToggleAutosave?: () => void;
+  peers?: Peer[];
+  onSubmit?: () => void;
+  submitting?: boolean;
   filename?: string;
+  /** False on a problem page: the name shown is the question's, not editable. */
+  nameEditable?: boolean;
   fileId?: string;
   onRename?: (name: string) => void;
   onBack?: () => void;
@@ -250,6 +262,35 @@ export default function Toolbar(props: ToolbarProps) {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const [copiedUrl, setCopiedUrl] = createSignal(false);
+  let copiedResetHandle: number | undefined;
+
+  const handleCopyUrl = () => {
+    const url = window.location.href;
+    const done = () => {
+      setCopiedUrl(true);
+      window.clearTimeout(copiedResetHandle);
+      copiedResetHandle = window.setTimeout(() => setCopiedUrl(false), 2000);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(() => {});
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        done();
+      } catch {
+        // clipboard unavailable — nothing to do
+      }
+      ta.remove();
+    }
+  };
+
+  onCleanup(() => window.clearTimeout(copiedResetHandle));
 
   const handleExportPNG = (selection: "diagram" | "table" | "both") => {
     setPngDialogOpen(false);
@@ -501,15 +542,16 @@ export default function Toolbar(props: ToolbarProps) {
               background: "var(--surface-light)",
               border: "4px solid var(--ink)",
               "box-shadow": "6px 4px 0 var(--shadow)",
-              cursor: "pointer",
+              cursor: props.nameEditable === false ? "default" : "pointer",
               "white-space": "nowrap",
               padding: "0 10px",
             }}
             onClick={() => {
+              if (props.nameEditable === false) return;
               setNameInput(props.filename || "Untitled");
               setEditingName(true);
             }}
-            title="Click to rename"
+            title={props.nameEditable === false ? undefined : "Click to rename"}
           >
             {props.filename || "Untitled"}
           </button>
@@ -877,6 +919,50 @@ export default function Toolbar(props: ToolbarProps) {
             "box-sizing": "border-box",
           }}
         >
+          {/* Kept beside SAVE so a collapsed question panel never hides the
+              only way to submit. */}
+          <Show when={props.onSubmit}>
+            <button
+              onClick={props.onSubmit}
+              disabled={props.submitting}
+              aria-label="Submit your machine for grading"
+              style={{
+                ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
+                "font-size": "9px",
+                padding: "0 8px",
+                "background-color": "var(--primary-green)",
+                color: "white",
+                cursor: props.submitting ? "wait" : "pointer",
+                "text-shadow": "1px 1px 0 var(--black)",
+                border: "3px solid var(--ink)",
+              }}
+            >
+              {props.submitting ? "..." : "SUBMIT"}
+            </button>
+          </Show>
+          <Show when={props.onFork}>
+            <button
+              onClick={props.onFork}
+              disabled={props.saving}
+              aria-label="Save a copy of this shared machine to your account"
+              style={{
+                ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
+                "font-size": "9px",
+                padding: "0 8px",
+                "background-color": props.saving
+                  ? "var(--frame-bg)"
+                  : "var(--accent-yellow)",
+                color: props.saving ? "var(--text)" : "white",
+                cursor: props.saving ? "wait" : "pointer",
+                "text-shadow": props.saving ? "none" : "1px 1px 0 var(--black)",
+                border: "3px solid var(--ink)",
+              }}
+            >
+              {props.saving ? "..." : "FORK"}
+            </button>
+          </Show>
           <Show when={props.onSave}>
             <button
               onClick={props.onSave}
@@ -900,6 +986,38 @@ export default function Toolbar(props: ToolbarProps) {
               {props.saving ? "..." : props.saved ? "SAVED" : "SAVE"}
             </button>
           </Show>
+          <Show when={props.showAutosave}>
+            <button
+              onClick={props.onToggleAutosave}
+              disabled={props.autosaveLocked}
+              aria-label={
+                props.autosaveLocked
+                  ? "Autosave is always on while collaborating"
+                  : "Toggle autosave"
+              }
+              title={
+                props.autosaveLocked
+                  ? "Autosave is always on while collaborating"
+                  : undefined
+              }
+              style={{
+                ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
+                "font-size": "9px",
+                padding: "0 8px",
+                "background-color": props.autosave
+                  ? "var(--primary-green)"
+                  : "var(--frame-bg)",
+                color: "white",
+                "text-shadow": "1px 1px 0 var(--black)",
+                border: "3px solid var(--ink)",
+                cursor: props.autosaveLocked ? "not-allowed" : "pointer",
+                opacity: props.autosaveLocked ? 0.85 : 1,
+              }}
+            >
+              AUTO:{props.autosave ? "ON" : "OFF"}
+            </button>
+          </Show>
           <Show when={props.onInvite && props.isOwner && props.fileId}>
             <button
               style={{
@@ -914,6 +1032,27 @@ export default function Toolbar(props: ToolbarProps) {
               onClick={props.onInvite}
             >
               INVITE
+            </button>
+          </Show>
+          <Show when={props.fileId}>
+            <button
+              onClick={handleCopyUrl}
+              aria-label="Copy the share link for this machine"
+              style={{
+                ...btnBaseNoShadow,
+                height: INNER_HEIGHT,
+                "font-size": "9px",
+                padding: "0 8px",
+                "background-color": copiedUrl()
+                  ? "var(--primary-green)"
+                  : "var(--primary-blue)",
+                color: "white",
+                cursor: "pointer",
+                "text-shadow": "1px 1px 0 var(--black)",
+                border: "3px solid var(--ink)",
+              }}
+            >
+              {copiedUrl() ? "COPIED" : "URL"}
             </button>
           </Show>
           <button
@@ -982,6 +1121,38 @@ export default function Toolbar(props: ToolbarProps) {
           <ThemeToggle />
         </div>
       </div>
+      <Show when={props.peers && props.peers.length > 0}>
+        <div
+          class="ml-auto flex items-center gap-2"
+          style={{ height: CONTROL_HEIGHT }}
+        >
+          <For each={props.peers}>
+            {(peer) => (
+              <div
+                title={peer.userName}
+                aria-label={`${peer.userName} is collaborating`}
+                style={{
+                  width: CONTROL_HEIGHT,
+                  height: CONTROL_HEIGHT,
+                  "border-radius": "50%",
+                  "background-color": peer.color,
+                  border: "3px solid var(--ink)",
+                  color: "white",
+                  display: "inline-flex",
+                  "align-items": "center",
+                  "justify-content": "center",
+                  "font-size": "11px",
+                  "font-weight": "bold",
+                  "text-shadow": "1px 1px 0 rgba(0,0,0,0.4)",
+                  flexShrink: 0,
+                }}
+              >
+                {peer.userName[0]?.toUpperCase() || "?"}
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
 
       <Show when={pngDialogOpen()}>
         <div

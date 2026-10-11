@@ -1,131 +1,90 @@
 import { WebSocketServer } from "ws";
 import http from "http";
 import * as Y from "yjs";
-import * as syncProtocol from "y-protocols/sync";
-import * as awarenessProtocol from "y-protocols/awareness";
-import * as encoding from "lib0/encoding";
-import * as decoding from "lib0/decoding";
+import dotenv from "dotenv";
+import path from "path";
+import pg from "pg";
+import { setupWSConnection, setPersistence } from "@y/websocket-server/utils";
+
+dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
+dotenv.config();
 
 const port = parseInt(process.env.YJS_WS_PORT || "1234");
-const docs = new Map();
+const COMPACT_AFTER = parseInt(process.env.YJS_COMPACT_AFTER || "1000");
 
-const messageSync = 0;
-const messageAwareness = 1;
-const messageQueryAwareness = 3;
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+});
 
-function getDoc(docName) {
-  let entry = docs.get(docName);
-  if (!entry) {
-    const doc = new Y.Doc();
-    const awareness = new awarenessProtocol.Awareness(doc);
-    const connections = new Map();
+const REPLAY_ORIGIN = Symbol("yjs-replay");
 
-    awareness.on("update", ({ added, updated, removed }, origin) => {
-      const changedClients = added.concat(updated).concat(removed);
-      const encoder = encoding.createEncoder();
-      encoding.writeVarUint(encoder, messageAwareness);
-      encoding.writeVarUint8Array(
-        encoder,
-        awarenessProtocol.encodeAwarenessUpdate(awareness, changedClients)
+/**
+ * bindState replays a room's persisted updates the first time the room is
+ * opened after a (re)start. It is invoked fire-and-forget, so a very fast
+ * first client may finish its initial sync before the replay lands — it still
+ * receives every replayed update via the live broadcast, so content converges.
+ */
+async function bindState(roomName, ydoc) {
+  // Attach the write log BEFORE the first await so updates applied while the
+  // replay query is in flight (clients connecting in that window) are
+  // persisted too. Replayed rows are tagged with REPLAY_ORIGIN and skipped.
+  ydoc.on("update", (update, origin) => {
+    if (origin === REPLAY_ORIGIN) return;
+    pool
+      .query("INSERT INTO yjs_updates (room_name, update) VALUES ($1, $2)", [
+        roomName,
+        update,
+      ])
+      .catch((err) =>
+        console.error(`[yjs] failed to persist update for ${roomName}:`, err)
       );
-      const message = encoding.toUint8Array(encoder);
-      connections.forEach((_, conn) => {
-        if (conn !== origin) conn.send(message);
-      });
-    });
-
-    doc.on("update", (update, origin) => {
-      const encoder = encoding.createEncoder();
-      encoding.writeVarUint(encoder, messageSync);
-      syncProtocol.writeUpdate(encoder, update);
-      const message = encoding.toUint8Array(encoder);
-      connections.forEach((_, conn) => {
-        if (conn !== origin) conn.send(message);
-      });
-    });
-
-    entry = { doc, awareness, connections };
-    docs.set(docName, entry);
-    console.log(`[${new Date().toISOString()}] Created doc: ${docName}`);
-  }
-  return entry;
-}
-
-function handleConnection(conn, docName) {
-  const { doc, awareness, connections } = getDoc(docName);
-  connections.set(conn, {});
-
-  conn.on("close", () => {
-    connections.delete(conn);
-    awarenessProtocol.removeAwarenessStates(awareness, [doc.clientID], null);
-    if (connections.size === 0) {
-      docs.delete(docName);
-      console.log(`[${new Date().toISOString()}] Deleted doc: ${docName}`);
-    }
   });
 
-  // Send sync step 1
-  const encoder = encoding.createEncoder();
-  encoding.writeVarUint(encoder, messageSync);
-  syncProtocol.writeSyncStep1(encoder, doc);
-  conn.send(encoding.toUint8Array(encoder));
-
-  // Send current awareness states
-  const awarenessStates = awareness.getStates();
-  if (awarenessStates.size > 0) {
-    const encoder = encoding.createEncoder();
-    encoding.writeVarUint(encoder, messageAwareness);
-    encoding.writeVarUint8Array(
-      encoder,
-      awarenessProtocol.encodeAwarenessUpdate(awareness, Array.from(awarenessStates.keys()))
+  try {
+    const { rows } = await pool.query(
+      "SELECT update FROM yjs_updates WHERE room_name = $1 ORDER BY id ASC",
+      [roomName]
     );
-    conn.send(encoding.toUint8Array(encoder));
+    for (const row of rows) {
+      Y.applyUpdate(ydoc, row.update, REPLAY_ORIGIN);
+    }
+    if (rows.length > 0) {
+      console.log(`[yjs] restored room ${roomName} (${rows.length} updates)`);
+    }
+
+    if (rows.length > COMPACT_AFTER) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("DELETE FROM yjs_updates WHERE room_name = $1", [
+          roomName,
+        ]);
+        await client.query(
+          "INSERT INTO yjs_updates (room_name, update) VALUES ($1, $2)",
+          [roomName, Y.encodeStateAsUpdate(ydoc)]
+        );
+        await client.query("COMMIT");
+        console.log(`[yjs] compacted ${rows.length} updates for room ${roomName}`);
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+  } catch (err) {
+    console.error(`[yjs] failed to restore room ${roomName}:`, err);
   }
 }
+
+async function writeState(_roomName, _ydoc) {
+  // Every update is already persisted incrementally; nothing to flush.
+}
+
+setPersistence({ bindState, writeState });
 
 const wss = new WebSocketServer({ noServer: true });
-
-wss.on("connection", (ws, request) => {
-  const docName = request.url.slice(1).split("?")[0] || "default";
-  console.log(`[${new Date().toISOString()}] Client connected to room: ${docName}`);
-  handleConnection(ws, docName);
-
-  ws.on("message", (data) => {
-    try {
-      const { doc, awareness } = getDoc(docName);
-      const decoder = decoding.createDecoder(new Uint8Array(data));
-      const messageType = decoding.readVarUint(decoder);
-
-      switch (messageType) {
-        case messageSync: {
-          const encoder = encoding.createEncoder();
-          encoding.writeVarUint(encoder, messageSync);
-          const syncMessageType = syncProtocol.readSyncMessage(decoder, encoder, doc, ws);
-          const reply = encoding.toUint8Array(encoder);
-          if (reply.length > 1) ws.send(reply);
-          break;
-        }
-        case messageAwareness: {
-          const update = decoding.readVarUint8Array(decoder);
-          awarenessProtocol.applyAwarenessUpdate(awareness, update, ws);
-          break;
-        }
-        case messageQueryAwareness: {
-          const encoder = encoding.createEncoder();
-          encoding.writeVarUint(encoder, messageAwareness);
-          encoding.writeVarUint8Array(
-            encoder,
-            awarenessProtocol.encodeAwarenessUpdate(awareness, Array.from(awareness.getStates().keys()))
-          );
-          ws.send(encoding.toUint8Array(encoder));
-          break;
-        }
-      }
-    } catch (err) {
-      console.error(`[${new Date().toISOString()}] Error:`, err);
-    }
-  });
-});
+wss.on("connection", setupWSConnection);
 
 const server = http.createServer((_req, res) => {
   res.writeHead(200, { "Content-Type": "text/plain" });
@@ -133,12 +92,13 @@ const server = http.createServer((_req, res) => {
 });
 
 server.on("upgrade", (request, socket, head) => {
-  console.log(`[${new Date().toISOString()}] WebSocket upgrade: ${request.url}`);
   wss.handleUpgrade(request, socket, head, (client) => {
     wss.emit("connection", client, request);
   });
 });
 
 server.listen(port, () => {
-  console.log(`[${new Date().toISOString()}] y-websocket server listening on port ${port}`);
+  console.log(
+    `[yjs] y-websocket server listening on ws://localhost:${port} (persistence: postgres)`
+  );
 });

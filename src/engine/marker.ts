@@ -2,6 +2,7 @@ import { BLANK } from "./types";
 import type { Configuration, TuringMachine } from "./types";
 import type { TestCase } from "../components/TestModal";
 import { initialConfiguration, step } from "./simulator";
+import { parseExpected, trimTape } from "./tapeText";
 
 export interface MarkerTestResult {
   testId: string;
@@ -79,17 +80,17 @@ function runWithCutoff(
   };
 }
 
-function trimTape(tape: string[]): string[] {
-  let start = 0;
-  let end = tape.length;
-  while (start < end && tape[start] === BLANK) start++;
-  while (end > start && tape[end - 1] === BLANK) end--;
-  return tape.slice(start, end);
-}
-
-function parseExpected(output: string): string[] {
-  if (output === BLANK || output === "") return [];
-  return output.split("");
+/** How a halted configuration is classified, using the same vocabulary as test cases. */
+export function resultClass(
+  machine: TuringMachine,
+  config: Configuration,
+  cutoff: boolean,
+): TestCase["expected"] {
+  if (cutoff) return "cut";
+  const finalState = machine.states.find((s) => s.id === config.stateId);
+  if (finalState?.isAccept) return "acc";
+  if (finalState?.isReject) return "rej";
+  return "halt";
 }
 
 export function runTests(
@@ -126,16 +127,7 @@ export function runTests(
         );
       });
 
-      let actualResult: TestCase["expected"];
-      if (result.cutoff) {
-        actualResult = "cut";
-      } else if (finalState?.isAccept) {
-        actualResult = "acc";
-      } else if (finalState?.isReject) {
-        actualResult = "rej";
-      } else {
-        actualResult = "halt";
-      }
+      const actualResult = resultClass(machine, finalConfig, result.cutoff);
 
       const resultMatches = test.expected === actualResult;
       const passed = tapeMatches && resultMatches;

@@ -1,6 +1,7 @@
 // src/routes/api/files/index.ts
 import { auth } from "~/lib/auth";
 import { pool } from "~/lib/db";
+import { isValidSlug } from "~/lib/problemRepo";
 import { randomUUID } from "crypto";
 import path from "path";
 
@@ -15,7 +16,7 @@ export async function GET(event) {
 
   const result = await pool.query(
     `SELECT
-        f.id, f.filename, f.created_at, f.updated_at,
+        f.id, f.filename, f.created_at, f.updated_at, f.problem_slug,
         v.version_number, v.mime_type, v.size_bytes
      FROM user_files f
      JOIN LATERAL (
@@ -56,6 +57,10 @@ export async function POST(event) {
   const storagePath = `${randomUUID()}${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
 
+  // Set when the file is a solution saved from a problem page.
+  const rawSlug = formData.get("problemSlug");
+  const problemSlug = typeof rawSlug === "string" && isValidSlug(rawSlug) ? rawSlug : null;
+
   const upstream = await fetch(
     `${FILE_SERVER_URL}/internal/${session.user.id}/${storagePath}`,
     {
@@ -77,8 +82,8 @@ export async function POST(event) {
     await client.query("BEGIN");
 
     const fileResult = await client.query(
-      `INSERT INTO user_files (user_id, filename) VALUES ($1, $2) RETURNING *`,
-      [session.user.id, file.name]
+      `INSERT INTO user_files (user_id, filename, problem_slug) VALUES ($1, $2, $3) RETURNING *`,
+      [session.user.id, file.name, problemSlug]
     );
     const newFile = fileResult.rows[0];
 

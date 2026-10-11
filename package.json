@@ -2,7 +2,7 @@
   "name": "example-basic",
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"vite dev\" \"node yjs-server.mjs\"",
+    "dev": "concurrently \"vite dev\" \"node yjs/yjs-server.mjs\"",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
     "preview": "vite preview",
