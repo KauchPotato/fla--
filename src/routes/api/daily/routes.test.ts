@@ -198,6 +198,26 @@ describe("POST /api/daily/probe", () => {
     expect((await res.json()).probesLeft).toBe(5);
   });
 
+  it("refuses a probe containing symbols the machine cannot read", async () => {
+    // The machine has no rule for `→` or a space: it would halt on the spot and
+    // hand the junk back as a "tape", so the board fills with meaningless rows.
+    const res = await postProbe(makeEvent("/api/daily/probe", { input: "1011 → 1100" }));
+    expect(res.status).toBe(400);
+    const message = (await res.json()).error.join(" ");
+    expect(message).toMatch(/can read|not part of its alphabet/i);
+    // The first offender is the space, which a backtick would render invisible.
+    expect(message).toContain("a space");
+    // It names what you typed and nothing else: Σ of a marker machine contains
+    // the marker, so enumerating it would solve half the puzzle.
+    expect(message).not.toContain("may only contain");
+    expect(state.progress.get(`${PLAYER}|p1`)?.probes ?? 0).toBe(0);
+    expect(state.attempts).toHaveLength(0);
+
+    const letters = await postProbe(makeEvent("/api/daily/probe", { input: "ghjkg" }));
+    expect(letters.status).toBe(400);
+    expect(((await letters.json()).error.join(" ") as string)).toContain("`g`");
+  });
+
   it("has nothing to probe on a build day", async () => {
     state.puzzle = catalogPuzzleRow(todayPuzzleDate());
     const res = await postProbe(makeEvent("/api/daily/probe", { input: "1" }));

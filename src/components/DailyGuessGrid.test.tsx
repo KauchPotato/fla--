@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
-import { render, type DisposeFunction } from "solid-js/web";
+import { For } from "solid-js";
+import { render } from "solid-js/web";
 import DailyGuessGrid, { shareText } from "./DailyGuessGrid";
 import DailyTiles from "./DailyTiles";
 import type { DailyAttemptRow } from "~/engine/dailyTypes";
@@ -28,7 +29,7 @@ const answerRow: DailyAttemptRow = {
 };
 
 let container: HTMLDivElement;
-let dispose: DisposeFunction | undefined;
+let dispose: (() => void) | undefined;
 
 function mount(node: () => unknown) {
   dispose = render(node as any, container);
@@ -68,6 +69,92 @@ describe("DailyGuessGrid", () => {
     // 3 of 4 tape cells + the outcome cell are right; the last cell is wrong.
     expect(cells.filter((c) => c.className.includes("exact"))).toHaveLength(4);
     expect(cells.filter((c) => c.className.includes("wrong"))).toHaveLength(1);
+  });
+
+  it("sizes one shared column per prediction so the rows line up", () => {
+    const twoSlots: DailyAttemptRow = {
+      id: "a4",
+      kind: "answer",
+      createdAt: "2026-10-11T10:03:00Z",
+      payload: { predictions: [{ tape: "1100", result: "halt" }, { tape: "11", result: "halt" }] },
+      accepted: false,
+      slots: [
+        { input: "1011", cellTiles: ["exact", "exact", "exact", "exact"], resultTile: "exact", matched: true, steps: 8 },
+        { input: "111", cellTiles: ["wrong", "wrong"], resultTile: "exact", matched: false, steps: 9 },
+      ],
+    };
+    mount(() => (
+      <DailyGuessGrid attempts={[twoSlots]} slotInputs={["1011", "111"]} answersLeft={1} solved={false} />
+    ));
+    const grid = container.querySelector<HTMLElement>(".retro-daily-grid")!;
+    const columns = grid.style
+      .getPropertyValue("--daily-cols")
+      .split(" ")
+      .filter(Boolean);
+    // label | widest group for slot 1 | widest for slot 2 | score. Every row uses
+    // the same template, so a separator never jumps between guesses — and a column
+    // is never narrower than the tape box that sits under it.
+    expect(columns).toEqual(["5rem", "190px", "158px", "3.5rem"]);
+  });
+
+  it("renders the row being written inside the board, in its own columns", () => {
+    mount(() => (
+      <DailyGuessGrid attempts={[]} slotInputs={["1011", "111"]} answersLeft={2} solved={false}>
+        <div class="retro-daily-row retro-daily-compose">
+          <span class="retro-daily-row-label">PREDICT</span>
+          <For each={["1011", "111"]}>
+            {(input) => (
+              <div class="retro-daily-slot">
+                <label class="retro-daily-slot-input" for={`t-${input}`}>{input}</label>
+                <input id={`t-${input}`} />
+              </div>
+            )}
+          </For>
+          <span />
+        </div>
+      </DailyGuessGrid>
+    ));
+    const grid = container.querySelector(".retro-daily-grid")!;
+    const compose = container.querySelector(".retro-daily-compose")!;
+    // Inside the grid, so it inherits --daily-cols and lines up with the groups.
+    expect(grid.contains(compose)).toBe(true);
+    expect(compose.querySelectorAll(".retro-daily-slot")).toHaveLength(2);
+    expect(text()).toContain("PREDICT");
+  });
+
+  it("labels each prediction and scores the row", () => {
+    const twoSlots: DailyAttemptRow = {
+      id: "a3",
+      kind: "answer",
+      createdAt: "2026-10-11T10:02:00Z",
+      payload: { predictions: [{ tape: "1100", result: "halt" }, { tape: "11", result: "rej" }] },
+      accepted: false,
+      slots: [
+        { input: "1011", cellTiles: ["exact", "exact", "exact", "exact"], resultTile: "exact", matched: true, steps: 8 },
+        { input: "111", cellTiles: ["exact", "wrong"], resultTile: "wrong", matched: false, steps: 9 },
+      ],
+    };
+    mount(() => (
+      <DailyGuessGrid attempts={[twoSlots]} slotInputs={["1011", "111"]} answersLeft={1} solved={false} />
+    ));
+    // Each group carries the input it answers, so the runs of cells cannot be
+    // mistaken for one long tape. (The open-guess placeholder row repeats the
+    // same labels, so look inside the played row.)
+    const guessRow = [...container.querySelectorAll(".retro-daily-row")].find((row) =>
+      row.textContent?.includes("GUESS"));
+    const labels = [...guessRow!.querySelectorAll(".retro-daily-slot-input")].map((el) => el.textContent);
+    expect(labels).toEqual(["1011", "111"]);
+    const score = guessRow!.querySelector(".retro-daily-score");
+    expect(score?.textContent).toBe("1/2");
+    expect(score?.getAttribute("aria-label")).toBe("1 of 2 predictions correct");
+  });
+
+  it("names the empty input rather than leaving a blank label", () => {
+    mount(() => (
+      <DailyGuessGrid attempts={[]} slotInputs={["1011", ""]} answersLeft={1} solved={false} />
+    ));
+    expect([...container.querySelectorAll(".retro-daily-slot-input")].map((el) => el.textContent))
+      .toEqual(["1011", "(empty)"]);
   });
 
   it("leaves placeholders for guesses still available", () => {
@@ -130,9 +217,9 @@ describe("shareText", () => {
     expect(out).toContain("🟩🟩🟩⬛🟨");
   });
 
-  it("formats an unsolved run without claiming a win", () => {
+  it("formats an unsolved run with the best score, not a win", () => {
     const out = shareText("2026-10-11", [answerRow], 3, false, 1);
-    expect(out.split("\n")[0]).toBe("DAILY 2026-10-11 · X/3 ❌");
+    expect(out.split("\n")[0]).toBe("DAILY 2026-10-11 · 0/1 predictions ❌");
   });
 
   it("contains no inputs or tapes", () => {

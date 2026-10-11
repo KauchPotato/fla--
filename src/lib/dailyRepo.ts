@@ -129,6 +129,10 @@ export function publicView(puzzle: DailyPuzzle, options: { isPast: boolean }): D
     answerBudget: puzzle.answerBudget,
     inputs: puzzle.slots.map((slot) => slot.input),
     problemSlug: puzzle.problemSlug,
+    // Σ deliberately is NOT published: the DSL declares a machine's marker symbols
+    // in setAlpha, so listing them here would hand over `x`, `X`/`Y` or `#` — the
+    // very thing a crossing-off black box is hiding. /api/daily/probe checks
+    // against it server-side and names only the symbol you typed.
     ...(stored?.variant ? { variant: stored.variant, tapeCount: stored.tapeCount ?? 1 } : {}),
   };
 

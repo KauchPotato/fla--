@@ -1,3 +1,4 @@
+import { BLANK } from "./types";
 import type { TuringMachine } from "./types";
 import type { TestCase } from "../components/TestModal";
 import { run } from "./simulator";
@@ -52,6 +53,22 @@ export interface PredictionVerdict {
 
 /** A probe runs a stored machine on player-typed text, so the text is bounded. */
 export const MAX_PROBE_INPUT = 32;
+
+/**
+ * The symbols a probe may contain. Σ is the honest answer, but a stored machine
+ * with no declared Σ would otherwise accept `→` and hand the junk back as a tape,
+ * so fall back to everything δ can read (Δ without the blank). Both the route and
+ * the public view call this, which is what keeps the client's warning and the
+ * server's refusal agreeing.
+ */
+export function probeAlphabet(machine: {
+  inputAlphabet?: string[];
+  tapeAlphabet?: string[];
+  blank?: string;
+}): string[] {
+  if (machine.inputAlphabet?.length) return machine.inputAlphabet;
+  return (machine.tapeAlphabet ?? []).filter((symbol) => symbol !== (machine.blank ?? BLANK));
+}
 
 export function validateProbeInput(raw: unknown): string | null {
   if (typeof raw !== "string") return "Probe input must be a string";

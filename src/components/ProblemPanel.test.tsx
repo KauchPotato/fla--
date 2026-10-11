@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, type DisposeFunction } from "solid-js/web";
+import { render } from "solid-js/web";
 import ProblemPanel, { parseStatement, parseInline } from "./ProblemPanel";
 import ProblemTestCaseList from "./ProblemTestCaseList";
 import {
@@ -73,7 +73,7 @@ function verdictFixture(overrides: Partial<SubmissionResult> = {}): SubmissionRe
 }
 
 let container: HTMLDivElement;
-let dispose: DisposeFunction | undefined;
+let dispose: (() => void) | undefined;
 
 function mount() {
   dispose = render(

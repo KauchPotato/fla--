@@ -94,6 +94,34 @@ describe("rowToPuzzle", () => {
 });
 
 describe("publicView — what a solver may be told", () => {
+  it("publishes the variant but never the alphabets", () => {
+    const view = publicView(
+      rowToPuzzle(
+        puzzleFixture({
+          machine: {
+            states: [{ id: "0", label: "q0", isStart: true }],
+            transitions: [],
+            inputAlphabet: ["0", "1", "x"],
+            tapeAlphabet: ["_", "0", "1", "x"],
+            blank: "_",
+            variant: "single-tape",
+            tapeCount: 1,
+          },
+        }),
+      ),
+      { isPast: false },
+    );
+    expect(view.variant).toBe("single-tape");
+    expect(view.tapeCount).toBe(1);
+    // Σ carries the marker for a crossing-off machine (the DSL has to declare it),
+    // so publishing it would name `x` — the symbol the black box is hiding. The
+    // probe route checks against it server-side instead.
+    const text = JSON.stringify(view);
+    expect(text).not.toContain("inputAlphabet");
+    expect(text).not.toContain("tapeAlphabet");
+    expect(text).not.toContain('"x"');
+  });
+
   it("names the puzzle by its problem slug, or by its date when generated", () => {
     expect(publicView(rowToPuzzle(puzzleFixture()), { isPast: false }).slug).toBe("daily-2026-10-11");
     expect(

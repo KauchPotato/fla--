@@ -60,7 +60,9 @@
   color: var(--text-blue);
 }
 
-/* The guess grid */
+/* The guess grid. Every row shares one column template — label column, one
+ * column per prediction, score column — which is what makes the separators and
+ * the inputs above them line up down the board instead of centring per row. */
 .retro-daily-grid {
   display: flex;
   flex-direction: column;
@@ -79,7 +81,23 @@
 }
 
 .retro-daily-row {
-  gap: 10px;
+  display: grid;
+  grid-template-columns: var(--daily-cols, 5rem auto auto);
+  align-items: center;
+  justify-items: start;
+  gap: 6px 10px;
+}
+
+/* A probe answers no column in particular, so it runs under all of them. */
+.retro-daily-probe-body {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.retro-daily-slot {
+  min-width: 0;
 }
 
 .retro-daily-row-label {
@@ -92,6 +110,42 @@
   text-align: right;
 }
 
+/* One prediction inside a guess row. A guess is several predictions, so each
+ * gets its input written above it and a rule down its left: without both, three
+ * runs of cells read as one long answer with junk after it. */
+.retro-daily-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 3px solid var(--ink);
+}
+
+.retro-daily-slot:first-of-type {
+  border-left: none;
+  padding-left: 0;
+}
+
+.retro-daily-slot-input {
+  font-family: var(--font-retro);
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: var(--text);
+  opacity: 0.6;
+}
+
+.retro-daily-score {
+  align-self: center;
+  margin-left: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-retro);
+  font-size: 8px;
+  color: var(--text);
+  background-color: var(--surface-light);
+  border: 3px solid var(--ink);
+}
+
 .retro-daily-cell {
   display: inline-flex;
   align-items: center;
@@ -101,7 +155,10 @@
   padding: 0 4px;
   font-family: var(--font-retro);
   font-size: 10px;
-  color: var(--light-text);
+  /* An unscored cell sits on --surface-light, and --light-text IS that colour in
+     the light theme — cream on cream. Only the scored states, which paint
+     themselves dark, may use it. */
+  color: var(--text);
   background-color: var(--surface-light);
   border: 3px solid var(--ink);
   box-sizing: border-box;
@@ -154,24 +211,18 @@
   margin-top: 14px;
 }
 
-.retro-daily-predict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  background-color: var(--surface-light);
-  border: 3px solid var(--ink);
+/* The row you are writing. Its boxes live in the same columns as the guess
+ * groups above them, so each tape box is visibly the answer to the input it sits
+ * under — which a form below the board could not say. */
+.retro-daily-compose .retro-daily-slot {
+  align-items: stretch;
+  gap: 5px;
 }
 
-.retro-daily-predict label {
-  font-family: var(--font-retro);
-  font-size: 8px;
-  color: var(--text);
-}
-
-.retro-daily-predict input,
-.retro-daily-predict select {
+.retro-daily-compose input,
+.retro-daily-compose select {
+  width: 100%;
+  box-sizing: border-box;
   font-family: "Lucida Console", Monaco, monospace;
   font-size: 12px;
   color: var(--text);
@@ -180,9 +231,8 @@
   padding: 4px 6px;
 }
 
-.retro-daily-predict input {
-  min-width: 8rem;
-  flex: 1;
+.retro-daily-compose .retro-daily-slot-input {
+  text-align: left;
 }
 
 .retro-daily-actions {

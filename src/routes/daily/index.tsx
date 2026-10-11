@@ -287,7 +287,49 @@ export default function DailyPage() {
           slotInputs={puzzle()?.inputs ?? []}
           answersLeft={answersLeft()}
           solved={solved()}
-        />
+        >
+          {/* The row you are writing, inside the board so each box sits under the
+              prediction it answers. As a separate form below it, nothing said
+              which tape box belonged to which input. */}
+          <Show when={canPlay()}>
+            <div class="retro-daily-row retro-daily-compose">
+              <span class="retro-daily-row-label">PREDICT</span>
+              <For each={puzzle()?.inputs ?? []}>
+                {(input, index) => (
+                  <div class="retro-daily-slot">
+                    <label class="retro-daily-slot-input" for={`daily-tape-${index()}`}>
+                      {input || "(empty)"}
+                    </label>
+                    <input
+                      id={`daily-tape-${index()}`}
+                      class="retro-input"
+                      placeholder="tape when it halts"
+                      aria-label={`predicted tape for ${input || "the empty input"}`}
+                      value={tapes()[index()] ?? ""}
+                      onInput={(e) => {
+                        const next = [...tapes()];
+                        next[index()] = e.currentTarget.value;
+                        setTapes(next);
+                      }}
+                    />
+                    <select
+                      aria-label={`predicted outcome for ${input || "the empty input"}`}
+                      value={outcomes()[index()] ?? "halt"}
+                      onChange={(e) => {
+                        const next = [...outcomes()];
+                        next[index()] = e.currentTarget.value as ResultClass;
+                        setOutcomes(next);
+                      }}
+                    >
+                      <For each={RESULTS}>{(option) => <option value={option}>{option}</option>}</For>
+                    </select>
+                  </div>
+                )}
+              </For>
+              <span aria-hidden="true" />
+            </div>
+          </Show>
+        </DailyGuessGrid>
 
         <Show when={canPlay()}>
           <div class="retro-daily-form">
@@ -324,40 +366,10 @@ export default function DailyPage() {
 
             <Show when={reservedInput()}>
               <p class="retro-daily-hint">
-                That input is one of the predictions below, so it cannot be probed —
+                That input is one of the predictions above, so it cannot be probed —
                 it would hand you the answer instead of evidence. Try a string near it.
               </p>
             </Show>
-
-            <For each={puzzle()?.inputs ?? []}>
-              {(input, index) => (
-                <div class="retro-daily-predict">
-                  <label for={`daily-tape-${index()}`}>{input || "(empty)"} →</label>
-                  <input
-                    id={`daily-tape-${index()}`}
-                    class="retro-input"
-                    placeholder="tape when it halts"
-                    value={tapes()[index()] ?? ""}
-                    onInput={(e) => {
-                      const next = [...tapes()];
-                      next[index()] = e.currentTarget.value;
-                      setTapes(next);
-                    }}
-                  />
-                  <select
-                    aria-label={`outcome for input ${input || "(empty)"}`}
-                    value={outcomes()[index()] ?? "halt"}
-                    onChange={(e) => {
-                      const next = [...outcomes()];
-                      next[index()] = e.currentTarget.value as ResultClass;
-                      setOutcomes(next);
-                    }}
-                  >
-                    <For each={RESULTS}>{(option) => <option value={option}>{option}</option>}</For>
-                  </select>
-                </div>
-              )}
-            </For>
           </div>
         </Show>
 

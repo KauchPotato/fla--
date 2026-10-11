@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   gradePrediction,
+  probeAlphabet,
   runProbe,
   validateProbeInput,
   MAX_PROBE_INPUT,
@@ -89,6 +90,19 @@ describe("runProbe", () => {
 
   it("keeps a small budget small", () => {
     expect(runProbe(looping, "0", 20).steps).toBeLessThanOrEqual(21);
+  });
+});
+
+describe("probeAlphabet", () => {
+  it("is Σ when the machine declares one", () => {
+    expect(probeAlphabet({ inputAlphabet: ["0", "1"], tapeAlphabet: ["_", "0", "1", "x"] })).toEqual(["0", "1"]);
+  });
+
+  it("falls back to what δ can read when it does not", () => {
+    // An empty Σ would otherwise let a probe contain anything, and a machine with
+    // no rule for `→` answers by halting where it stands and echoing the junk.
+    expect(probeAlphabet({ inputAlphabet: [], tapeAlphabet: ["_", "0", "1"], blank: "_" })).toEqual(["0", "1"]);
+    expect(probeAlphabet({})).toEqual([]);
   });
 });
 
