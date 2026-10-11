@@ -88,6 +88,8 @@
 
 .retro-brand-button,
 .retro-btn-signin,
+.retro-btn-signout,
+.retro-avatar,
 .retro-btn-welcome,
 .retro-theme-toggle {
   transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -95,6 +97,8 @@
 
 .retro-brand-button:hover,
 .retro-btn-signin:hover,
+.retro-btn-signout:hover,
+.retro-avatar:hover,
 .retro-btn-welcome:hover,
 .retro-theme-toggle:hover {
   transform: translateY(-3px);
@@ -119,6 +123,8 @@
 @media (prefers-reduced-motion: reduce) {
   .retro-brand-button,
   .retro-btn-signin,
+  .retro-btn-signout,
+  .retro-avatar,
   .retro-btn-welcome,
   .retro-theme-toggle {
     transition: none;
