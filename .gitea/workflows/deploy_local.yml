@@ -21,14 +21,19 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build and run Yjs server
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           docker build --network=host -f Dockerfile.yjs -t yjs-server:${{ gitea.sha }} -t yjs-server:latest .
           docker stop yjs-server || true
           docker rm yjs-server || true
+          # DATABASE_URL powers the room persistence (sql/collab.sql must be
+          # applied to this database: psql "$DATABASE_URL" -f sql/collab.sql)
           docker run -d \
             --name yjs-server \
             --network host \
             --restart unless-stopped \
+            -e DATABASE_URL="$DATABASE_URL" \
             yjs-server:${{ gitea.sha }}
 
       - name: Build image
@@ -78,7 +83,5 @@ jobs:
 
           rm deploy.env
 
-      - name: Prune old images
-        run: docker image prune -f
       - name: Prune old images
         run: docker image prune -f

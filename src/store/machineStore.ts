@@ -50,6 +50,18 @@ const [currentUserId, setCurrentUserId] = createSignal<string | null>(null);
 // Collab session for broadcasting state positions
 const [collabSession, setCollabSession] = createSignal<CollabSession | null>(null);
 
+// Bumped by every diagram/panel-driven machine mutation. The collab effect in
+// tmParser pushes local code into the shared room ONLY when this has moved
+// since it last matched the room — otherwise a stale/empty local source()
+// (e.g. from the saved file) would wipe newer live room content.
+let diagramEditEpoch = 0;
+function markDiagramEdit() {
+  diagramEditEpoch++;
+}
+function getDiagramEditEpoch() {
+  return diagramEditEpoch;
+}
+
 // --- Helpers ---
 
 function effectiveTapeCount(variant: Variant, tapeCount: number): number {
@@ -232,6 +244,7 @@ function addState(state: State) {
   if (userId && !state.createdBy) {
     state = { ...state, createdBy: userId };
   }
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       m.states.push(state);
@@ -248,6 +261,7 @@ function addState(state: State) {
 }
 
 function updateState(id: string, updates: Partial<State>) {
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       const idx = m.states.findIndex((st) => st.id === id);
@@ -270,6 +284,7 @@ function updateState(id: string, updates: Partial<State>) {
 }
 
 function removeState(id: string) {
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       m.states = m.states.filter((st) => st.id !== id);
@@ -286,6 +301,7 @@ function addTransition(transition: Transition) {
   if (userId && !transition.createdBy) {
     transition = { ...transition, createdBy: userId };
   }
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       m.transitions.push(transition);
@@ -295,6 +311,7 @@ function addTransition(transition: Transition) {
 }
 
 function updateTransition(id: string, updates: Partial<Transition>) {
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       const idx = m.transitions.findIndex((t) => t.id === id);
@@ -305,6 +322,7 @@ function updateTransition(id: string, updates: Partial<Transition>) {
 }
 
 function removeTransition(id: string) {
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       m.transitions = m.transitions.filter((t) => t.id !== id);
@@ -387,6 +405,7 @@ function loadMachine(data: {
 }
 
 function setVariant(variant: Variant) {
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       m.variant = variant;
@@ -446,6 +465,7 @@ function setTapeCount(tapeCount: number) {
     : 1;
   if (newTapeCount === machine.tapeCount) return;
 
+  markDiagramEdit();
   setMachine(
     produce((m) => {
       m.tapeCount = newTapeCount;
@@ -483,6 +503,7 @@ export {
   setCurrentUserId,
   collabSession,
   setCollabSession,
+  getDiagramEditEpoch,
   updateFromSource,
   resync,
   addState,

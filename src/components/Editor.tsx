@@ -23,7 +23,9 @@ import TestModal from "./TestModal";
 import type { TestCase, TestResult } from "./TestModal";
 import { TapeVisualizer } from "./TapeVisualizer";
 import type { ComplexityMetrics } from "../engine/simulator";
-import { createCollabSession, type CollabSession } from "../collab/collabSession";
+import { createCollabSession, type CollabSession, type Peer } from "../collab/collabSession";
+
+type CollabUser = { id: string; name?: string | null; email?: string | null };
 import InviteModal from "./InviteModal";
 import ProblemPanel from "./ProblemPanel";
 import {
@@ -168,10 +170,26 @@ export default function Editor(props: { daily?: boolean }) {
   const [collabReady, setCollabReady] = createSignal(false);
   const [fileLoaded, setFileLoaded] = createSignal(false);
   const [isOwner, setIsOwner] = createSignal(false);
+  const [sharedView, setSharedView] = createSignal(false);
   const [inviteModalOpen, setInviteModalOpen] = createSignal(false);
+  const [peers, setPeers] = createSignal<Peer[]>([]);
   let unsubscribePositions: (() => void) | null = null;
+  let unsubscribePeers: (() => void) | null = null;
   let collabDecided = false;
   let componentAlive = true;
+
+  // Autosave: ON by default, locked ON while a collab session is active
+  const [autosavePref, setAutosavePref] = createSignal(
+    (() => {
+      try {
+        return localStorage.getItem("fla-autosave") !== "off";
+      } catch {
+        return true;
+      }
+    })(),
+  );
+  const autosaveEnabled = () => (collabSession() ? true : autosavePref());
+  const autosaveLocked = () => !!collabSession();
 
   // Playback state
   let playHandle: number | undefined;
@@ -311,6 +329,7 @@ export default function Editor(props: { daily?: boolean }) {
 
           const owned = res.headers.get("X-Owned") !== "false";
           setIsOwner(owned);
+          setSharedView(!owned);
           if (!owned) setFileId(undefined);
 
           // A solution file knows which problem it answers, so the statement
@@ -370,32 +389,58 @@ export default function Editor(props: { daily?: boolean }) {
     fetch(`/api/files/${fileIdVal}/contributors/check`, {
       credentials: "include",
     })
-      .then((r) => (r.ok ? r.json() : { canCollab: false }))
-      .then(({ canCollab }) => {
+      .then((r) =>
+        r.ok ? r.json() : { canCollab: false, status: r.status }
+      )
+      .then(({ canCollab, status }) => {
         if (!componentAlive) return;
-        if (canCollab) {
-          setCurrentUserId(user.id);
-          const collab = createCollabSession({
-            fileId: fileIdVal,
-            userName: user.name || user.email || "Anonymous",
-            userId: user.id,
-            initialContent: source(),
-          });
-          setCollabSession(collab);
-          setMachineCollabSession(collab);
-
-          // Listen for remote state position changes
-          unsubscribePositions = collab.onStatePositionsChange(() => {
-            const positions = collab.getStatePositions();
-            applyStatePositions(positions);
-          });
+        console.log(`[collab] check room=${fileIdVal} canCollab=${canCollab} status=${status ?? "ok"}`);
+        if (!canCollab) {
+          console.warn(
+            `[collab] no session for file ${fileIdVal} (check status: ${status ?? "ok"})`,
+          );
         }
+        if (canCollab) startCollab(fileIdVal, user);
         setCollabReady(true);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error("[collab] access check failed:", err);
         if (componentAlive) setCollabReady(true);
       });
   });
+
+  function startCollab(fid: string, user: CollabUser) {
+    console.log(`[collab] starting session room=${fid} initialContentLen=${source().length}`);
+    setCurrentUserId(user.id);
+    const collab = createCollabSession({
+      fileId: fid,
+      userName: user.name || user.email || "Anonymous",
+      userId: user.id,
+      initialContent: source(),
+    });
+    setCollabSession(collab);
+    setMachineCollabSession(collab);
+
+    // Listen for remote state position changes
+    unsubscribePositions = collab.onStatePositionsChange(() => {
+      const positions = collab.getStatePositions();
+      applyStatePositions(positions);
+    });
+    // Live presence list
+    unsubscribePeers = collab.onPeersChange(() => setPeers(collab.getPeers()));
+    setPeers(collab.getPeers());
+  }
+
+  function stopCollab() {
+    unsubscribePositions?.();
+    unsubscribePeers?.();
+    unsubscribePositions = null;
+    unsubscribePeers = null;
+    collabSession()?.destroy();
+    setCollabSession(null);
+    setMachineCollabSession(null);
+    setPeers([]);
+  }
 
   createEffect(() => {
     const _ = source();
@@ -408,8 +453,8 @@ export default function Editor(props: { daily?: boolean }) {
   onCleanup(() => {
     componentAlive = false;
     stopPlaying();
-    unsubscribePositions?.();
-    collabSession()?.destroy();
+    stopCollab();
+    window.clearTimeout(autosaveHandle);
     setCurrentUserId(null);
     clearProblem();
   });
@@ -903,6 +948,135 @@ export default function Editor(props: { daily?: boolean }) {
     }
   }
 
+  const forkName = () => `Fork of: ${filename()}`;
+
+  // Anything the viewer doesn't own — someone's shared doc or a built-in
+  // example — forks instead of saving.
+  const isExampleDoc = () =>
+    !!params.name && !fileId() && !!examples[params.name];
+  const forkMode = () =>
+    !isProblemMode() && (sharedView() || isExampleDoc());
+
+  // Non-owners fork a shared document: they get their own copy, owned by
+  // them, and collab re-points at the new (empty) room which seeds from the
+  // current content. Forks never carry the problem slug.
+  async function handleFork() {
+    const user = session().data?.user;
+    if (!user) {
+      try {
+        localStorage.setItem(
+          PENDING_SAVE_KEY,
+          JSON.stringify({
+            href: window.location.href,
+            filename: forkName(),
+            machine: JSON.parse(serializeMachine()),
+          }),
+        );
+      } catch (err) {
+        console.error("Failed to stash machine before login:", err);
+      }
+      window.location.href = `/login?redirect=${encodeURIComponent(
+        window.location.pathname + window.location.search,
+      )}`;
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const content = serializeMachine();
+      const blob = new Blob([content], { type: "application/json" });
+      const fd = new FormData();
+      fd.append("file", new File([blob], `${forkName()}.json`));
+
+      const res = await fetch("/api/files", {
+        method: "POST",
+        body: fd,
+        credentials: "include",
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const newFileId = data.file_id || data.id;
+        setFileId(newFileId);
+        setIsOwner(true);
+        setSharedView(false);
+        setFilename(forkName());
+        setSaved(true);
+        setDirty(false);
+        window.history.replaceState({}, "", `/documents/${newFileId}`);
+
+        // Re-point collab at the fork's own room. collabReady must flip so
+        // the code editor remounts with a yCollab binding for the NEW ytext.
+        stopCollab();
+        setCollabReady(false);
+        startCollab(newFileId, user);
+        setCollabReady(true);
+      } else {
+        console.error("Fork failed:", res.status, await res.text());
+      }
+    } catch (err) {
+      console.error("Fork error:", err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Autosave: silent PUT of the machine JSON after 2s of no changes. Only
+  // meaningful for owned, saved documents outside problem mode; collab locks
+  // it ON.
+  let autosaveHandle: number | undefined;
+
+  async function autosavePut() {
+    const target = saveTargetId();
+    if (!target || saving()) return;
+    setSaving(true);
+    try {
+      const content = serializeMachine();
+      const blob = new Blob([content], { type: "application/json" });
+      const fd = new FormData();
+      fd.append("file", new File([blob], `${filename()}.json`));
+      const res = await fetch(`/api/files/${target}`, {
+        method: "PUT",
+        body: fd,
+        credentials: "include",
+      });
+      if (res.ok) {
+        setSaved(true);
+        setDirty(false);
+      } else {
+        console.error("Autosave failed:", res.status, await res.text());
+      }
+    } catch (err) {
+      console.error("Autosave error:", err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  createEffect(() => {
+    const _ = source();
+    if (!fileLoaded()) return;
+    if (!autosaveEnabled() || sharedView() || isProblemMode()) return;
+    const target = saveTargetId();
+    if (!target || !dirty()) return;
+    window.clearTimeout(autosaveHandle);
+    autosaveHandle = window.setTimeout(() => {
+      if (dirty() && !saving()) void autosavePut();
+    }, 2000);
+  });
+
+  function handleToggleAutosave() {
+    setAutosavePref((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("fla-autosave", next ? "on" : "off");
+      } catch {
+        // preference persistence is best-effort
+      }
+      return next;
+    });
+  }
+
   /**
    * Today's puzzle when the open problem is the scheduled build daily — either a
    * catalog problem (`/problems/[slug]`) or a generated one (`/daily/build`),
@@ -1076,7 +1250,9 @@ export default function Editor(props: { daily?: boolean }) {
         onEditTestCases={handleEditTestCases}
         onViewResults={handleViewResults}
         hasResults={testResults() !== undefined}
-        onSave={isProblemMode() ? undefined : handleSave}
+        onSave={isProblemMode() || forkMode() ? undefined : handleSave}
+        onFork={forkMode() ? handleFork : undefined}
+        forkMode={forkMode()}
         saving={saving()}
         saved={saved() && !dirty()}
         onSubmit={isProblemMode() ? handleSubmit : undefined}
@@ -1088,6 +1264,11 @@ export default function Editor(props: { daily?: boolean }) {
         onBack={handleBack}
         onInvite={isProblemMode() ? undefined : () => setInviteModalOpen(true)}
         isOwner={isOwner()}
+        showAutosave={!isProblemMode() && !!fileId() && isOwner()}
+        autosave={autosaveEnabled()}
+        autosaveLocked={autosaveLocked()}
+        onToggleAutosave={handleToggleAutosave}
+        peers={peers()}
       />
       <div class="flex flex-1 overflow-hidden">
         <Show when={problem()}>

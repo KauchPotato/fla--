@@ -1,7 +1,7 @@
 import "./tmParser.css";
 import { lexerHighlighting } from "../engine/compiler/lexerHighlighting";
 import { createTmAutocompletion } from "../engine/compiler/tmCompletion";
-import { machine } from "../store/machineStore";
+import { machine, getDiagramEditEpoch } from "../store/machineStore";
 
 import { createEffect, onMount, onCleanup } from "solid-js";
 import { indentWithTab } from "@codemirror/commands";
@@ -252,8 +252,15 @@ export const Parser = (props: ParserProps) => {
    * For example, if the diagram changes the source in the store,
    * the editor should reflect that change.
    *
-   * When collab is active, push changes through Yjs so peers receive them.
+   * When collab is active, push changes through Yjs so peers receive them —
+   * but ONLY when the divergence came from a local diagram edit. A stale or
+   * empty local source() (loaded file, fresh store) must NEVER overwrite the
+   * shared room; the room's content is adopted instead (yCollab drives it
+   * into the editor and back into the store).
    */
+  let adoptedEpoch = -1;
+  let lastSeenYtext: string | null = null;
+
   createEffect(() => {
     const value = props.value;
 
@@ -263,10 +270,31 @@ export const Parser = (props: ParserProps) => {
       // Don't apply external changes until sync completes
       if (!props.collabSession.isSynced()) return;
 
-      const ytextContent = props.collabSession.ytext.toString();
-      if (value !== ytextContent) {
-        props.collabSession.applyExternalChange(value);
+      const session = props.collabSession;
+      const ytextContent = session.ytext.toString();
+
+      if (ytextContent !== lastSeenYtext) {
+        // The room moved (remote edit, seed, or our own push) — re-baseline
+        lastSeenYtext = ytextContent;
+        adoptedEpoch = getDiagramEditEpoch();
       }
+
+      if (value === ytextContent) {
+        adoptedEpoch = getDiagramEditEpoch();
+        return;
+      }
+
+      if (getDiagramEditEpoch() <= adoptedEpoch) {
+        // No local diagram edit since we matched the room: our source is
+        // stale relative to the room — the room wins, don't push.
+        console.log(`[collab] skip push (room wins, epoch=${getDiagramEditEpoch()} adopted=${adoptedEpoch})`);
+        return;
+      }
+
+      console.log(`[collab] pushing ${value.length} chars (epoch=${getDiagramEditEpoch()} adopted=${adoptedEpoch})`);
+      session.applyExternalChange(value);
+      lastSeenYtext = value;
+      adoptedEpoch = getDiagramEditEpoch();
     } else {
       const currentValue = editorView.state.doc.toString();
       if (value !== currentValue) {

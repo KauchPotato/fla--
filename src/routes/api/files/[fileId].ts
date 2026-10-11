@@ -229,5 +229,13 @@ export async function DELETE(event) {
     session.user.id,
   ]);
 
+  // Best-effort: drop the collab room's persisted updates so a deleted file
+  // cannot resurrect on the yjs server (FK cascade doesn't cover yjs_updates)
+  try {
+    await pool.query(`DELETE FROM yjs_updates WHERE room_name = $1`, [file.id]);
+  } catch (err) {
+    console.error("Failed to clean up yjs_updates:", err);
+  }
+
   return new Response(null, { status: 204 });
 }
