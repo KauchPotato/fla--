@@ -14,6 +14,12 @@ export interface CollaboratorCursor {
   y: number;
 }
 
+export interface Peer {
+  userId: string;
+  userName: string;
+  color: string;
+}
+
 export interface CollabSession {
   ydoc: Y.Doc;
   ytext: Y.Text;
@@ -32,6 +38,8 @@ export interface CollabSession {
   setCursorPosition: (x: number, y: number) => void;
   getOtherCursors: () => CollaboratorCursor[];
   onCursorChange: (callback: () => void) => () => void;
+  getPeers: () => Peer[];
+  onPeersChange: (callback: () => void) => () => void;
   destroy: () => void;
 }
 
@@ -114,6 +122,9 @@ export function createCollabSession(
   const markSynced = () => {
     if (synced) return;
     synced = true;
+    console.log(
+      `[collab] synced room=${fileId} ytextLen=${ytext.length} seed=${!!initialContent}`,
+    );
     seedIfEmpty();
     syncCallbacks.forEach((cb) => cb());
   };
@@ -151,6 +162,8 @@ export function createCollabSession(
     setCursorPosition,
     getOtherCursors,
     onCursorChange,
+    getPeers,
+    onPeersChange,
     destroy,
   };
 
@@ -222,6 +235,27 @@ export function createCollabSession(
   }
 
   function onCursorChange(callback: () => void): () => void {
+    awareness.on("change", callback);
+    return () => awareness.off("change", callback);
+  }
+
+  function getPeers(): Peer[] {
+    const byUser = new Map<string, Peer>();
+    awareness.getStates().forEach((state, clientId) => {
+      if (clientId === awareness.clientID) return;
+      const user = state.user;
+      if (!user || typeof user.id !== "string") return;
+      if (byUser.has(user.id)) return; // one user, two tabs → one chip
+      byUser.set(user.id, {
+        userId: user.id,
+        userName: user.name || user.email || "Anonymous",
+        color: user.color,
+      });
+    });
+    return Array.from(byUser.values());
+  }
+
+  function onPeersChange(callback: () => void): () => void {
     awareness.on("change", callback);
     return () => awareness.off("change", callback);
   }

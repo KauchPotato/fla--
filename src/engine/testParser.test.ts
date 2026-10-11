@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import testParser from "./testParser";
+import testParser, { serializeTests } from "./testParser";
 
 // ─── Basic parsing ────────────────────────────────────────────────────────────
 
@@ -170,5 +170,48 @@ describe("testParser — whitespace handling", () => {
       "makeiotest(t1, 0, x, y, acc);\n\nmakeiotest(t2, 0, a, b, rej)"
     );
     expect(result).toHaveLength(2);
+  });
+});
+
+// ─── Visibility (problem engine) ─────────────────────────────────────────────
+
+describe("testParser — case visibility", () => {
+  it("defaults untagged cases to public", () => {
+    expect(testParser("makeiotest(t, 0, x, y, acc)")[0].visibility).toBe("public");
+  });
+
+  it("reads an explicit visibility tag", () => {
+    expect(testParser("makeiotest(t, 0, x, y, acc, private)")[0].visibility).toBe("private");
+    expect(testParser("makeiotest(t, 0, x, y, acc, PUBLIC)")[0].visibility).toBe("public");
+  });
+
+  it("treats an unknown tag as public", () => {
+    expect(testParser("makeiotest(t, 0, x, y, acc, secret)")[0].visibility).toBe("public");
+  });
+});
+
+describe("serializeTests", () => {
+  it("omits the visibility tag for plain test cases", () => {
+    const text = serializeTests([
+      { id: "1", name: "t", input: "x", expectedOutput: "y", expected: "acc", cutoff: 0 },
+    ]);
+    expect(text).toBe("makeiotest(t, 0, x, y, acc);");
+  });
+
+  it("writes * when the tape is not checked", () => {
+    const text = serializeTests([
+      { id: "1", name: "t", input: "x", expectedOutput: "", expected: "rej", cutoff: 50 },
+    ]);
+    expect(text).toBe("makeiotest(t, 50, x, *, rej);");
+  });
+
+  it("round-trips a tagged problem case set", () => {
+    const source = [
+      "makeiotest(visible, 0, 101, 101, acc, public);",
+      "makeiotest(hidden, 0, 111, *, rej, private);",
+    ].join("\n");
+    const parsed = testParser(source);
+    expect(parsed.map((c) => c.visibility)).toEqual(["public", "private"]);
+    expect(serializeTests(parsed)).toBe(source);
   });
 });

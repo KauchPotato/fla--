@@ -1,5 +1,5 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { source, updateFromSource } from "../store/machineStore";
+import { createEffect, createMemo, createSignal, For, Show, onMount, onCleanup } from "solid-js";
+import { source, updateFromSource, machine } from "../store/machineStore";
 import { parse } from "../engine/compiler/parser";
 import { analyze } from "../engine/compiler/analyzer";
 import type { Diagnostic } from "../engine/compiler/parser";
@@ -7,12 +7,15 @@ import type { SemanticDiagnostic, QuickFix } from "../engine/compiler/analyzer";
 import { Parser } from "./tmParser";
 import TransitionPanel from "./TransitionPanel";
 import TestPanel from "./TestPanel";
+import ProblemTestCaseList from "./ProblemTestCaseList";
+import type { ProblemCase } from "../engine/problemTypes";
 import type { TestCase } from "./TestModal";
 import type { MarkerTestResult } from "../engine/marker";
 import { ComplexityPanel } from "./ComplexityPanel";
 import type { CollabSession } from "../collab/collabSession";
 import { ComputationTreePanel } from "./ComputationTree";
 import type { Configuration } from "../engine/types";
+import AIChatPanel from "./AIChatPanel";
 
 type AnyDiagnostic = Diagnostic | SemanticDiagnostic;
 
@@ -89,6 +92,8 @@ export interface CodeEditorProps {
   testResults?: MarkerTestResult[];
   hasResults: boolean;
   singleInput: string;
+  /** Problem mode: the case set belongs to the problem, so it is not editable. */
+  readOnlyTests?: boolean;
   collabSession?: CollabSession | null;
   ready?: boolean;
   onSelectConfig?: (config: Configuration | undefined) => void;
@@ -99,7 +104,7 @@ export default function CodeEditor(props: CodeEditorProps) {
   let debounceHandle: number | undefined;
   let editingLocally = false;
   const [mode, setMode] = createSignal<
-    "code" | "transitions" | "tests" | "complexity" | "tree"
+    "code" | "transitions" | "tests" | "complexity" | "tree" | "ai"
   >("code");
   const diagnostics = createMemo(() => compileAndCollectDiagnostics(source()));
   const [errorGroupingEnabled, setErrorGroupingEnabled] = createSignal(true);
@@ -199,6 +204,49 @@ export default function CodeEditor(props: CodeEditorProps) {
     source();
   });
 
+  onMount(() => {
+    const allTabs: Array<"code" | "transitions" | "tests" | "complexity" | "tree" | "ai"> = [
+      "code",
+      "transitions",
+      "tests",
+      "complexity",
+      "tree",
+      "ai",
+    ];
+    const getVisibleTabs = () =>
+      allTabs.filter((t) => t !== "tree" || machine.variant === "nondeterministic");
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || !e.altKey) return;
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const visibleTabs = getVisibleTabs();
+        const idx = visibleTabs.indexOf(mode());
+        if (e.key === "ArrowLeft") {
+          const next = (idx - 1 + visibleTabs.length) % visibleTabs.length;
+          setMode(visibleTabs[next]);
+        } else {
+          const next = (idx + 1) % visibleTabs.length;
+          setMode(visibleTabs[next]);
+        }
+        return;
+      }
+
+      const num = parseInt(e.key);
+      if (num >= 1 && num <= 6) {
+        e.preventDefault();
+        const visibleTabs = getVisibleTabs();
+        const targetIdx = num - 1;
+        if (targetIdx < visibleTabs.length) {
+          setMode(visibleTabs[targetIdx]);
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", handleKeyDown));
+  });
+
   function handleInput(value: string) {
     editingLocally = true;
 
@@ -234,12 +282,14 @@ export default function CodeEditor(props: CodeEditorProps) {
     };
   }
 
-  const tabs = ["code", "transitions", "tests", "complexity", "tree"] as const;
-  const tabLabels = ["CODE", "TRANSITIONS", "TESTS", "COMPLEXITY", "TREE"];
+  const tabs = ["code", "transitions", "tests", "complexity", "tree", "ai"] as const;
+  const tabLabels = ["CODE", "TRANSITIONS", "TESTS", "COMPLEXITY", "TREE", "FL-AI"];
+  const isNondeterministic = createMemo(() => machine.variant === "nondeterministic");
 
   function translateX() {
     const idx = tabs.indexOf(mode());
-    return `translateX(-${idx * 20}%)`;
+    const pct = 100 / tabs.length;
+    return `translateX(-${idx * pct}%)`;
   }
 
   return (
@@ -283,11 +333,20 @@ export default function CodeEditor(props: CodeEditorProps) {
           COMPLEXITY
         </button>
 
+        <Show when={isNondeterministic()}>
+          <button
+            style={tabStyle(mode() === "tree")}
+            onClick={() => setMode("tree")}
+          >
+            TREE
+          </button>
+        </Show>
+
         <button
-          style={tabStyle(mode() === "tree")}
-          onClick={() => setMode("tree")}
+          style={tabStyle(mode() === "ai")}
+          onClick={() => setMode("ai")}
         >
-          TREE
+          FL-AI
         </button>
 
         <div style={{ flex: 1, "border-bottom": "3px solid var(--ink)" }} />
@@ -295,10 +354,10 @@ export default function CodeEditor(props: CodeEditorProps) {
 
       <div class="flex-1 overflow-hidden relative">
         <div
-          class="flex flex-row h-full w-[500%] transition-transform duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
+          class="flex flex-row h-full w-[600%] transition-transform duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform"
           style={{ transform: translateX() }}
         >
-          <div class="w-[20%] h-full min-w-0 overflow-hidden flex flex-col" ref={(el) => (containerRef = el)}>
+          <div class="w-[16.666%] h-full min-w-0 overflow-hidden flex flex-col" ref={(el) => (containerRef = el)}>
             <Show when={props.ready !== false}>
               <div class="flex-1 min-h-0 overflow-hidden">
               <Parser
@@ -335,7 +394,15 @@ export default function CodeEditor(props: CodeEditorProps) {
                 }}
                 onMouseDown={handleDragStart}
               >
-                <span style={{ color: "var(--text)", "font-weight": "bold" }}>ERRORS ({diagnostics().length})</span>
+                <span
+                  style={{
+                    color: "var(--white)",
+                    "font-weight": "bold",
+                    padding: "2px 8px",
+                    border: "3px solid var(--ink)",
+                    "background-color": diagnostics().length > 0 ? "var(--danger-red)" : "var(--success-green)",
+                  }}
+                >ERRORS ({diagnostics().length})</span>
                 <button
                   onClick={() => setErrorGroupingEnabled(!errorGroupingEnabled())}
                   style={{
@@ -548,35 +615,62 @@ export default function CodeEditor(props: CodeEditorProps) {
             </section>
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
             <TransitionPanel />
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
-            <TestPanel
-              testCases={props.testCases}
-              onTestCasesChange={props.onTestCasesChange}
-              onRunTests={props.onRunTests}
-              testResults={props.testResults}
-              hasResults={props.hasResults}
-              active={mode() === "tests"}
-              collabSession={props.collabSession}
-            />
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
+            <Show
+              when={!props.readOnlyTests}
+              fallback={
+                <div class="flex flex-col h-full min-h-0 overflow-hidden">
+                  <h3 class="panel-title">LOCKED TESTS</h3>
+                  <div class="flex-1 min-h-0 overflow-y-auto">
+                    <ProblemTestCaseList cases={props.testCases as ProblemCase[]} />
+                    <p class="retro-problem-hidden-note">
+                      THE PROBLEM OWNS THESE CASES — ONLY THE MACHINE IS EDITABLE.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="pixel-btn btn-step"
+                    onClick={props.onRunTests}
+                    aria-label="Run the visible test cases locally"
+                  >
+                    RUN VISIBLE CASES
+                  </button>
+                </div>
+              }
+            >
+              <TestPanel
+                testCases={props.testCases}
+                onTestCasesChange={props.onTestCasesChange}
+                onRunTests={props.onRunTests}
+                testResults={props.testResults}
+                hasResults={props.hasResults}
+                active={mode() === "tests"}
+                collabSession={props.collabSession}
+              />
+            </Show>
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
             <ComplexityPanel
               testCases={props.testCases}
               singleInput={props.singleInput}
             />
           </div>
 
-          <div class="w-[20%] h-full overflow-hidden flex flex-col">
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
             <ComputationTreePanel
               singleInput={props.singleInput}
               onSelectConfig={props.onSelectConfig}
               highlightedConfig={props.highlightedConfig}
             />
+          </div>
+
+          <div class="w-[16.666%] h-full overflow-hidden flex flex-col">
+            <AIChatPanel active={mode() === "ai"} />
           </div>
         </div>
       </div>
@@ -585,90 +679,128 @@ export default function CodeEditor(props: CodeEditorProps) {
         <div
           style={{
             position: "fixed",
-            inset: "0",
-            "background-color": "var(--shadow)",
+            inset: 0,
+            "background-color": "rgba(0,0,0,0.6)",
             display: "flex",
             "align-items": "center",
             "justify-content": "center",
-            "z-index": "1000",
+            "z-index": 1000,
           }}
           onClick={cancelQuickFix}
         >
           <div
             style={{
               "background-color": "var(--surface)",
-              border: "3px solid var(--ink)",
-              "box-shadow": "6px 4px 0 var(--shadow)",
-              padding: "16px",
+              border: "4px solid var(--ink)",
+              "box-shadow": "12px 12px 0 var(--shadow)",
               "max-width": "500px",
+              "min-width": "360px",
               "font-family": "var(--font-retro)",
+              display: "flex",
+              "flex-direction": "column",
+              overflow: "hidden",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
-                "font-size": "11px",
-                "font-weight": "bold",
-                "margin-bottom": "12px",
-                color: "var(--text)",
+                "background-color": "var(--primary-red)",
+                color: "white",
+                padding: "12px 16px",
+                "font-size": "12px",
+                "letter-spacing": "1px",
+                display: "flex",
+                "justify-content": "space-between",
+                "align-items": "center",
+                border: "none",
+                "border-bottom": "4px solid var(--ink)",
+                "box-shadow": "0 10px 0 var(--shadow)",
+                position: "relative",
+                "z-index": 1,
               }}
             >
-              Apply Quick Fix?
-            </div>
-            <div
-              style={{
-                "font-size": "9px",
-                "margin-bottom": "16px",
-                color: "var(--text)",
-              }}
-            >
-              {pendingQuickFix()!.title}
-            </div>
-            <pre
-              style={{
-                "background-color": "var(--surface-light)",
-                border: "2px solid var(--ink)",
-                padding: "8px",
-                "font-size": "11px",
-                "font-family": "var(--font-mono)",
-                "max-height": "200px",
-                overflow: "auto",
-                "margin-bottom": "16px",
-                color: "var(--text)",
-              }}
-            >
-              {pendingQuickFix()!.insertText}
-            </pre>
-            <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
+              <span>QUICK FIX</span>
               <button
                 style={{
-                  "font-family": "var(--font-retro)",
-                  "font-size": "11px",
-                  padding: "6px 12px",
-                  border: "2px solid var(--ink)",
-                  "background-color": "var(--surface)",
-                  cursor: "pointer",
+                  width: "36px",
+                  height: "36px",
+                  flex: "none",
+                  border: "3px solid var(--ink)",
+                  "background-color": "var(--surface-light)",
                   color: "var(--text)",
+                  "font-family": "var(--font-retro)",
+                  "font-size": "22px",
+                  cursor: "pointer",
+                  display: "flex",
+                  "align-items": "center",
+                  "justify-content": "center",
+                  padding: "0",
                 }}
                 onClick={cancelQuickFix}
+                title="Close"
               >
-                Cancel
+                {"\u00d7"}
               </button>
-              <button
+            </div>
+            <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "16px" }}>
+              <div
                 style={{
-                  "font-family": "var(--font-retro)",
-                  "font-size": "11px",
-                  padding: "6px 12px",
-                  border: "2px solid var(--ink)",
-                  "background-color": "var(--success-green)",
-                  cursor: "pointer",
-                  color: "var(--text-on-ink)",
-                  "font-weight": "bold",
+                  "font-size": "10px",
+                  color: "var(--text)",
+                  "font-family": '"Lucida Console", Monaco, monospace',
                 }}
-                onClick={applyQuickFix}
               >
-                Apply
-              </button>
+                {pendingQuickFix()!.title}
+              </div>
+              <pre
+                style={{
+                  "background-color": "var(--surface-light)",
+                  border: "2px solid var(--ink)",
+                  padding: "8px",
+                  "font-size": "11px",
+                  "font-family": "var(--font-mono)",
+                  "max-height": "200px",
+                  overflow: "auto",
+                  color: "var(--text)",
+                  margin: 0,
+                }}
+              >
+                {pendingQuickFix()!.insertText}
+              </pre>
+              <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
+                <button
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    padding: "6px 12px",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--surface)",
+                    "box-shadow": "4px 3px 0 var(--shadow)",
+                    cursor: "pointer",
+                    color: "var(--text)",
+                    "font-weight": "bold",
+                  }}
+                  onClick={cancelQuickFix}
+                >
+                  CANCEL
+                </button>
+                <button
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "9px",
+                    padding: "6px 12px",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--primary-green)",
+                    "box-shadow": "4px 3px 0 var(--shadow)",
+                    cursor: "pointer",
+                    color: "white",
+                    "font-weight": "bold",
+                  }}
+                  onClick={applyQuickFix}
+                >
+                  APPLY
+                </button>
+              </div>
             </div>
           </div>
         </div>

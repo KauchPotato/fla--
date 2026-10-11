@@ -33,6 +33,7 @@ export default defineConfig({
         "src/engine/compiler/lexerHighlighting.ts",
         "src/engine/compiler/ast.ts",
         "src/engine/compiler/lexertokens.ts",
+        "src/routes/api/ai/**/*.ts",
       ],
     },
   },

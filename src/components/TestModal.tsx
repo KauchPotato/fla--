@@ -64,11 +64,11 @@ const btnBase: Record<string, string> = {
   "font-family": "var(--font-retro)",
   "font-size": "9px",
   color: "white",
-  padding: "8px 12px",
+  padding: "6px 12px",
   border: "3px solid var(--ink)",
-  "box-shadow": "0 3px 0 var(--ink)",
+  "box-shadow": "4px 3px 0 var(--shadow)",
   cursor: "pointer",
-  "text-shadow": "1px 1px 0 var(--black)",
+  "font-weight": "bold",
   "white-space": "nowrap",
 };
 
@@ -165,7 +165,7 @@ export default function TestModal(props: TestModalProps) {
         "z-index": 1000,
         "background-color": "var(--surface)",
         border: "4px solid var(--ink)",
-        "box-shadow": "8px 8px 0 rgba(0,0,0,0.3)",
+        "box-shadow": "12px 12px 0 var(--shadow)",
         padding: 0,
         "min-width": "420px",
         "max-width": "560px",
@@ -173,20 +173,26 @@ export default function TestModal(props: TestModalProps) {
         "font-family": "var(--font-retro)",
         display: "flex",
         "flex-direction": "column",
+        overflow: "hidden",
       }}
     >
       {/* Title bar -- drag handle */}
       <div
         style={{
-          "background-color": "var(--ink)",
-          color: "var(--text-on-ink)",
-          padding: "8px 12px",
-          "font-size": "10px",
+          "background-color": "var(--primary-red)",
+          color: "white",
+          padding: "12px 16px",
+          "font-size": "12px",
           "letter-spacing": "1px",
           display: "flex",
           "justify-content": "space-between",
           "align-items": "center",
           cursor: "grab",
+          border: "none",
+          "border-bottom": "4px solid var(--ink)",
+          "box-shadow": "0 10px 0 var(--shadow)",
+          position: "relative",
+          "z-index": 1,
         }}
         onMouseDown={handleTitleMouseDown}
       >
@@ -194,13 +200,19 @@ export default function TestModal(props: TestModalProps) {
         <button
           data-close-btn
           style={{
-            background: "none",
-            border: "none",
-            color: "var(--text-on-ink)",
+            width: "36px",
+            height: "36px",
+            flex: "none",
+            border: "3px solid var(--ink)",
+            "background-color": "var(--surface-light)",
+            color: "var(--text)",
             "font-family": "var(--font-retro)",
-            "font-size": "14px",
+            "font-size": "22px",
             cursor: "pointer",
-            "line-height": 1,
+            display: "flex",
+            "align-items": "center",
+            "justify-content": "center",
+            padding: "0",
           }}
           onClick={props.onClose}
           title="Close"
@@ -332,6 +344,14 @@ export default function TestModal(props: TestModalProps) {
                         <option value="halt">HALT</option>
                         <option value="cut">CUT</option>
                       </select>
+                      <input
+                        style={{ ...inputStyle, width: "50px", "font-size": "8px", padding: "4px 6px" }}
+                        type="number"
+                        min={0}
+                        value={tc.cutoff}
+                        onInput={(e) => updateCase(tc.id, "cutoff", Number(e.currentTarget.value) || 0)}
+                        title="Cutoff steps"
+                      />
                       <button
                         style={{
                           background: "none",

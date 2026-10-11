@@ -80,16 +80,19 @@ export async function DELETE(event) {
   const fileId = event.params.fileId;
   const userId = session.user.id;
 
-  const owner = await isOwner(fileId, userId);
-  if (!owner) {
-    return Response.json({ error: "Only the file owner can remove contributors" }, { status: 403 });
-  }
-
   const body = await event.request.json().catch(() => null);
   const contributorId = body?.userId;
 
   if (typeof contributorId !== "string" || contributorId.trim().length === 0) {
     return Response.json({ error: "userId is required" }, { status: 400 });
+  }
+
+  // The owner may remove anyone; a contributor may remove only themselves
+  // (leaving/rejecting a shared file).
+  const owner = await isOwner(fileId, userId);
+  const selfRemove = contributorId.trim() === userId;
+  if (!owner && !selfRemove) {
+    return Response.json({ error: "Only the file owner can remove other contributors" }, { status: 403 });
   }
 
   const result = await pool.query(

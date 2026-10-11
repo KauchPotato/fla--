@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import MachineThumbnail from "~/components/MachineThumbnail";
 import ThemeToggle from "~/components/ThemeToggle";
@@ -12,6 +12,7 @@ type FileRow = {
   version_number: number;
   mime_type: string;
   size_bytes: number;
+  problem_slug: string | null;
 };
 
 function formatRelativeTime(iso: string) {
@@ -37,6 +38,22 @@ async function fetchFiles(loggedIn: boolean): Promise<FileRow[]> {
 async function fetchSharedFiles(loggedIn: boolean): Promise<FileRow[]> {
   if (!loggedIn) return [];
   const res = await fetch("/api/files/shared");
+  if (!res.ok) return [];
+  return res.json();
+}
+
+type InviteRow = {
+  id: string;
+  created_at: string;
+  file_id: string;
+  filename: string;
+  inviter_name: string | null;
+  inviter_email: string | null;
+};
+
+async function fetchInvites(loggedIn: boolean): Promise<InviteRow[]> {
+  if (!loggedIn) return [];
+  const res = await fetch("/api/invites");
   if (!res.ok) return [];
   return res.json();
 }
@@ -126,15 +143,78 @@ export default function Home() {
       ? savedFiles.filter((file) => file.filename.toLocaleLowerCase().includes(query))
       : savedFiles;
   });
-  const [sharedFiles] = createResource(
+  const [sharedFiles, { refetch: refetchShared }] = createResource(
     () => session().data?.user?.id ?? null,
     (userId) => fetchSharedFiles(!!userId)
   );
+  const [invites, { refetch: refetchInvites }] = createResource(
+    () => session().data?.user?.id ?? null,
+    (userId) => fetchInvites(!!userId)
+  );
+
+  // Invitations arrive while the tab is open — refetch on focus and poll so
+  // a new invite shows without a manual reload
+  createEffect(() => {
+    if (!isLoggedIn()) return;
+    const onFocus = () => {
+      refetchInvites();
+      refetchShared();
+      refetch();
+    };
+    window.addEventListener("focus", onFocus);
+    // Short poll: an invite sent while the invitee sits on this page should
+    // appear without any interaction
+    const poll = window.setInterval(() => refetchInvites(), 10000);
+    onCleanup(() => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(poll);
+    });
+  });
+
+  async function handleInviteResponse(inviteId: string, action: "accept" | "decline") {
+    const res = await fetch(`/api/invites/${inviteId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+      credentials: "include",
+    });
+    if (res.ok) {
+      refetchInvites();
+      if (action === "accept") refetchShared();
+    }
+  }
+
+  async function handleDeleteFile(fileId: string, name: string) {
+    if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+    const res = await fetch(`/api/files/${fileId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (res.ok || res.status === 404) refetch();
+  }
+
+  async function handleLeaveShared(fileId: string) {
+    const me = session().data?.user?.id;
+    if (!me || !confirm("Leave this shared document?")) return;
+    const res = await fetch(`/api/files/${fileId}/contributors`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: me }),
+      credentials: "include",
+    });
+    if (res.ok || res.status === 404) refetchShared();
+  }
 
   const isLoggedIn = () => !!session().data?.user;
   const userInitial = () =>
     session().data?.user?.name?.[0]?.toUpperCase() ||
     session().data?.user?.email?.[0]?.toUpperCase() || "U";
+
+  onMount(() => {
+    if (isLoggedIn()) {
+      refetch();
+    }
+  });
 
   return (
     <div class="min-h-screen" style={{ "background-color": "var(--bg-color)" }}>
@@ -171,6 +251,18 @@ export default function Home() {
               onInput={(event) => setSearchQuery(event.currentTarget.value)}
             />
           </div>
+          <a
+            href="/problems"
+            class="retro-btn-base retro-btn-auth retro-btn-signin flex items-center"
+          >
+            PROBLEMS
+          </a>
+          <a
+            href="/daily"
+            class="retro-btn-base retro-btn-auth retro-btn-signout flex items-center"
+          >
+            DAILY
+          </a>
         </div>
 
         {/* Right: User Actions */}
@@ -261,8 +353,25 @@ export default function Home() {
                           >
                             {/* Document Preview */}
                             <div
-                              class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
+                              class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden relative"
                             >
+                              <button
+                                aria-label={`Delete ${file.filename}`}
+                                title="Delete this machine"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  void handleDeleteFile(file.id, file.filename);
+                                }}
+                                class="absolute top-1 right-1 w-6 h-6 flex items-center justify-center text-xs font-bold"
+                                style={{
+                                  border: "2px solid var(--ink)",
+                                  "background-color": "var(--primary-red, #ff4444)",
+                                  color: "white",
+                                }}
+                              >
+                                ✕
+                              </button>
                               <p
                                 class="truncate w-full text-xs mb-1"
                                 style={{
@@ -283,6 +392,11 @@ export default function Home() {
                               >
                                 {file.filename}
                               </p>
+                              <Show when={file.problem_slug}>
+                                <p class="retro-file-card-meta" style={{ color: "white" }}>
+                                  PROBLEM: {file.problem_slug}
+                                </p>
+                              </Show>
                               <p
                                 class="retro-file-card-meta"
                                 style={{ color: "white" }}
@@ -299,6 +413,78 @@ export default function Home() {
               </Show>
             </div>
           </div>
+
+          {/* Invitations section */}
+          <Show when={!invites.loading && (invites() ?? []).length > 0}>
+            <div class="retro-window mt-6">
+              <h2 class="retro-text retro-section-title">
+                Invitations
+              </h2>
+              <hr class="retro-separator" />
+              <div class="pixel-panel flex flex-col gap-2 p-3">
+                <For each={invites()}>
+                  {(invite) => (
+                    <div
+                      class="flex items-center justify-between gap-3 p-2 flex-wrap"
+                      style={{ border: "2px solid var(--ink)" }}
+                    >
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div
+                          class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                          style={{
+                            "background-color": "var(--accent-yellow)",
+                            color: "white",
+                          }}
+                        >
+                          {(invite.inviter_name || invite.inviter_email || "?")[0].toUpperCase()}
+                        </div>
+                        <div class="min-w-0">
+                          <p class="retro-text truncate" style={{ "font-size": "13px" }}>
+                            <strong>
+                              {invite.inviter_name || invite.inviter_email || "Someone"}
+                            </strong>{" "}
+                            invited you to collaborate on{" "}
+                            <strong>{invite.filename}</strong>
+                          </p>
+                          <p class="retro-file-card-meta">
+                            {formatRelativeTime(invite.created_at)}
+                          </p>
+                        </div>
+                      </div>
+                      <div class="flex gap-2 shrink-0">
+                        <button
+                          aria-label={`Accept invitation to ${invite.filename}`}
+                          onClick={() => void handleInviteResponse(invite.id, "accept")}
+                          class="px-3 py-1 text-xs font-bold"
+                          style={{
+                            border: "2px solid var(--ink)",
+                            "background-color": "var(--primary-green)",
+                            color: "white",
+                            cursor: "pointer",
+                          }}
+                        >
+                          ACCEPT
+                        </button>
+                        <button
+                          aria-label={`Decline invitation to ${invite.filename}`}
+                          onClick={() => void handleInviteResponse(invite.id, "decline")}
+                          class="px-3 py-1 text-xs font-bold"
+                          style={{
+                            border: "2px solid var(--ink)",
+                            "background-color": "var(--primary-red, #ff4444)",
+                            color: "white",
+                            cursor: "pointer",
+                          }}
+                        >
+                          DECLINE
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </div>
+          </Show>
 
           {/* Shared with me section */}
           <Show when={!sharedFiles.loading && (sharedFiles() ?? []).length > 0}>
@@ -318,8 +504,25 @@ export default function Home() {
                       >
                         {/* Document Preview */}
                         <div
-                          class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden"
+                          class="retro-file-card-preview h-32 p-3 border-b-2 flex flex-col items-start justify-start overflow-hidden relative"
                         >
+                          <button
+                            aria-label={`Leave ${file.filename}`}
+                            title="Leave this shared document"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              void handleLeaveShared(file.id);
+                            }}
+                            class="absolute top-1 right-1 w-6 h-6 flex items-center justify-center text-xs font-bold"
+                            style={{
+                              border: "2px solid var(--ink)",
+                              "background-color": "var(--primary-red, #ff4444)",
+                              color: "white",
+                            }}
+                          >
+                            ✕
+                          </button>
                           <p
                             class="truncate w-full text-xs mb-1"
                             style={{

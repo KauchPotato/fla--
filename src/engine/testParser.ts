@@ -1,6 +1,7 @@
+import type { ProblemCase, Visibility } from "./problemTypes";
 import type { TestCase } from "../components/TestModal";
 
-const RESULT_ALIASES: Record<string, TestCase["expected"]> = {
+const RESULT_ALIASES: Record<string, ProblemCase["expected"]> = {
   acc: "acc",
   accepted: "acc",
   accept: "acc",
@@ -13,8 +14,28 @@ const RESULT_ALIASES: Record<string, TestCase["expected"]> = {
   cutoff: "cut",
 };
 
-export default function testParser(rawCode: string): TestCase[] {
-  const tests: TestCase[] = [];
+/** Optional 6th argument is the visibility tag; untagged cases are public. */
+function parseVisibility(raw: string | undefined): Visibility {
+  const value = (raw ?? "").toLowerCase();
+  return value === "private" ? "private" : "public";
+}
+
+/**
+ * Inverse of the parser above. `*` means "do not check the tape"; the
+ * visibility tag is only written when the case carries one, so plain test cases
+ * round-trip unchanged.
+ */
+export function serializeTests(cases: TestCase[]): string {
+  return cases
+    .map((c) => {
+      const visibility = "visibility" in c ? `, ${(c as ProblemCase).visibility}` : "";
+      return `makeiotest(${c.name}, ${c.cutoff}, ${c.input}, ${c.expectedOutput || "*"}, ${c.expected}${visibility});`;
+    })
+    .join("\n");
+}
+
+export default function testParser(rawCode: string): ProblemCase[] {
+  const tests: ProblemCase[] = [];
 
   const lines = rawCode.split(";");
   for (const rawLine of lines) {
@@ -37,6 +58,7 @@ export default function testParser(rawCode: string): TestCase[] {
       expectedOutput: args[3] === "*" ? "" : args[3],
       expected: result,
       cutoff: Number(args[1]) || 0,
+      visibility: parseVisibility(args[5]),
     });
   }
 

@@ -169,7 +169,7 @@
       "direction": "R"
     }
   ],
-  "inputAlphabet": [],
+  "inputAlphabet": ["0", "1", "#"],
   "tapeAlphabet": [],
   "blank": "_",
   "variant": "deterministic",
