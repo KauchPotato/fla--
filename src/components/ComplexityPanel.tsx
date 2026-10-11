@@ -78,13 +78,13 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                   <th style={{ padding: "8px 10px", "text-align": "left" }}>
                     INPUT
                   </th>
-                  <th style={{ padding: "8px 10px", "text-align": "left" }}>
+                  <th style={{ padding: "8px 10px", "text-align": "left", "border-left": "2px solid var(--ink)" }}>
                     LENGTH
                   </th>
-                  <th style={{ padding: "8px 10px", "text-align": "left" }}>
+                  <th style={{ padding: "8px 10px", "text-align": "left", "border-left": "2px solid var(--ink)" }}>
                     TIME T(n)
                   </th>
-                  <th style={{ padding: "8px 10px", "text-align": "left" }}>
+                  <th style={{ padding: "8px 10px", "text-align": "left", "border-left": "2px solid var(--ink)" }}>
                     SPACE S(n)
                   </th>
                 </tr>
@@ -103,7 +103,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                       >
                         {r.input || "\u03B5"}
                       </td>
-                      <td style={{ padding: "8px 10px", opacity: 0.7 }}>
+                      <td style={{ padding: "8px 10px", opacity: 0.7, "border-left": "2px solid var(--ink)" }}>
                         {r.n}
                       </td>
                       <td
@@ -111,6 +111,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                           padding: "8px 10px",
                           color: "var(--text-green)",
                           "font-weight": "bold",
+                          "border-left": "2px solid var(--ink)",
                         }}
                       >
                         {r.complexity.timeComplexity} steps
@@ -120,6 +121,7 @@ export function ComplexityPanel(props: ComplexityPanelProps) {
                           padding: "8px 10px",
                           color: "var(--text-blue)",
                           "font-weight": "bold",
+                          "border-left": "2px solid var(--ink)",
                         }}
                       >
                         {r.complexity.spaceComplexity} cells

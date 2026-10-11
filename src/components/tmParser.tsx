@@ -196,6 +196,14 @@ export const Parser = (props: ParserProps) => {
     const baseKeymap = hasCollab
       ? [
           { key: "Tab", run: acceptCompletion },
+          { key: "Ctrl-Alt-ArrowLeft", run: () => true },
+          { key: "Ctrl-Alt-ArrowRight", run: () => true },
+          { key: "Ctrl-Alt-1", run: () => true },
+          { key: "Ctrl-Alt-2", run: () => true },
+          { key: "Ctrl-Alt-3", run: () => true },
+          { key: "Ctrl-Alt-4", run: () => true },
+          { key: "Ctrl-Alt-5", run: () => true },
+          { key: "Ctrl-Alt-6", run: () => true },
           ...completionKeymap,
           indentWithTab,
           ...closeBracketsKeymap,
@@ -206,6 +214,14 @@ export const Parser = (props: ParserProps) => {
         ]
       : [
           { key: "Tab", run: acceptCompletion },
+          { key: "Ctrl-Alt-ArrowLeft", run: () => true },
+          { key: "Ctrl-Alt-ArrowRight", run: () => true },
+          { key: "Ctrl-Alt-1", run: () => true },
+          { key: "Ctrl-Alt-2", run: () => true },
+          { key: "Ctrl-Alt-3", run: () => true },
+          { key: "Ctrl-Alt-4", run: () => true },
+          { key: "Ctrl-Alt-5", run: () => true },
+          { key: "Ctrl-Alt-6", run: () => true },
           ...completionKeymap,
           indentWithTab,
           ...closeBracketsKeymap,

@@ -41,6 +41,14 @@ const [machine, setMachine] = createStore<MachineData>(defaultMachine);
 
 const [source, setSource] = createSignal<string>("");
 const [parseError, setParseError] = createSignal<string | null>(null);
+const [smartModel, setSmartModelRaw] = createSignal(
+  typeof localStorage !== "undefined" ? localStorage.getItem("ai-smart-model") !== "false" : true
+);
+
+function setSmartModel(val: boolean) {
+  setSmartModelRaw(val);
+  localStorage.setItem("ai-smart-model", String(val));
+}
 
 // Current user ID for tracking who created states/transitions
 const [currentUserId, setCurrentUserId] = createSignal<string | null>(null);
@@ -612,6 +620,8 @@ export {
   machine,
   source,
   parseError,
+  smartModel,
+  setSmartModel,
   currentUserId,
   setCurrentUserId,
   collabSession,

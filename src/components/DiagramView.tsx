@@ -1140,6 +1140,11 @@ export default function DiagramView(props: {
         spaceHeld = true;
         if (canvas) canvas.style.cursor = "grab";
       }
+      if (e.key === "Delete" && selectedStateId() !== null) {
+        recordUndo();
+        removeState(selectedStateId()!);
+        setSelectedStateId(null);
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === "Shift") shiftHeld = false;

@@ -1,10 +1,11 @@
-import { Show, createEffect, createSignal, onCleanup } from "solid-js";
+import { Show, For, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { ComplexityDisplay } from "./ComplexityDisplay";
 import ThemeToggle from "./ThemeToggle";
 import type { ComplexityMetrics } from "../engine/simulator";
 import { machine, setVariant, setTapeCount } from "../store/machineStore";
 import type { State, Transition, Variant } from "../engine/types";
 import { isMultiTapeVariant } from "../engine/tmUtils";
+import { lex } from "../engine/compiler/lexer";
 
 export interface ToolbarProps {
   complexity?: ComplexityMetrics | null;
@@ -69,6 +70,32 @@ const btnBaseNoShadow: Record<string, string> = {
 
 const fullHeightBtn: Record<string, string> = {};
 
+function highlightCode(text: string) {
+  const { tokens } = lex(text);
+  return tokens
+    .filter((t) => t.kind !== "EOF")
+    .map((token) => {
+      const content = text.slice(token.from, token.to);
+      const className =
+        token.kind === "FunctionName"
+          ? "hl-function"
+          : token.kind === "Word"
+            ? "hl-word"
+            : token.kind === "Comment" || token.kind === "BlockComment"
+              ? "hl-comment"
+              : token.kind === "Arrow"
+                ? "hl-arrow"
+                : token.kind === "LeftParen" ||
+                    token.kind === "RightParen" ||
+                    token.kind === "LeftBrace" ||
+                    token.kind === "RightBrace"
+                  ? "hl-bracket"
+                  : "hl-punctuation";
+      return `<span class="${className}">${content}</span>`;
+    })
+    .join("");
+}
+
 const inputStyle: Record<string, string> = {
   ...centerContent,
   height: CONTROL_HEIGHT,
@@ -87,6 +114,13 @@ export default function Toolbar(props: ToolbarProps) {
   const [pngDialogOpen, setPngDialogOpen] = createSignal(false);
   const [helpOpen, setHelpOpen] = createSignal(false);
   const [helpOffset, setHelpOffset] = createSignal({ x: 0, y: 0 });
+  const [helpTab, setHelpTab] = createSignal("build");
+  const HELP_TABS = ["build", "move", "run", "test", "code", "ai", "save"] as const;
+  function cycleHelpTab(dir: 1 | -1) {
+    const idx = HELP_TABS.indexOf(helpTab() as (typeof HELP_TABS)[number]);
+    const next = (idx + dir + HELP_TABS.length) % HELP_TABS.length;
+    setHelpTab(HELP_TABS[next]);
+  }
   let helpButton: HTMLButtonElement | undefined;
   let helpCloseButton: HTMLButtonElement | undefined;
   let helpDialog: HTMLElement | undefined;
@@ -153,11 +187,37 @@ export default function Toolbar(props: ToolbarProps) {
     const handleHelpKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         closeHelp();
+        return;
+      }
+
+      if (event.ctrlKey && event.altKey) {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          event.stopPropagation();
+          cycleHelpTab(event.key === "ArrowRight" ? 1 : -1);
+          return;
+        }
+
+        const num = parseInt(event.key);
+        if (num >= 1 && num <= HELP_TABS.length) {
+          event.preventDefault();
+          event.stopPropagation();
+          setHelpTab(HELP_TABS[num - 1]);
+        }
       }
     };
-    window.addEventListener("keydown", handleHelpKeyDown);
-    onCleanup(() => window.removeEventListener("keydown", handleHelpKeyDown));
+    window.addEventListener("keydown", handleHelpKeyDown, true);
+    onCleanup(() => window.removeEventListener("keydown", handleHelpKeyDown, true));
     queueMicrotask(() => helpCloseButton?.focus());
+  });
+
+  onMount(() => {
+    const openHelpAIHandler = () => {
+      setHelpTab("ai");
+      setHelpOpen(true);
+    };
+    window.addEventListener("open-help-ai", openHelpAIHandler);
+    onCleanup(() => window.removeEventListener("open-help-ai", openHelpAIHandler));
   });
 
   function closeHelp() {
@@ -404,7 +464,7 @@ export default function Toolbar(props: ToolbarProps) {
         "border-right": "4px solid var(--ink)",
         "font-family": "var(--font-retro)",
         "font-size": "0.8rem",
-        "box-shadow": "0 5px 0 var(--shadow)",
+        "box-shadow": "0 8px 0 var(--shadow)",
         "z-index": 10,
         padding: "8px",
         "align-items": "center",
@@ -1012,23 +1072,28 @@ export default function Toolbar(props: ToolbarProps) {
               background: "var(--surface)",
               color: "var(--text)",
               border: "4px solid var(--ink)",
-              "box-shadow": "10px 10px 0 var(--shadow)",
+              "box-shadow": "12px 12px 0 var(--shadow)",
               "font-family": '"Lucida Console", Monaco, monospace',
             }}
             onClick={(event) => event.stopPropagation()}
           >
             <header
-              class="flex items-center justify-between gap-4 px-5 py-4"
+              class="flex items-center justify-between gap-4 px-5"
               style={{
-                "background-color": "var(--primary-blue)",
+                "background-color": "var(--primary-red)",
                 color: "white",
                 "border-bottom": "4px solid var(--ink)",
+                "box-shadow": "0 10px 0 var(--shadow)",
                 cursor: "move",
                 "user-select": "none",
+                "padding-top": "12px",
+                "padding-bottom": "12px",
+                position: "relative",
+                "z-index": 1,
               }}
               onMouseDown={startHelpDrag}
             >
-              <div>
+              <div style={{ "padding-left": "16px" }}>
                 <p
                   style={{
                     "font-family": "var(--font-retro)",
@@ -1051,25 +1116,51 @@ export default function Toolbar(props: ToolbarProps) {
                   EDITOR HELP
                 </h2>
               </div>
-              <button
-                ref={helpCloseButton}
-                type="button"
-                aria-label="Close editor help"
-                title="Close"
-                onClick={closeHelp}
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  flex: "none",
-                  border: "3px solid var(--ink)",
-                  "background-color": "var(--surface-light)",
-                  color: "var(--text)",
-                  "font-size": "22px",
-                  cursor: "pointer",
-                }}
-              >
-                ×
-              </button>
+              <div class="flex items-center gap-3" style={{ "padding-left": "8px", "padding-right": "4px" }}>
+                <a
+                  href="https://docs-fla-three.pages.dev/docs/Tutorials"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    "font-family": "var(--font-retro)",
+                    "font-size": "8px",
+                    padding: "6px 12px",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--primary-green)",
+                    color: "var(--white)",
+                    "font-weight": "bold",
+                    "text-decoration": "none",
+                    "white-space": "nowrap",
+                    "box-shadow": "4px 3px 0 var(--shadow)",
+                  }}
+                >
+                  VIEW TUTORIALS
+                </a>
+                <button
+                  ref={helpCloseButton}
+                  type="button"
+                  aria-label="Close editor help"
+                  title="Close"
+                  onClick={closeHelp}
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    flex: "none",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--surface-light)",
+                    color: "var(--text)",
+                    "font-family": "var(--font-retro)",
+                    "font-size": "22px",
+                    cursor: "pointer",
+                    display: "flex",
+                    "align-items": "center",
+                    "justify-content": "center",
+                    padding: "0",
+                  }}
+                >
+                  ×
+                </button>
+              </div>
             </header>
 
             <style>{`
@@ -1095,216 +1186,428 @@ export default function Toolbar(props: ToolbarProps) {
               .toolbar-help-list code {
                 display: inline-block;
                 max-width: 100%;
-                padding: 2px 4px;
-                border: 1px solid var(--ink);
+                padding: 2px 6px;
+                border: 2px solid var(--ink);
                 background: var(--bg);
-                color: var(--text);
                 font-size: 12px;
+                font-weight: bold;
                 overflow-wrap: anywhere;
                 vertical-align: baseline;
               }
+              .toolbar-help-list code .hl-function {
+                color: var(--code-function);
+              }
+              .toolbar-help-list code .hl-word {
+                color: var(--code-word);
+              }
+              .toolbar-help-list code .hl-comment {
+                color: var(--code-comment);
+                font-style: italic;
+              }
+              .toolbar-help-list code .hl-arrow {
+                color: var(--code-arrow);
+                font-weight: bold;
+              }
+              .toolbar-help-list code .hl-bracket {
+                color: var(--code-bracket);
+              }
+              .toolbar-help-list code .hl-punctuation {
+                color: var(--code-punctuation);
+              }
             `}</style>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 overflow-y-auto p-5">
-              <section
-                class="toolbar-help-section border-b-2 pb-4"
-                style={{ "border-color": "var(--ink)" }}
-              >
-                <h3
-                  class="mb-3"
+            <div
+              style={{
+                display: "flex",
+                "background-color": "var(--surface)",
+                "border-bottom": "3px solid var(--ink)",
+              }}
+            >
+              <For each={HELP_TABS}>
+                {(tab) => (
+                  <button
+                    type="button"
+                    class="help-tab"
+                    onClick={() => setHelpTab(tab)}
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "10px",
+                      padding: "8px 12px",
+                      border: "none",
+                      "border-bottom": helpTab() === tab ? "none" : "3px solid var(--ink)",
+                      "border-right": helpTab() === tab ? "3px solid var(--tab-active)" : "2px solid var(--ink)",
+                      "background-color": helpTab() === tab ? "var(--tab-active)" : "transparent",
+                      color: helpTab() === tab ? "white" : "var(--tab-text)",
+                      cursor: "pointer",
+                      "letter-spacing": "0.5px",
+                      "text-shadow": helpTab() === tab ? "1px 1px 0 var(--black)" : "none",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    {tab === "build"
+                      ? "BUILD"
+                      : tab === "move"
+                        ? "MOVE"
+                        : tab === "run"
+                          ? "RUN"
+                          : tab === "test"
+                            ? "TEST"
+                            : tab === "code"
+                              ? "CODE"
+                              : tab === "ai"
+                                ? "AI"
+                                : "SAVE"}
+                  </button>
+                )}
+              </For>
+              <div style={{ flex: 1, "border-bottom": "3px solid var(--ink)" }} />
+            </div>
+            <div class="overflow-y-auto" style={{ "background-color": "var(--surface-light)", padding: "20px 24px", height: "420px" }}>
+              <Show when={helpTab() === "build"}>
+                <section class="toolbar-help-section">
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--accent-yellow)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    BUILD THE MACHINE
+                  </h3>
+                  <ul class="toolbar-help-list">
+                    <li>
+                      Click empty canvas space to add a state. Drag states to reposition them. Right-click a state to rename it or set it as start, accept, reject, or halt.
+                    </li>
+                    <li>
+                      Drag from a state's port to another state to create a transition. Hold Shift while dragging to a state to create a self-loop.
+                    </li>
+                    <li>
+                      Right-click a transition to edit its read/write symbols, direction, or delete it.
+                    </li>
+                    <li>
+                      Use the variant selector to switch between single-tape, multi-tape, multi-step, computational, and nondeterministic machines.
+                    </li>
+                  </ul>
+                </section>
+              </Show>
+              <Show when={helpTab() === "move"}>
+                <section class="toolbar-help-section">
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--accent-yellow)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    MOVE AROUND
+                  </h3>
+                  <ul class="toolbar-help-list">
+                    <li>
+                      Drag empty canvas space to pan. Scroll the mouse wheel to zoom in and out.
+                    </li>
+                    <li>
+                      Middle-click drag, or hold Space and left-drag, to pan without moving states.
+                    </li>
+                    <li>
+                      Click the grid button in the diagram toolbar to toggle snap-to-grid alignment.
+                    </li>
+                    <li>
+                      Use CAM to toggle automatic camera tracking that follows the active state during execution.
+                    </li>
+                  </ul>
+                </section>
+              </Show>
+              <Show when={helpTab() === "run"}>
+                <section class="toolbar-help-section">
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--accent-yellow)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    RUN AND DEBUG
+                  </h3>
+                  <ul class="toolbar-help-list">
+                    <li>
+                      Enter an input string, then use Play to animate execution, Step to advance one transition at a time, or Reset to return to the initial configuration.
+                    </li>
+                    <li>
+                      Adjust SPD to control animation speed. Pause halts execution mid-run.
+                    </li>
+                    <li>
+                      Multi-tape variants let you set the number of tapes. Nondeterministic machines show a computation tree in the TREE panel.
+                    </li>
+                    <li>
+                      The simulator tracks accept, reject, and halt states. Computational machines output the tape contents when they halt.
+                    </li>
+                  </ul>
+                </section>
+              </Show>
+              <Show when={helpTab() === "test"}>
+                <section class="toolbar-help-section">
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--accent-yellow)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    TEST INPUTS
+                  </h3>
+                  <ul class="toolbar-help-list">
+                    <li>
+                      Toggle from SINGLE INPUT to I/O TESTING mode, then click EDIT TESTS to write test cases.
+                    </li>
+                    <li>
+                      Write tests as <code innerHTML={highlightCode("makeiotest(name, cutoff, input, expectedOutput, acc);")} /> for acceptance or use <code innerHTML={highlightCode("rej")} /> for rejection.
+                    </li>
+                    <li>
+                      Use <code innerHTML={highlightCode("*")} /> for expectedOutput when you only care about acceptance. The cutoff parameter limits execution steps.
+                    </li>
+                    <li>
+                      For multi-tape machines, separate expected tape contents with <code innerHTML={highlightCode("|")} />. Click VIEW RESULTS to see pass/fail status for each test.
+                    </li>
+                  </ul>
+                </section>
+              </Show>
+              <Show when={helpTab() === "code"}>
+                <section class="toolbar-help-section">
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--accent-yellow)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    EDIT AS CODE
+                  </h3>
+                  <ul class="toolbar-help-list">
+                    <li>
+                      The CODE panel provides syntax highlighting, autocomplete, and live error detection for the machine description language.
+                    </li>
+                    <li>
+                      Compiler errors appear below the editor. Click an error to jump to its line. Use the lightbulb icon to apply quick fixes for missing transitions or unknown states.
+                    </li>
+                    <li>
+                      TRANSITIONS lists all rules in tabular form. TESTS shows test outcomes. COMPLEXITY plots execution cost over time. TREE visualizes nondeterministic computation branches.
+                    </li>
+                    <li>
+                      The AI panel provides an experimental chat interface for asking questions about your machine.
+                    </li>
+                  </ul>
+                </section>
+              </Show>
+              <Show when={helpTab() === "ai"}>
+                <section class="toolbar-help-section">
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--accent-yellow)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    FL-AI ASSISTANT
+                  </h3>
+                  <ul class="toolbar-help-list">
+                    <li>
+                      Get your free API key (see below) and{" "}
+                      <a
+                        href="#"
+                        onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent("open-groq-key-modal")); }}
+                        style={{ color: "var(--primary-blue)", "text-decoration": "underline" }}
+                      >
+                        paste it here
+                      </a>
+                      .
+                    </li>
+                    <li>
+                      Open the FL-AI panel from the editor tabs to start chatting with the FL-AI assistant.
+                    </li>
+                    <li>
+                      Type questions in the input box. Ask FL-AI to build new machines, explain existing ones, suggest optimizations, or fix errors.
+                    </li>
+                    <li>
+                      When FL-AI outputs code, click APPLY TO EDITOR to insert it. Use CLEAR to reset the conversation.
+                    </li>
+                  </ul>
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--primary-green)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                      "margin-top": "16px",
+                    }}
+                  >
+                    HOW TO GET YOUR API KEY
+                  </h3>
+                  <ol class="toolbar-help-list" style={{ "list-style-type": "decimal", "padding-left": "20px" }}>
+                    <li>
+                      Go to{" "}
+                      <a
+                        href="https://console.groq.com/home"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--primary-blue)", "text-decoration": "underline" }}
+                      >
+                        console.groq.com
+                      </a>{" "}
+                      and create a free account.
+                    </li>
+                    <li>
+                      Go to{" "}
+                      <a
+                        href="https://console.groq.com/settings/billing/plans"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--primary-blue)", "text-decoration": "underline" }}
+                      >
+                        Settings → Billing → Plans
+                      </a>{" "}
+                      and make sure you are on the <strong>Free</strong> tier.
+                    </li>
+                    <li>
+                      Navigate to the <strong>API Keys</strong> section in your dashboard.
+                    </li>
+                    <li>
+                      Click the <strong>CREATE API KEY</strong> button.
+                    </li>
+                    <li>
+                      Give your key a name (e.g., "fla-- assistant").
+                    </li>
+                    <li>
+                      Set an expiration date—we recommend 1 week for security.
+                    </li>
+                    <li>
+                      Copy the generated key (it starts with <code>gsk_</code>).
+                    </li>
+                    <li>
+                      Click the <strong>ADD KEY</strong> button in the AI panel and paste your key.
+                    </li>
+                  </ol>
+                </section>
+              </Show>
+              <Show when={helpTab() === "save"}>
+                <section class="toolbar-help-section">
+                  <h3
+                    class="mb-3"
+                    style={{
+                      "font-family": "var(--font-retro)",
+                      "font-size": "9px",
+                      color: "var(--white)",
+                      "line-height": "1.7",
+                      "background-color": "var(--accent-yellow)",
+                      border: "3px solid var(--ink)",
+                      padding: "4px 8px",
+                      "font-weight": "bold",
+                    }}
+                  >
+                    SAVE AND SHARE
+                  </h3>
+                  <ul class="toolbar-help-list">
+                    <li>
+                      Click the machine name to rename it. SAVE stores the current machine to your account.
+                    </li>
+                    <li>
+                      JSON exports the complete machine definition as a file. PNG offers three export modes: diagram only, instruction table only, or both combined.
+                    </li>
+                    <li>
+                      INVITE generates a collaboration link for saved machines. Collaborators with permission can edit the machine in real-time.
+                    </li>
+                    <li>
+                      Use the theme toggle to switch between light and dark modes. Your preferences are saved automatically.
+                    </li>
+                  </ul>
+                </section>
+              </Show>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                "justify-content": "center",
+                gap: "12px",
+                padding: "12px 16px",
+                "border-top": "3px solid var(--ink)",
+                "background-color": "var(--surface)",
+              }}
+            >
+              <Show when={helpTab() !== HELP_TABS[0]}>
+                <button
+                  type="button"
+                  onClick={() => cycleHelpTab(-1)}
                   style={{
                     "font-family": "var(--font-retro)",
-                    "font-size": "9px",
-                    color: "var(--primary-red)",
-                    "line-height": "1.7",
-                    "border-left": "4px solid var(--primary-red)",
-                    "padding-left": "8px",
+                    "font-size": "10px",
+                    padding: "6px 14px",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--primary-blue)",
+                    color: "var(--white)",
+                    cursor: "pointer",
+                    "font-weight": "bold",
                   }}
                 >
-                  BUILD THE MACHINE
-                </h3>
-                <ul class="toolbar-help-list">
-                  <li>
-                    Click empty canvas space to add a state. Drag a state to
-                    reposition it, then right-click it to rename it or mark it
-                    as start, accept, reject, or halt.
-                  </li>
-                  <li>
-                    Drag from a state port to another state to create a
-                    transition. Hold Shift while connecting a state to itself to
-                    make a loop.
-                  </li>
-                  <li>
-                    Right-click a transition to edit its symbols, direction, or
-                    delete it.
-                  </li>
-                </ul>
-              </section>
-
-              <section
-                class="toolbar-help-section border-b-2 pb-4"
-                style={{ "border-color": "var(--ink)" }}
-              >
-                <h3
-                  class="mb-3"
+                  ◀ PREV
+                </button>
+              </Show>
+              <Show when={helpTab() !== HELP_TABS[HELP_TABS.length - 1]}>
+                <button
+                  type="button"
+                  onClick={() => cycleHelpTab(1)}
                   style={{
                     "font-family": "var(--font-retro)",
-                    "font-size": "9px",
-                    color: "var(--primary-red)",
-                    "line-height": "1.7",
-                    "border-left": "4px solid var(--primary-red)",
-                    "padding-left": "8px",
+                    "font-size": "10px",
+                    padding: "6px 14px",
+                    border: "3px solid var(--ink)",
+                    "background-color": "var(--primary-blue)",
+                    color: "var(--white)",
+                    cursor: "pointer",
+                    "font-weight": "bold",
                   }}
                 >
-                  MOVE AROUND
-                </h3>
-                <ul class="toolbar-help-list">
-                  <li>
-                    Drag empty canvas space to pan. Use the mouse wheel to zoom.
-                  </li>
-                  <li>
-                    Middle-drag, or hold Space and left-drag, to pan without
-                    changing a state.
-                  </li>
-                  <li>
-                    Use the grid button in the diagram to toggle the alignment
-                    grid.
-                  </li>
-                </ul>
-              </section>
-
-              <section
-                class="toolbar-help-section border-b-2 pb-4"
-                style={{ "border-color": "var(--ink)" }}
-              >
-                <h3
-                  class="mb-3"
-                  style={{
-                    "font-family": "var(--font-retro)",
-                    "font-size": "9px",
-                    color: "var(--primary-red)",
-                    "line-height": "1.7",
-                    "border-left": "4px solid var(--primary-red)",
-                    "padding-left": "8px",
-                  }}
-                >
-                  RUN AND DEBUG
-                </h3>
-                <ul class="toolbar-help-list">
-                  <li>
-                    Enter an input, then use Run to animate the machine, Step to
-                    advance one transition, and Reset to start over.
-                  </li>
-                  <li>
-                    Adjust SPD to change animation speed. CAM toggles automatic
-                    camera tracking.
-                  </li>
-                  <li>
-                    Choose a machine variant from the selector. Multi-tape
-                    variants let you set the tape count; non-deterministic
-                    machines also have a computation tree.
-                  </li>
-                </ul>
-              </section>
-
-              <section
-                class="toolbar-help-section border-b-2 pb-4"
-                style={{ "border-color": "var(--ink)" }}
-              >
-                <h3
-                  class="mb-3"
-                  style={{
-                    "font-family": "var(--font-retro)",
-                    "font-size": "9px",
-                    color: "var(--primary-red)",
-                    "line-height": "1.7",
-                    "border-left": "4px solid var(--primary-red)",
-                    "padding-left": "8px",
-                  }}
-                >
-                  TEST INPUTS
-                </h3>
-                <ul class="toolbar-help-list">
-                  <li>
-                    Switch from SINGLE INPUT to I/O TESTING, then choose EDIT
-                    TESTS.
-                  </li>
-                  <li>
-                    Write cases as{" "}
-                    <code>
-                      makeiotest(name, cutoff, input, expectedOutput, acc);
-                    </code>{" "}
-                    or use <code>rej</code> for rejection.
-                  </li>
-                  <li>
-                    Use <code>*</code> when you do not need to check output. Run
-                    tests to see results beside each case.
-                  </li>
-                </ul>
-              </section>
-
-              <section
-                class="toolbar-help-section border-b-2 pb-4"
-                style={{ "border-color": "var(--ink)" }}
-              >
-                <h3
-                  class="mb-3"
-                  style={{
-                    "font-family": "var(--font-retro)",
-                    "font-size": "9px",
-                    color: "var(--primary-red)",
-                    "line-height": "1.7",
-                    "border-left": "4px solid var(--primary-red)",
-                    "padding-left": "8px",
-                  }}
-                >
-                  EDIT AS CODE
-                </h3>
-                <ul class="toolbar-help-list">
-                  <li>
-                    Use the CODE panel to edit the machine description with
-                    syntax highlighting and completion.
-                  </li>
-                  <li>
-                    Compiler errors appear beneath the editor. Select an error
-                    to jump to its line; use the lightbulb to apply a suggested
-                    quick fix.
-                  </li>
-                  <li>
-                    Use TRANSITIONS to edit rules directly. TESTS shows
-                    outcomes, COMPLEXITY plots run cost, and TREE lets you
-                    inspect non-deterministic branches.
-                  </li>
-                </ul>
-              </section>
-
-              <section class="toolbar-help-section pb-4">
-                <h3
-                  class="mb-3"
-                  style={{
-                    "font-family": "var(--font-retro)",
-                    "font-size": "9px",
-                    color: "var(--primary-red)",
-                    "line-height": "1.7",
-                    "border-left": "4px solid var(--primary-red)",
-                    "padding-left": "8px",
-                  }}
-                >
-                  SAVE AND SHARE
-                </h3>
-                <ul class="toolbar-help-list">
-                  <li>
-                    Select the machine name to rename it. Save stores the
-                    current machine; JSON downloads a machine file.
-                  </li>
-                  <li>
-                    PNG offers diagram, instruction-table, or combined export.
-                  </li>
-                  <li>
-                    Use INVITE to collaborate on a saved machine when you have
-                    permission.
-                  </li>
-                </ul>
-              </section>
+                  NEXT ▶
+                </button>
+              </Show>
             </div>
           </section>
         </div>
