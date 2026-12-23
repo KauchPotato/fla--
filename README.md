@@ -7,8 +7,8 @@ This project runs on node versions >= 24.
 ## Cloning the repo
 
 ```bash
-git clone https://sdp.ms.wits.ac.za/sudoers-2/fla-docs--.git
-cd fla-docs--
+git clone https://www.github.com/KauchPotato/fla--.git
+cd fla--
 ```
 
 ## Installing dependencies
